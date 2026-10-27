@@ -1,23 +1,33 @@
 # MPAC Hub (version 2)
 
-One web page for the ViTrox College Music & Performing Arts Club: activity ideas and approvals, event planning, meetings, Student Affairs documents, club accounts, photos and videos, and the Advisor's evaluations. It runs on **Firebase Authentication (Email/Password)** and **Cloud Firestore** in the `mpac-2026` project. HEXBEAT uses the Realtime Database in the same project; the two don't interfere.
+One web page for the ViTrox College Music & Performing Arts Club: activity ideas and approvals, event planning, meetings, Student Affairs documents, club accounts, photos and videos, and the Advisor's evaluations. It runs on **Firebase Authentication (Email/Password)** and **Cloud Firestore** in the Firebase project **`mpachub`** (the config is already in `index.html`).
 
 Version 2 replaces `secretary.html` and `advisor.html`. Documents saved in those offline pages stay in the browser that made them.
 
 ## Files
 
-| File | What it is |
+| File | Where it goes |
 |---|---|
-| `index.html` | The whole Hub. The configuration block is at the top of the script (`MPAC HUB — CONFIGURATION`). |
-| `firestore.rules` | Who can read and change each record. Paste into Firestore → Rules → **Publish**, and publish again whenever this file changes. |
-| `drive-setup.md` | Optional: Google Drive upload for photos and videos (also the *Part 2* tab of the setup guide). |
+| `index.html` | **Vercel.** The whole Hub. The configuration block is at the top of the script (`MPAC HUB — CONFIGURATION`). |
+| `vercel.json` | **Vercel**, next to `index.html`. Security headers (no framing, no MIME sniffing, strict referrer) and no caching of the page, so updates show at once. |
+| `firestore.rules` | **Firebase console**, not Vercel: Firestore → Rules → paste → **Publish**. Publish again whenever this file changes. |
+| `drive-setup.md` | Optional: Google Drive upload for photos and videos (also the *Part 2* tab of the setup guide). The three Google values go into **Club settings** in the Hub, not into `index.html`. |
 | `README.md` | This file. |
 
 Setup steps, a go-live checklist and troubleshooting are in the **MPAC Hub — Firebase Setup Guide** doc.
 
+## Deploy to Vercel
+
+1. Put `index.html` and `vercel.json` in one folder (the *vercel* zip already has just these two).
+2. In Vercel, open the Hub's project → **Deployments**, and drag the folder in (or push it to the project's Git repository). A new project works too: **Add New → Project**, framework preset **Other**, no build command.
+3. In Firebase (**mpachub**) → **Authentication → Settings → Authorized domains**, add the Vercel address without `https://`, for example `mpac-hub.vercel.app`.
+4. Open the site. You should see **Sign in / Create an account**. Add `?demo` to the address to see the sample data instead.
+
+If the old `secretary.html` or `advisor.html` on that site still holds work, press **Back up everything** in them first, or keep those two files in the upload: a new deployment replaces the whole folder.
+
 ## Try it first (demo mode)
 
-Open `index.html` while `apiKey` still says `PASTE_YOUR_WEB_API_KEY` (or add `?demo` to a live address). You get made-up sample data and a "pick someone to be" screen; nothing is saved.
+Add `?demo` to the address (for example `https://mpac-hub.vercel.app/?demo`). You get made-up sample data and a "pick someone to be" screen; nothing is saved.
 
 | Demo person | Plays |
 |---|---|
@@ -92,11 +102,12 @@ Only the Advisors see evaluations. Each member is rated 1–5 on editable items,
 - Event crew never read the activity record (feedback, decisions, budget, accounts, files). They read a separate slice with the event details, the shared plan and the event committee list.
 - Notifications go only to committee members or the Advisors.
 - The rules in `firestore.rules` enforce all of this; hiding a button is never the only protection.
+- The Firebase config in `index.html` is not a password: Firebase web keys only identify the project, and the rules decide what anyone can do.
 
 ## Each term
 
 - **Manage Members → Import committee sheet** (columns *Position*, *Name*, *Email*; share the sheet as *Anyone with the link: Viewer*, or paste the cells). You see every change before it's saved, and people no longer on the sheet can be removed.
-- **Club settings:** term label, constitution link and the Student Affairs template links.
+- **Club settings:** term label, constitution link, the Student Affairs template links, and the Google Drive keys for photo uploads.
 - Changing a position or removing someone asks for a reason, kept in the change history (Art. 15.3).
 
 ## Changing the Advisors

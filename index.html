@@ -793,7 +793,7 @@ const OFFLINE_MODE = false;
    sample data, persona picker, nothing is saved.
    Web API keys are not secrets — Firestore rules are the real lock.
    ===================================================================== */
-const firebaseConfig = {
+const FIREBASE_CONFIG = {
   apiKey: "AIzaSyCVqHBecKF-O3jsEHA5tbk48n5X2iE3tso",
   authDomain: "mpachub.firebaseapp.com",
   projectId: "mpachub",
@@ -809,8 +809,9 @@ const FIREBASE_SDK_VERSION = "10.14.1";
 const ADMIN_EMAILS = ["boon-keong.teow@vitrox.com", "hoong-yang.teoh@vitrox.com"];
 const ADMIN_NAMES = { "boon-keong.teow@vitrox.com": "Teow Boon Keong", "hoong-yang.teoh@vitrox.com": "Teoh Hoong Yang" };
 
-// Google Drive upload for photos and videos (optional; see the setup guide, part 2).
-// Leave as PASTE_… until set up: the Hub then asks for a Drive folder link instead.
+// Google Drive upload for photos and videos (optional; setup guide, Part 2).
+// An Advisor enters these three values in the Hub (Club settings → Google Drive), so you don't need
+// to edit them here. Values here are only a fallback when Club settings has none; leave them as PASTE_….
 const GOOGLE_CLIENT_ID = "PASTE_OAUTH_CLIENT_ID.apps.googleusercontent.com";
 const GOOGLE_API_KEY = "PASTE_PICKER_API_KEY";
 const GOOGLE_APP_ID = "PASTE_PROJECT_NUMBER";
@@ -1035,7 +1036,9 @@ function friendlyError(e) {
    A collection name may be a sub-collection path, e.g. "activities/ID/tasks".
    ===================================================================== */
 const PARAMS = new URLSearchParams(location.search);
-const IS_CONFIGURED = !!FIREBASE_CONFIG.apiKey && !/^PASTE/i.test(FIREBASE_CONFIG.apiKey);
+// The config block may be pasted as Firebase's snippet ("const firebaseConfig = …") or as FIREBASE_CONFIG.
+const FB_CONFIG = (typeof FIREBASE_CONFIG !== 'undefined' && FIREBASE_CONFIG) || (typeof firebaseConfig !== 'undefined' && firebaseConfig) || {};
+const IS_CONFIGURED = !!FB_CONFIG.apiKey && !/^PASTE/i.test(FB_CONFIG.apiKey);
 const USE_EMULATOR = PARAMS.has('emulator') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 
 const FirebaseBackend = {
@@ -1043,7 +1046,7 @@ const FirebaseBackend = {
   async init() {
     const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}/`;
     for (const f of ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js']) await loadScript(base + f);
-    firebase.initializeApp(FIREBASE_CONFIG);
+    firebase.initializeApp(FB_CONFIG);
     this.auth = firebase.auth();
     this.db = firebase.firestore();
     if (USE_EMULATOR) { this.auth.useEmulator('http://127.0.0.1:9099'); this.db.useEmulator('127.0.0.1', 8080); }
@@ -1234,7 +1237,7 @@ const S = {
 let watchers = [];
 let taskWatchers = {};
 let resolveSeq = 0;
-const emptyData = () => ({ members: [], pending: [], admins: [], activities: [], tasks: {}, meetings: [], documents: [], journal: [], evaluations: [], evalPrivate: [], memberLog: [], notifications: [], adminNotes: [], settings: null, accounts: null, evalItems: null, drive: null, adminSettings: null });
+const emptyData = () => ({ members: [], pending: [], admins: [], activities: [], tasks: {}, meetings: [], documents: [], journal: [], evaluations: [], evalPrivate: [], memberLog: [], notifications: [], adminNotes: [], settings: null, accounts: null, evalItems: null, drive: null, google: null, adminSettings: null });
 S.data = emptyData();
 
 const isAdmin = () => !!S.me && S.me.type === 'admin';
@@ -1357,6 +1360,7 @@ function startWatchers() {
   w('journal', 'journal');
   wd('accounts', 'settings', 'accounts', { quiet: true });
   wd('drive', 'settings', 'drive', { quiet: true });
+  wd('google', 'settings', 'google', { quiet: true });   // Drive keys from Club settings
   w('notifications', 'notifications', [['to', '==', me.uid]], { quiet: true });
   if (me.type === 'admin') {
     w('pending', 'pendingMembers'); w('admins', 'admins'); w('evaluations', 'evaluations'); w('evalPrivate', 'evalPrivate', null, { quiet: true }); w('memberLog', 'memberLog');
@@ -3375,6 +3379,8 @@ function renderSettings() {
         <div class="row"><button class="btn btn-primary" type="submit">Save templates</button></div>
       </div></form></div></div>
 
+    ${googleDriveCard()}
+
     <div class="card"><div class="card-head"><div><h3>Article references</h3><div class="sub">The constitution article shown next to each permission in “What you can do”. Check these when the constitution changes.</div></div></div>
       <div class="card-body"><form data-form="settings-refs" novalidate>
         <div class="refs-grid">${PERMS.map(p => `<label for="r-${p.key}">${esc(p.label)}</label><input class="input" id="r-${p.key}" name="${p.key}" maxlength="60" value="${esc(permRef(p))}" placeholder="${esc(p.ref || 'none')}">`).join('')}</div>
@@ -3384,6 +3390,27 @@ function renderSettings() {
       </form></div></div>
   </div>`;
 }
+
+// Google Drive keys for photo and video uploads (settings/google). Advisor-only page.
+function googleDriveCard() {
+  if (OFFLINE_MODE) return '';
+  const g = S.data.google || {};
+  const k = driveKeys();
+  const status = !k ? `<div class="notice">${ic('info', 17)}<div><b>Not set up.</b> Until it is, the Multimedia Exco pastes each event’s Drive folder link instead.</div></div>`
+    : k.from === 'settings' ? `<div class="notice info">${ic('check', 17)}<div><b>Set up.</b> Uploaders press <b>Connect Google Drive</b> on an event’s <b>After the event</b> tab.${g.updatedByName ? ` Saved by ${esc(g.updatedByName)}, ${esc(fmtStamp(g.updatedAt))}.` : ''}</div></div>`
+    : `<div class="notice info">${ic('check', 17)}<div><b>Set up in index.html.</b> Saving keys here replaces those values, with no redeploy needed.</div></div>`;
+  const v = (key) => esc(str(g[key]));
+  return `<div class="card"><div class="card-head"><div><h3>Google Drive for photos &amp; videos</h3><div class="sub">Three values from Google Cloud (setup guide, Part 2, steps C–F). They aren’t passwords: Google limits them to the Picker and the Hub’s address.</div></div></div>
+    <div class="card-body">${status}
+      <form data-form="settings-google" novalidate style="margin-top:14px"><div class="form-grid">
+        <div class="field full"><label for="g-client">OAuth client ID</label><input class="input mono" id="g-client" name="clientId" maxlength="120" autocomplete="off" spellcheck="false" value="${v('clientId')}" placeholder="1234567890-abc123….apps.googleusercontent.com"><span class="help">Google Auth Platform → Clients. Ends in .apps.googleusercontent.com</span></div>
+        <div class="field"><label for="g-key">API key</label><input class="input mono" id="g-key" name="apiKey" maxlength="60" autocomplete="off" spellcheck="false" value="${v('apiKey')}" placeholder="AIza…"><span class="help">APIs &amp; Services → Credentials. Starts with AIza</span></div>
+        <div class="field"><label for="g-app">Project number</label><input class="input mono" id="g-app" name="appId" maxlength="20" inputmode="numeric" autocomplete="off" value="${v('appId')}" placeholder="e.g. 123456789012"><span class="help">Firebase → Project settings → General. Same number as <span class="mono">messagingSenderId</span> in the config</span></div>
+        <div class="form-error full" data-err hidden></div>
+        <div class="full row row-wrap"><button class="btn btn-primary" type="submit">Save Drive keys</button>${g.clientId || g.apiKey || g.appId ? '<button type="button" class="btn btn-ghost" data-act="settings-google-clear">Remove keys</button>' : ''}</div>
+      </div></form></div></div>`;
+}
+const googleStamp = () => ({ updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name });
 
 async function saveSettings(changes) {
   const cur = S.data.settings || {};
@@ -3417,6 +3444,16 @@ Object.assign(FORMS, {
     }
     await withBusy(btn, async () => { try { await saveSettings(changes); toast('Template links saved'); } catch (e) { formErr(form, friendlyError(e)); } });
   },
+  async 'settings-google'(form, fd, btn) {
+    const x = { clientId: val(fd, 'clientId').replace(/\s+/g, ''), apiKey: val(fd, 'apiKey').replace(/\s+/g, ''), appId: val(fd, 'appId').replace(/\s+/g, '') };
+    if (!DRIVE_KEY_RE.clientId.test(x.clientId)) return formErr(form, 'The OAuth client ID looks wrong. Copy it again from Google Auth Platform → Clients; it ends in .apps.googleusercontent.com');
+    if (!DRIVE_KEY_RE.apiKey.test(x.apiKey)) return formErr(form, 'The API key looks wrong. Copy it again from APIs & Services → Credentials; it starts with AIza and has 39 characters');
+    if (!DRIVE_KEY_RE.appId.test(x.appId)) return formErr(form, 'The project number is digits only, from Firebase → Project settings → General');
+    await withBusy(btn, async () => {
+      try { await Backend.setDoc('settings', 'google', { ...x, ...googleStamp() }); toast('Drive keys saved. Uploaders can connect Google Drive now.'); }
+      catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
   async 'settings-refs'(form, fd, btn) {
     const refs = {};
     PERMS.forEach(p => { const v = val(fd, p.key).replace(/^art\.?\s*/i, ''); if (v !== p.ref) refs[p.key] = v; });
@@ -3425,6 +3462,10 @@ Object.assign(FORMS, {
 });
 Object.assign(ACTS, {
   'settings-default': (dd) => { const el = $('#t-' + dd.key); if (el) { el.value = DEFAULT_LINKS[dd.key]; el.focus(); } toast('Original link restored. Press Save templates to keep it.'); },
+  async 'settings-google-clear'() {
+    if (!(await confirmDialog({ title: 'Remove the Drive keys?', body: 'Uploads stop until keys are added again (unless index.html has its own). Files already in Drive stay there.', confirm: 'Remove', danger: true }))) return;
+    try { await Backend.setDoc('settings', 'google', { clientId: '', apiKey: '', appId: '', ...googleStamp() }); toast('Drive keys removed'); } catch (e) { toast(friendlyError(e), true); }
+  },
   async 'settings-refs-reset'() {
     if (!(await confirmDialog({ title: 'Restore the default references?', body: 'Every permission goes back to the article numbers from the constitution the Hub was built with.', confirm: 'Restore' }))) return;
     try { await saveSettings({ refs: {} }); toast('Default references restored'); } catch (e) { toast(friendlyError(e), true); }
@@ -6663,7 +6704,16 @@ class DriveError extends Error {
 }
 
 /* ---------------- who, what, where ---------------- */
-const driveConfigured = () => [GOOGLE_CLIENT_ID, GOOGLE_API_KEY, GOOGLE_APP_ID].every(v => !!v && !/^PASTE/i.test(String(v)));
+// Drive keys: Club settings (settings/google, saved by an Advisor) first, else the values in index.html.
+const DRIVE_KEY_RE = { clientId: /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/, apiKey: /^AIza[0-9A-Za-z_-]{35}$/, appId: /^[0-9]{5,20}$/ };
+function driveKeys() {
+  const g = (S.data && S.data.google) || {};
+  if (Object.keys(DRIVE_KEY_RE).every(k => DRIVE_KEY_RE[k].test(str(g[k])))) return { clientId: g.clientId, apiKey: g.apiKey, appId: g.appId, from: 'settings' };
+  const f = { clientId: GOOGLE_CLIENT_ID, apiKey: GOOGLE_API_KEY, appId: GOOGLE_APP_ID };
+  if (Object.values(f).every(v => !!v && !/^PASTE/i.test(String(v)))) return { ...f, from: 'file' };
+  return null;
+}
+const driveConfigured = () => !!driveKeys();
 // 'live' = real Google · 'demo' = simulated (demo backend) · 'off' = folder link only. "?nodrive" shows 'off' in demo.
 function driveMode() {
   if (Backend.mode === 'demo') return PARAMS.has('nodrive') ? 'off' : 'demo';
@@ -6723,11 +6773,15 @@ async function driveFresh(actId) {
 }
 
 /* ---------------- Google sign-in (token model) and the folder picker ---------------- */
+function driveInitTokenClient() {
+  const k = driveKeys();
+  if (!k) throw new DriveError('fatal', 'Google Drive isn’t set up yet. An Advisor adds the keys in Club settings.');
+  DRIVE.tokenClient = google.accounts.oauth2.initTokenClient({ client_id: k.clientId, scope: DRIVE_SCOPE, callback: driveOnToken, error_callback: driveOnTokenError });
+  DRIVE.tokenClientId = k.clientId;
+}
 function driveLoadGis() {
   if (!DRIVE.gis) {
-    DRIVE.gis = loadScript('https://accounts.google.com/gsi/client').then(() => {
-      DRIVE.tokenClient = google.accounts.oauth2.initTokenClient({ client_id: GOOGLE_CLIENT_ID, scope: DRIVE_SCOPE, callback: driveOnToken, error_callback: driveOnTokenError });
-    }).catch(() => { DRIVE.gis = null; throw new DriveError('fatal', 'Couldn’t load Google sign-in. Check your connection and try again.'); });
+    DRIVE.gis = loadScript('https://accounts.google.com/gsi/client').then(() => driveInitTokenClient()).catch(() => { DRIVE.gis = null; throw new DriveError('fatal', 'Couldn’t load Google sign-in. Check your connection and try again.'); });
   }
   return DRIVE.gis;
 }
@@ -6789,6 +6843,12 @@ function driveRequestToken() {
 }
 function driveConnect() {
   if (driveMode() === 'demo') return driveSleep(250).then(() => driveSetToken('demo-token', 3600));
+  const k = driveKeys();
+  if (!k) return Promise.reject(new DriveError('fatal', 'Google Drive isn’t set up yet. An Advisor adds the keys in Club settings.'));
+  if (DRIVE.tokenClient && DRIVE.tokenClientId !== k.clientId) {   // an Advisor changed the client ID: start over
+    DRIVE.token = ''; DRIVE.tokenExp = 0; DRIVE.granted = false;
+    try { driveInitTokenClient(); } catch (e) { return Promise.reject(e); }
+  }
   if (DRIVE.tokenClient) return driveRequestToken();          // still inside the click
   return driveLoadGis().then(() => driveRequestToken());      // first click before the script loaded
 }
@@ -6805,7 +6865,7 @@ async function drivePickFolder({ parent = '', query = '', title = 'Choose a fold
     if (parent) view.setParent(parent);
     else if (query && typeof view.setQuery === 'function') view.setQuery(query);
     const b = new P.PickerBuilder().setTitle(title).addView(view)
-      .setOAuthToken(DRIVE.token).setDeveloperKey(GOOGLE_API_KEY).setAppId(GOOGLE_APP_ID)
+      .setOAuthToken(DRIVE.token).setDeveloperKey((driveKeys() || {}).apiKey).setAppId((driveKeys() || {}).appId)
       .setCallback((data) => {
         const action = data[P.Response.ACTION];
         if (action === P.Action.PICKED) {
@@ -7214,7 +7274,7 @@ function renderMediaPanel(a) {
     if (mode === 'off') out.push(folderUrl && !DRIVE.linkOpen[a.id] ? `<div><button class="link-btn small" data-act="drive-link-toggle" data-id="${id}">${ic('edit', 13)} Change the folder link</button></div>` : driveLinkForm(a, !!folderUrl));
     else if ((!m.folderId || !files.length) && !jobs.some(j => driveActive(j) || j.state === 'auth')) out.push(DRIVE.linkOpen[a.id] ? driveLinkForm(a, true) : `<div><button class="link-btn small" data-act="drive-link-toggle" data-id="${id}">${folderUrl ? 'Change the folder link' : 'Or paste a Drive folder link instead'}</button></div>`);
   }
-  if (mode === 'off' && isAdmin() && open) out.push(`<div class="notice info">${ic('info', 17)}<div>Drive upload isn’t set up yet. See the setup guide, part 2. Until then, the Multimedia Exco pastes each event’s folder link here.</div></div>`);
+  if (mode === 'off' && isAdmin() && open) out.push(`<div class="notice info">${ic('info', 17)}<div>Drive upload isn’t set up yet. Add the Google keys in <button class="link-btn" data-act="nav" data-view="settings">Club settings</button> (setup guide, Part 2). Until then, the Multimedia Exco pastes each event’s folder link here.</div></div>`);
 
   const list = files.slice().reverse();
   const lim = DRIVE.showAll[a.id] ? list.length : 10;
