@@ -1132,6 +1132,29 @@ select.input.member-prog{width:auto;min-width:0;max-width:170px;height:32px;font
   .vmap-info{padding:12px 14px}
 }
 
+/* ---------- new term: carry over, handover (p-term.js); finished documents (q-docshare.js) ---------- */
+.sec-h{font-size:15px;font-weight:700;margin:22px 0 10px;color:var(--ink-2)}
+.carry-row{align-items:flex-start}
+.carry-row .li-title .link-btn{font-weight:600;text-align:left;white-space:normal}
+.carry-issues{margin:6px 0 0;padding-left:18px;color:var(--pending)}
+.carry-issues li{margin:2px 0}
+.carry-btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
+.carry-chip{display:inline-flex;align-items:center;gap:4px}
+@media (max-width:620px){
+  .carry-row{flex-wrap:wrap}
+  .carry-row .li-side.carry-btns{flex-basis:100%;justify-content:flex-start;padding-left:46px}
+}
+.ho-view .label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-bottom:4px}
+.ho-view .ro-val{white-space:pre-wrap}
+.ds-card .card-head{flex-wrap:wrap;gap:10px}
+.ds-list .li-title a{color:var(--ink);font-weight:600;text-decoration:none;word-break:break-word}
+.ds-list .li-title a:hover{text-decoration:underline}
+.ds-list .li-title{white-space:normal}
+.ds-btns{gap:8px}
+.ds-chip{display:inline-flex;align-items:center;gap:4px}
+a.btn.disabled{opacity:.45;pointer-events:none}
+.ho-list .li-title{white-space:normal}
+
 </style>
 </head>
 <body>
@@ -1198,7 +1221,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '29 Oct 2026 · 4';
+const HUB_VERSION = '29 Oct 2026 · 5';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -12499,6 +12522,836 @@ Object.assign(ACTS, {
     el.setAttribute('aria-pressed', String(on));
     PW_FIELDS.forEach(id => { const i = document.getElementById(id); if (i) i.type = on ? 'text' : 'password'; });
     el.innerHTML = `${ic(on ? 'ven-eyeoff' : 'eye', 14)} <span>${on ? 'Hide passwords' : 'Show passwords'}</span>`;
+  },
+});
+
+/* =====================================================================
+   NEW TERM (module "term"): carry over unfinished work, and handover notes
+   - Carry over: after the AGM, when an Advisor imports the new committee (new term label and start
+     date), activities and meetings started before that date and not finished are listed for the
+     Advisors. Each one either continues with the new committee (a director or minute writers who
+     left are replaced) or stays in last term's records. Stored on the item: `carry`.
+   - Handover: each outgoing Exco writes handover notes for their position (handovers/{term__role});
+     the next holder of that position reads them and says so. Never passwords.
+   ===================================================================== */
+const TERM_DONE_STAGES = ['closed', 'rejected', 'withdrawn'];
+const termKey = (label) => str(label).trim().replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+function termNow() {
+  const s = S.data.settings || {};
+  const label = str(s.termLabel).trim();
+  const start = typeof termStartOf === 'function' ? termStartOf(label) : str(s.termStart);
+  return { label, key: termKey(label), start: /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : '' };
+}
+// The term before this one: from the start dates the committee imports keep, else "2026-2027" → "2025-2026".
+function termPrevLabel() {
+  const s = S.data.settings || {}, cur = termNow();
+  const m = s.termStarts && typeof s.termStarts === 'object' ? s.termStarts : {};
+  const prev = Object.entries(m).filter(([k, v]) => k !== cur.label && /^\d{4}-\d{2}-\d{2}$/.test(str(v)) && (!cur.start || v < cur.start))
+    .sort((a, b) => b[1].localeCompare(a[1]))[0];
+  if (prev) return prev[0];
+  const y = /^(\d{4})-(\d{4})$/.exec(cur.label);
+  return y ? `${Number(y[1]) - 1}-${Number(y[2]) - 1}` : 'last term';
+}
+
+/* ---------------- carry over: what's unfinished ---------------- */
+const carryOf = (x) => (x && x.carry && typeof x.carry === 'object') ? x.carry : null;
+const carryArchived = (x) => (carryOf(x) || {}).decision === 'archive';
+const carryContinued = (x) => (carryOf(x) || {}).decision === 'continue';
+const carryDecidedNow = (x) => { const c = carryOf(x); return !!c && c.to === termNow().key; };
+const carryStartMs = () => { const t = termNow(); return t.start ? parseDate(t.start).getTime() : 0; };
+const carryBefore = (x) => { const s = carryStartMs(); return !!s && num(x && x.createdAt) > 0 && num(x.createdAt) < s; };
+const carryMinutes = (m) => docsFor(m.id, 'minutes')[0] || null;
+const carryOpenAct = (a) => !a.legacy && !TERM_DONE_STAGES.includes(a.stage);
+function carryOpenMeeting(m) {
+  if (m.legacy || m.status === 'cancelled') return false;
+  if (m.status === 'planned') return true;
+  const mn = carryMinutes(m);
+  return !mn || mn.status !== 'approved';
+}
+function carryItems() {
+  if (!S.me || isCrew()) return { acts: [], meets: [] };
+  return {
+    acts: S.data.activities.filter(a => carryBefore(a) && carryOpenAct(a)).sort((a, b) => num(a.createdAt) - num(b.createdAt)),
+    meets: S.data.meetings.filter(m => carryBefore(m) && carryOpenMeeting(m)).sort(byDateTime),
+  };
+}
+function carryPending() {
+  const { acts, meets } = carryItems();
+  return { acts: acts.filter(a => !carryDecidedNow(a)), meets: meets.filter(m => !carryDecidedNow(m)) };
+}
+const carryOnCommittee = (uid) => !!uid && !!memberByUid(uid);
+// Writers who left are replaced by the Secretary (or, without one, the President and VP).
+function carryNewWriters(list) {
+  const keep = arr(list).filter(carryOnCommittee);
+  if (keep.length === arr(list).length) return arr(list);
+  const sec = holderUids(['Secretary']);
+  const add = sec.length ? sec : holderUids(PLANNER_ROLES);
+  const out = [...new Set([...keep, ...add])];
+  return out.length ? out : arr(list);
+}
+function carryIssues(x, kind) {
+  const out = [];
+  if (kind === 'act') {
+    if (x.director && x.director.uid && !carryOnCommittee(x.director.uid)) out.push(`Event director ${x.director.name} is no longer on the committee: choose who takes over.`);
+    if (x.stage === 'approved') out.push('Waiting for a director: the President or VP assigns one.');
+  } else {
+    const gone = [...new Set([...arr(x.noticeWriters), ...arr(x.minuteWriters)])].filter(u => !carryOnCommittee(u));
+    if (gone.length) out.push(`${gone.length} notice or minutes writer${gone.length === 1 ? ' has' : 's have'} left: the Secretary takes over.`);
+    if (x.status === 'planned' && x.date < todayStr()) out.push('Its date has passed: set a new date after continuing it.');
+    if (x.status === 'held') { const mn = carryMinutes(x); out.push(mn ? `Minutes ${docStatusLabel(mn).toLowerCase()}.` : 'No minutes yet.'); }
+  }
+  return out;
+}
+const carryChip = (x) => {
+  const c = carryOf(x); if (!c || isCrew()) return '';
+  return c.decision === 'continue'
+    ? `<span class="chip plain carry-chip" title="${esc('Continued with the ' + c.to + ' committee')}">${ic('refresh', 11)} From ${esc(c.from)}</span>`
+    : `<span class="chip plain chip-draft carry-chip" title="Kept in that term's records">Not continued (${esc(c.from)})</span>`;
+};
+const carryStatusText = (x, kind) => kind === 'act' ? (ACT_STAGES[x.stage] || { label: x.stage }).label
+  : x.status === 'planned' ? `Planned for ${fmtDate(x.date)}` : `Held ${fmtDate(x.date)}`;
+
+/* ---------------- carry over: the Advisor's page ---------------- */
+function carryRow(x, kind, decided) {
+  const c = carryOf(x);
+  const issues = decided ? [] : carryIssues(x, kind);
+  const open = kind === 'act' ? `data-act="open-activity" data-id="${esc(x.id)}"` : `data-act="open-meeting" data-id="${esc(x.id)}"`;
+  return `<div class="li carry-row" data-carry="${esc(x.id)}"><span class="role-ic">${ic(kind === 'act' ? 'flag' : 'chat', 16)}</span>
+    <div class="li-main"><div class="li-title" style="white-space:normal"><button class="link-btn" ${open}>${esc(x.title)}</button></div>
+      <div class="li-sub" style="white-space:normal">${esc(carryStatusText(x, kind))}${x.createdAt ? ' · started ' + esc(fmtDate(toDateStr(new Date(x.createdAt)))) : ''}</div>
+      ${issues.length ? `<ul class="carry-issues small">${issues.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+      ${decided && c ? `<div class="small muted">${c.decision === 'continue' ? 'Continued' : 'Kept in ' + esc(c.from) + '’s records'} by ${esc(c.byName)}, ${esc(fmtStamp(c.at))}${c.note ? ' · “' + esc(c.note) + '”' : ''}</div>` : ''}</div>
+    <div class="li-side carry-btns">${decided
+      ? `${carryChip(x)}<button class="btn btn-ghost btn-sm" data-act="carry-undo" data-kind="${kind}" data-id="${esc(x.id)}">Undo</button>`
+      : `<button class="btn btn-primary btn-sm" data-act="carry-continue" data-kind="${kind}" data-id="${esc(x.id)}">${ic('refresh', 14)} Continue</button><button class="btn btn-ghost btn-sm" data-act="carry-archive" data-kind="${kind}" data-id="${esc(x.id)}">Keep in ${esc(termPrevLabel())}</button>`}</div></div>`;
+}
+function renderCarry() {
+  const t = termNow(), prev = termPrevLabel();
+  if (!isAdmin()) return pageHead('Carry over', '') + `<div class="card">${emptyState('lock', 'For the Advisors', 'The Advisors decide what continues into the new term.')}</div>`;
+  const head = pageHead(`Carry over to ${esc(t.label || 'the new term')}`, `Activities and meetings started before ${t.start ? esc(fmtDate(t.start, { long: true })) : 'this term'} that aren’t finished. Continue each one with the new committee, or keep it in ${esc(prev)}’s records. Nothing is deleted either way.`);
+  if (!t.start) return head + `<div class="card">${emptyState('calendar', 'No term start date yet', 'Import the new committee on Manage Members with the AGM date as the term start.')}</div>`;
+  const { acts, meets } = carryItems();
+  const pend = (l) => l.filter(x => !carryDecidedNow(x)), done = (l) => l.filter(carryDecidedNow);
+  const sec = (title, list, kind, decided) => list.length ? `<div class="card" style="margin-bottom:16px"><div class="card-head"><div><h3>${title}</h3><div class="sub">${list.length}</div></div></div><div class="list">${list.map(x => carryRow(x, kind, decided)).join('')}</div></div>` : '';
+  const todo = pend(acts).length + pend(meets).length, decided = done(acts).length + done(meets).length;
+  if (!todo && !decided) return head + `<div class="card">${emptyState('check', 'Nothing left over', `Everything started in ${esc(prev)} is finished.`)}</div>`;
+  return head + (todo ? `<div class="notice info" style="margin-bottom:16px">${ic('info', 17)}<div><b>Continue</b> keeps it open for the new committee and marks it <i>From ${esc(prev)}</i>; a director or minutes writer who has left is replaced. <b>Keep in ${esc(prev)}</b> leaves it as it is, without to-dos.</div></div>` : '')
+    + sec('Activities to decide', pend(acts), 'act', false) + sec('Meetings to decide', pend(meets), 'meet', false)
+    + (decided ? `<h2 class="sec-h">Decided</h2>` + sec('Activities', done(acts), 'act', true) + sec('Meetings', done(meets), 'meet', true) : '');
+}
+HOOKS.views.carry = { title: 'Carry over', render: renderCarry, admin: true, crew: false };
+
+function carryStamp(decision, note) {
+  const t = termNow();
+  return { decision, from: termPrevLabel().slice(0, 40), to: t.key, at: now(), by: S.me.uid, byName: S.me.name, ...(note ? { note: note.slice(0, 300) } : {}) };
+}
+function carryFind(kind, id) { return kind === 'act' ? actById(id) : meetingById(id); }
+function openCarryContinue(kind, x) {
+  const needDir = kind === 'act' && x.director && x.director.uid && !carryOnCommittee(x.director.uid);
+  const writers = kind === 'meet' ? { n: carryNewWriters(x.noticeWriters), m: carryNewWriters(x.minuteWriters) } : null;
+  const changed = writers && (writers.n.join() !== arr(x.noticeWriters).join() || writers.m.join() !== arr(x.minuteWriters).join());
+  const people = S.data.members.slice().sort((a, b) => a.name.localeCompare(b.name));
+  openModal(`${modalHead('Continue: ' + esc(x.title))}
+    <form data-form="carry-continue" data-kind="${kind}" data-id="${esc(x.id)}" novalidate><div class="modal-body stack" style="gap:12px">
+      <p class="small">It stays open for the ${esc(termNow().label)} committee and shows <b>From ${esc(termPrevLabel())}</b>. Everything already done (plans, budget, documents, checklist) stays.</p>
+      ${needDir ? `<div class="field"><label for="cc-dir">Who takes over as event director?<span class="req">*</span></label><select class="input" id="cc-dir" name="director"><option value="">Choose a committee member</option>${people.map(m => `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.role)})</option>`).join('')}</select><span class="help">${esc(x.director.name)} has left the committee.</span></div>` : ''}
+      ${changed ? `<div class="notice info">${ic('info', 17)}<div>Writers who left are replaced: notice by ${esc(writerNames(writers.n).join(', ') || '—')}; minutes by ${esc(writerNames(writers.m).join(', ') || '—')}.</div></div>` : ''}
+      ${kind === 'meet' && x.status === 'planned' && x.date < todayStr() ? `<div class="notice">${ic('alert', 17)}<div>The date (${esc(fmtDate(x.date))}) has passed. After continuing, open the meeting and set a new date.</div></div>` : ''}
+      <div class="field"><label for="cc-note">Note (optional)</label><input class="input" id="cc-note" name="note" maxlength="300" placeholder="e.g. Postponed to next semester"></div>
+      <div class="form-error" data-err hidden></div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">${ic('refresh', 14)} Continue</button></div></form>`);
+}
+Object.assign(FORMS, {
+  async 'carry-continue'(form, fd) {
+    if (!isAdmin() || S.viewAs) return formErr(form, friendlyError({ code: 'preview' }));
+    const { kind, id } = form.dataset, x = carryFind(kind, id);
+    if (!x) return formErr(form, 'It no longer exists.');
+    const note = val(fd, 'note'), data = { carry: carryStamp('continue', note), ...actorStamp() };
+    let notify = [];
+    if (kind === 'act') {
+      if (x.director && x.director.uid && !carryOnCommittee(x.director.uid)) {
+        const m = memberByUid(val(fd, 'director'));
+        if (!m) return formErr(form, 'Choose who takes over as event director.');
+        Object.assign(data, { director: { uid: m.id, name: m.name, role: m.role }, directorSetBy: { uid: S.me.uid, name: S.me.name, role: 'Advisor' }, directorSetAt: now(), directorNote: `Took over from ${x.director.name} (new term).` });
+        notify = noteOps(m.id, `You’re now the event director of ${x.title}`, `${S.me.name} carried it over from ${termPrevLabel()}. ${x.director.name} has left the committee.`, { view: 'activity', id: x.id });
+      }
+      notify = [...notify, ...noteOps(holderUids(PLANNER_ROLES), `Continued from ${termPrevLabel()}: ${x.title}`, `${S.me.name} carried it over to this term.${note ? ' ' + note : ''}`, { view: 'activity', id: x.id })];
+    } else {
+      const n = carryNewWriters(x.noticeWriters), w = carryNewWriters(x.minuteWriters);
+      if (n.join() !== arr(x.noticeWriters).join()) data.noticeWriters = n;
+      if (w.join() !== arr(x.minuteWriters).join()) data.minuteWriters = w;
+      notify = noteOps([...new Set([...n, ...w, ...holderUids(PLANNER_ROLES)])], `Continued from ${termPrevLabel()}: ${x.title}`, `${S.me.name} carried it over to this term.${note ? ' ' + note : ''}`, { view: 'meeting', id: x.id });
+    }
+    try {
+      await Backend.batch([{ op: 'update', col: kind === 'act' ? 'activities' : 'meetings', id: x.id, data }, ...notify]);
+      closeModal(); toast(`Continued: ${x.title}`);
+    } catch (e) { formErr(form, friendlyError(e)); }
+  },
+});
+Object.assign(ACTS, {
+  'carry-continue'(d) { const x = carryFind(d.kind, d.id); if (x && isAdmin()) openCarryContinue(d.kind, x); },
+  async 'carry-archive'(d, el) {
+    const x = carryFind(d.kind, d.id); if (!x || !isAdmin()) return;
+    if (!(await confirmDialog({ title: `Keep “${esc(x.title)}” in ${esc(termPrevLabel())}’s records?`, body: 'It stays in the Hub as it is, marked “Not continued”, and no longer asks anyone to do anything. You can undo this.', confirm: 'Keep in records' }))) return;
+    try { await Backend.updateDoc(d.kind === 'act' ? 'activities' : 'meetings', x.id, { carry: carryStamp('archive', ''), ...actorStamp() }); toast('Kept in last term’s records'); }
+    catch (e) { toast(friendlyError(e), true); }
+  },
+  async 'carry-undo'(d) {
+    const x = carryFind(d.kind, d.id); if (!x || !isAdmin()) return;
+    try { await Backend.updateDoc(d.kind === 'act' ? 'activities' : 'meetings', x.id, { carry: null, ...actorStamp() }); toast('Back on the list to decide'); }
+    catch (e) { toast(friendlyError(e), true); }
+  },
+});
+
+/* ---------------- carry over: everywhere else ---------------- */
+HOOKS.overviewCards.push(() => {
+  if (!isAdmin()) return '';
+  const { acts, meets } = carryPending(), n = acts.length + meets.length;
+  if (!n) return '';
+  return `<div class="card carry-card"><div class="card-head"><div><h3>Unfinished from ${esc(termPrevLabel())}</h3><div class="sub">${acts.length} activit${acts.length === 1 ? 'y' : 'ies'} · ${meets.length} meeting${meets.length === 1 ? '' : 's'} started before this term</div></div></div>
+    <div class="card-body"><p class="small muted" style="margin-bottom:10px">Decide what continues with the new committee.</p><button class="btn btn-primary btn-sm" data-act="nav" data-view="carry">${ic('refresh', 14)} Review</button></div></div>`;
+});
+HOOKS.dashCards.push(() => {
+  if (!S.me || S.me.type !== 'member') return '';
+  const key = termNow().key;
+  const list = [...S.data.activities.filter(a => carryContinued(a) && carryOf(a).to === key && carryOpenAct(a)).map(a => ({ x: a, kind: 'act' })),
+    ...S.data.meetings.filter(m => carryContinued(m) && carryOf(m).to === key && carryOpenMeeting(m)).map(m => ({ x: m, kind: 'meet' }))];
+  if (!list.length) return '';
+  return `<div class="card"><div class="card-head"><div><h3>Continued from ${esc(carryOf(list[0].x).from)}</h3><div class="sub">Started by the last committee, now yours to finish</div></div></div>
+    <div class="list">${list.slice(0, 6).map(({ x, kind }) => `<button class="li li-click" data-act="${kind === 'act' ? 'open-activity' : 'open-meeting'}" data-id="${esc(x.id)}"><div class="li-main"><div class="li-title" style="font-size:13px">${esc(x.title)}</div><div class="li-sub">${esc(carryStatusText(x, kind))}</div></div></button>`).join('')}</div></div>`;
+});
+// The meeting's minutes, continued from last term (the usual to-do only looks back 60 days).
+HOOKS.todos.push(() => {
+  if (!S.me || isCrew()) return [];
+  const T = todayStr(), sec = isAdmin() || myRole() === 'Secretary';
+  return S.data.meetings.filter(m => carryContinued(m) && m.status === 'held' && m.date < addDays(T, -60) && (sec || arr(m.minuteWriters).includes(S.me.uid))).map(m => {
+    const mn = carryMinutes(m);
+    if (mn && !['draft', 'returned'].includes(mn.status)) return null;
+    return { icon: 'file', title: `Minutes: ${m.title}`, sub: `Continued from ${carryOf(m).from}${mn ? ' · ' + docStatusLabel(mn) : ''}`, act: mn ? `data-act="open-doc" data-id="${esc(mn.id)}"` : `data-act="create-doc" data-type="minutes" data-link="${esc(m.id)}"`, cta: mn ? 'Continue' : 'Start' };
+  }).filter(Boolean);
+});
+HOOKS.actCards.push((a, tab) => tab === 'overview' ? carryNotice(a, 'act') : '');
+HOOKS.meetingCards.push((m) => carryNotice(m, 'meet'));
+function carryNotice(x, kind) {
+  const c = carryOf(x); if (!c || isCrew()) return '';
+  if (c.decision === 'continue') return `<div class="notice info carry-note" style="margin-top:14px">${ic('refresh', 17)}<div><b>Continued from ${esc(c.from)}.</b> ${esc(c.byName)} carried it over to the ${esc(c.to)} committee on ${esc(fmtStamp(c.at))}.${c.note ? ' “' + esc(c.note) + '”' : ''}</div></div>`;
+  return `<div class="notice carry-note" style="margin-top:14px">${ic('archive', 17)}<div><b>Not continued.</b> Kept in ${esc(c.from)}’s records by ${esc(c.byName)} on ${esc(fmtStamp(c.at))}; nobody is asked to do anything more.${isAdmin() ? ' <button class="link-btn" data-act="nav" data-view="carry">Change</button>' : ''}</div></div>`;
+}
+// Chips in lists and page headers; no to-dos for work that wasn't continued.
+const _termActRow = actRow;
+actRow = function (a) { const h = _termActRow.apply(this, arguments); const c = carryChip(a); return c ? h.replace('<div class="li-side">', '<div class="li-side">' + c) : h; };
+const _termMeetingRow = meetingRow;
+meetingRow = function (m) { const h = _termMeetingRow.apply(this, arguments); const c = carryChip(m); return c ? h.replace('<div class="li-side">', '<div class="li-side">' + c) : h; };
+const _termActPage = renderActivityPage;
+renderActivityPage = function () { const h = _termActPage.apply(this, arguments); const a = S.act && actById(S.act.id); const c = a ? carryChip(a) : ''; return c ? h.replace(/(<span class="kind-tag">[^<]*<\/span>)/, '$1' + c) : h; };
+const _termMeetingPage = renderMeetingPage;
+renderMeetingPage = function () { const h = _termMeetingPage.apply(this, arguments); const m = meetingById(S.meetingId); const c = m ? carryChip(m) : ''; return c ? h.replace(/(<span class="kind-tag">[^<]*<\/span>)/, '$1' + c) : h; };
+const _termActTodos = actTodosFor;
+actTodosFor = function (a) { return carryArchived(a) ? [] : _termActTodos.apply(this, arguments); };
+const _termDocTodos = docTodos;
+docTodos = function () {
+  const out = _termDocTodos.apply(this, arguments);
+  const ids = new Set([...S.data.activities, ...S.data.meetings].filter(carryArchived).map(x => x.id));
+  if (!ids.size) return out;
+  S.data.documents.filter(d => d.linkId && ids.has(d.linkId)).forEach(d => ids.add(d.id));
+  return out.filter(t => { const m = /data-(?:link|id)="([^"]+)"/g; let r; while ((r = m.exec(str(t.act)))) if (ids.has(r[1])) return false; return true; });
+};
+ACT_TABS.forEach(t => {
+  const f = t[2];
+  if (t[0] === 'active' || t[0] === 'ideas') t[2] = (a) => f(a) && !carryArchived(a);
+  else if (t[0] === 'done') t[2] = (a) => f(a) || (carryArchived(a) && !['rejected', 'withdrawn'].includes(a.stage));
+});
+
+/* =====================================================================
+   HANDOVER NOTES (handovers/{term__role})
+   ===================================================================== */
+const HO_FIELDS = [
+  ['ongoing', 'Ongoing work and what comes next', 'What’s in progress, what’s due soon, and what you’d do next. Activities and meetings in the Hub carry on by themselves.', 4000, 6],
+  ['contacts', 'Who to contact for what', 'By office or role, e.g. “Student Affairs (event approvals): studentaffairs@…”. Work contacts only: no personal phone numbers.', 3000, 4],
+  ['where', 'Where things are kept', 'Drive folders, shared accounts (name only), templates, the club’s physical items and who holds the keys.', 3000, 4],
+  ['tips', 'Tips and lessons', 'What worked, what to avoid, and anything you wish you’d known when you started.', 3000, 4],
+];
+// Passwords never go into the Hub: hand them over in person and change them afterwards.
+const HO_PASSWORD_RE = /(password|passcode|passwd|pwd|kata\s*laluan|pin\s*code)\s*(is|:|=|-)\s*\S+/i;
+const HO = { edit: null, open: null, term: '' };   // editor state: kept across re-renders, reset at sign-in
+const hoId = (term, role) => `${termKey(term)}__${str(role).replace(/ /g, '-')}`;
+HOOKS.data.hoAll = () => [];
+HOOKS.data.hoMine = () => [];
+HOOKS.data.hoRole = () => [];
+HOOKS.watch.push(({ w, me }) => {
+  HO.open = null; HO.edit = null; HO.term = '';    // a new sign-in starts fresh
+  if (me.type === 'admin') w('hoAll', 'handovers', null, { quiet: true });
+  else if (me.type === 'member') {
+    w('hoMine', 'handovers', [['fromUid', '==', me.uid]], { quiet: true });
+    if (me.role) w('hoRole', 'handovers', [['role', '==', me.role]], { quiet: true });
+  }
+});
+function hoList() {
+  const seen = new Map();
+  [...arr(S.data.hoAll), ...arr(S.data.hoMine), ...arr(S.data.hoRole)].forEach(h => { if (h && h.id) seen.set(h.id, h); });
+  return [...seen.values()];
+}
+const hoFor = (term, role) => hoList().find(h => h.id === hoId(term, role)) || null;
+const hoStatusChip = (h) => !h ? '<span class="chip plain">Not started</span>'
+  : h.status === 'acknowledged' ? `<span class="chip chip-approved plain">Read by ${esc(callName(h.ackByName))}</span>`
+  : h.status === 'submitted' ? '<span class="chip chip-pending plain">Ready to hand over</span>' : '<span class="chip chip-draft plain">Draft</span>';
+// The handover waiting for me: the newest one for my position written in an earlier term.
+function hoIncoming() {
+  if (!S.me || S.me.type !== 'member' || !myRole()) return null;
+  const key = termNow().key;
+  return hoList().filter(h => h.role === myRole() && h.term !== key && ['submitted', 'acknowledged'].includes(h.status))
+    .sort((a, b) => num(b.submittedAt || b.updatedAt) - num(a.submittedAt || a.updatedAt))[0] || null;
+}
+const hoAgmSoon = () => S.data.meetings.filter(m => m.meetingType === 'agm' && m.status === 'planned' && m.date >= todayStr() && m.date <= addDays(todayStr(), 45)).sort(byDateTime)[0] || null;
+
+function hoForm(h, role, term, o = {}) {
+  const mine = HO.edit && HO.edit.id === hoId(term, role) ? HO.edit.values : {};
+  const v = Object.fromEntries(HO_FIELDS.map(([k]) => [k, mine[k] != null ? mine[k] : str(h && h[k])]));
+  return `<form data-form="ho-save" data-role="${esc(role)}" data-term="${esc(term)}" novalidate><div class="stack" style="gap:12px">
+    ${o.onBehalf ? `<div class="field"><label for="ho-from">Outgoing ${esc(role)}<span class="req">*</span></label><input class="input" id="ho-from" name="fromName" maxlength="120" value="${esc(HO.edit && HO.edit.id === hoId(term, role) && HO.edit.values.fromName != null ? HO.edit.values.fromName : h ? h.fromName : '')}" placeholder="Their name"><span class="help">You’re writing this with or for them.</span></div>` : ''}
+    ${HO_FIELDS.map(([k, label, help, max, rows]) => `<div class="field"><label for="ho-${k}">${label}</label><span class="help" style="margin-top:-3px">${help}</span><textarea class="input" id="ho-${k}" name="${k}" maxlength="${max}" rows="${rows}">${esc(v[k])}</textarea></div>`).join('')}
+    <div class="notice">${ic('lock', 17)}<div><b>No passwords.</b> Hand passwords over in person, then change them. The Hub refuses notes that contain one.</div></div>
+    <div class="form-error" data-err hidden></div>
+    <div class="row row-wrap" style="justify-content:flex-end"><button class="btn btn-ghost" type="submit" name="go" value="draft">Save draft</button><button class="btn btn-primary" type="submit" name="go" value="submit">${ic('send', 14)} ${h && h.status === 'submitted' ? 'Save changes' : 'Ready to hand over'}</button></div></div></form>`;
+}
+function hoView(h) {
+  return `<div class="stack ho-view" style="gap:12px">${HO_FIELDS.map(([k, label]) => `<div><div class="label">${label}</div><div class="ro-val prose-ro">${str(h[k]) ? esc(h[k]) : '<span class="muted">—</span>'}</div></div>`).join('')}</div>`;
+}
+function hoMemberPage() {
+  const role = myRole(), t = termNow();
+  const mine = hoFor(t.label, role), inc = hoIncoming(), agm = hoAgmSoon();
+  const fromSelf = inc && inc.fromUid === S.me.uid;
+  const incCard = inc ? `<div class="card" style="margin-bottom:16px"><div class="card-head"><div><h3>Handover to you</h3><div class="sub">${esc(role)}, from ${esc(inc.fromName)} (${esc(inc.term)})${inc.submittedAt ? ' · ' + esc(fmtStamp(inc.submittedAt)) : ''}</div></div>${hoStatusChip(inc)}</div>
+      <div class="card-body">${hoView(inc)}
+      ${inc.status === 'acknowledged' ? `<p class="small muted" style="margin-top:12px">${ic('check', 13)} Read by ${esc(inc.ackByName)} on ${esc(fmtStamp(inc.ackAt))}${inc.ackNote ? ': “' + esc(inc.ackNote) + '”' : ''}</p>`
+        : fromSelf ? '<p class="small muted" style="margin-top:12px">You held this position last term too.</p>'
+        : `<form data-form="ho-ack" data-id="${esc(inc.id)}" novalidate style="margin-top:14px"><div class="field"><label for="ho-ack-note">Questions or notes for ${esc(callName(inc.fromName))} (optional)</label><input class="input" id="ho-ack-note" name="note" maxlength="1000"></div><div class="form-error" data-err hidden></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn btn-primary" type="submit">${ic('check', 14)} I’ve read it</button></div></form>`}</div></div>`
+    : `<div class="card" style="margin-bottom:16px"><div class="card-head"><div><h3>Handover to you</h3><div class="sub">${esc(role)}</div></div></div><div class="card-body"><p class="small muted">No handover notes from the last ${esc(role)} yet.</p></div></div>`;
+  const editing = !mine || mine.status !== 'acknowledged';
+  const mineCard = `<div class="card"><div class="card-head"><div><h3>Your handover notes</h3><div class="sub">${esc(role)}, ${esc(t.label || 'this term')}${agm ? ` · write them before the AGM on ${esc(fmtDate(agm.date))}` : ''}</div></div>${hoStatusChip(mine)}</div>
+    <div class="card-body">${editing ? `<p class="small muted" style="margin-bottom:12px">For whoever holds ${esc(role)} after you. Only they, you and the Advisors can read it. You can keep improving it until they’ve read it.</p>` + hoForm(mine, role, t.label) : hoView(mine) + `<p class="small muted" style="margin-top:12px">${ic('check', 13)} Read by ${esc(mine.ackByName)} on ${esc(fmtStamp(mine.ackAt))}${mine.ackNote ? ': “' + esc(mine.ackNote) + '”' : ''}</p>`}</div></div>`;
+  const earlier = hoList().filter(h => h.fromUid === S.me.uid && h.id !== hoId(t.label, role));
+  const earlierCard = earlier.length ? `<div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Earlier notes you wrote</h3></div></div><div class="list">${earlier.map(h => `<div class="li"><div class="li-main"><div class="li-title">${esc(h.role)}, ${esc(h.term)}</div><div class="li-sub">${esc(fmtStamp(h.updatedAt))}</div></div><div class="li-side">${hoStatusChip(h)}<button class="btn btn-ghost btn-sm" data-act="ho-open" data-role="${esc(h.role)}" data-term="${esc(h.term)}">Open</button></div></div>`).join('')}</div></div>` : '';
+  return pageHead('Handover', 'Notes passed from each Exco to the next holder of the position. Activities, meetings, documents and accounts carry on in the Hub by themselves; these notes cover the rest.') + incCard + mineCard + earlierCard;
+}
+function hoAdminPage() {
+  const t = termNow(), prev = termPrevLabel();
+  const terms = [t.label, prev].filter((x, i, a) => x && a.indexOf(x) === i);
+  const term = terms.includes(HO.term) ? HO.term : (hoList().some(h => h.term === termKey(prev)) && carryStartMs() && Date.now() - carryStartMs() < 120 * 86400e3 ? prev : t.label);
+  const seg = terms.length > 1 ? `<div class="seg" role="group" aria-label="Term">${terms.map(x => `<button class="${x === term ? 'on' : ''}" data-act="ho-term" data-t="${esc(x)}" aria-pressed="${x === term}">${esc(x)}</button>`).join('')}</div>` : '';
+  const rows = ALL_ROLES.map(r => {
+    const h = hoFor(term, r);
+    const holder = holdersOf(r).map(m => m.name).join(', ');
+    return `<div class="li"><span class="role-ic">${ic((ROLES[r] || {}).icon || 'user', 16)}</span><div class="li-main"><div class="li-title">${esc(r)}</div><div class="li-sub">${h ? 'By ' + esc(h.fromName) : term === t.label ? (holder ? 'Now: ' + esc(holder) : 'Nobody holds it') : 'Not written'}${h && h.updatedAt ? ' · ' + esc(fmtStamp(h.updatedAt)) : ''}</div></div>
+      <div class="li-side">${hoStatusChip(h)}<button class="btn btn-ghost btn-sm" data-act="ho-open" data-role="${esc(r)}" data-term="${esc(term)}">${h ? 'Open' : 'Write'}</button></div></div>`;
+  }).join('');
+  const done = ALL_ROLES.filter(r => { const h = hoFor(term, r); return h && h.status !== 'draft'; }).length;
+  const read = ALL_ROLES.filter(r => (hoFor(term, r) || {}).status === 'acknowledged').length;
+  return pageHead('Handover', `Each outgoing Exco writes notes for the next holder of the position, who reads them and says so. If someone left without writing them, open their position and write them together.`, seg)
+    + `<div class="card"><div class="card-head"><div><h3>Handover notes, ${esc(term)}</h3><div class="sub">${done} of ${ALL_ROLES.length} ready · ${read} read by the next holder</div></div></div><div class="list ho-list">${rows}</div></div>`;
+}
+function hoAdminOne(role, term) {
+  const h = hoFor(term, role);
+  const onBehalf = isAdmin() && (!h || h.fromUid === S.me.uid);
+  return `<div class="doc-top"><button class="link-btn small" data-act="ho-back">${ic('chevL', 14)} Handover</button></div>
+    ${pageHead(`${esc(role)} handover`, `${esc(term)}${h ? ' · by ' + esc(h.fromName) : ''}`, hoStatusChip(h))}
+    <div class="card"><div class="card-body">${h && h.status === 'acknowledged' ? hoView(h) + `<p class="small muted" style="margin-top:12px">${ic('check', 13)} Read by ${esc(h.ackByName)} on ${esc(fmtStamp(h.ackAt))}${h.ackNote ? ': “' + esc(h.ackNote) + '”' : ''}</p>` : hoForm(h, role, term, { onBehalf })}</div></div>`;
+}
+function renderHandover() {
+  if (isCrew()) return '';
+  if (HO.open) return hoAdminOne(HO.open.role, HO.open.term);
+  if (isAdmin()) return hoAdminPage();
+  if (!myRole()) return pageHead('Handover', '');
+  return hoMemberPage();
+}
+HOOKS.views.handover = { title: 'Handover', render: renderHandover, crew: false };
+HOOKS.nav.push({ v: 'handover', icon: 'swap', who: 'both', after: 'documents' });
+
+// Keep what's typed, so live updates (which re-render the page) never lose it.
+document.addEventListener('input', (e) => {
+  const form = e.target && e.target.closest && e.target.closest('form[data-form="ho-save"]'); if (!form) return;
+  const id = hoId(form.dataset.term, form.dataset.role);
+  if (!HO.edit || HO.edit.id !== id) HO.edit = { id, values: {} };
+  [...HO_FIELDS.map(([k]) => k), 'fromName'].forEach(k => { const t = form.querySelector(`[name="${k}"]`); if (t) HO.edit.values[k] = t.value; });
+});
+Object.assign(FORMS, {
+  async 'ho-save'(form, fd, btn) {
+    if (S.viewAs) return formErr(form, friendlyError({ code: 'preview' }));
+    const role = form.dataset.role, term = form.dataset.term, id = hoId(term, role);
+    const go = (btn && btn.value) || (document.activeElement && document.activeElement.value) || 'draft';
+    const vals = Object.fromEntries(HO_FIELDS.map(([k, , , max]) => [k, val(fd, k).slice(0, max)]));
+    const bad = HO_FIELDS.find(([k]) => HO_PASSWORD_RE.test(vals[k]));
+    if (bad) return formErr(form, `“${bad[1]}” looks like it contains a password. Remove it: hand passwords over in person and change them afterwards.`);
+    if (go === 'submit' && !HO_FIELDS.some(([k]) => vals[k])) return formErr(form, 'Write at least one part before handing over.');
+    const cur = hoFor(term, role);
+    if (cur && cur.status === 'acknowledged') return formErr(form, 'The next holder has already read these notes.');
+    const admin = isAdmin();
+    if (!admin && (cur ? cur.fromUid !== S.me.uid : myRole() !== role)) return formErr(form, 'Only the holder of this position can write its handover.');
+    const fromName = admin ? (val(fd, 'fromName') || (cur ? cur.fromName : '')).slice(0, 120) : S.me.name;
+    if (admin && !fromName) return formErr(form, 'Write the outgoing holder’s name.');
+    const status = go === 'submit' ? 'submitted' : (cur && cur.status === 'submitted' ? 'submitted' : 'draft');
+    const t = now();
+    try {
+      if (!cur) {
+        await Backend.setDoc('handovers', id, { term: termKey(term), role, fromUid: S.me.uid, fromName, status, ...vals, ...(status === 'submitted' ? { submittedAt: t } : {}), createdAt: t, ...actorStamp() });
+      } else {
+        await Backend.updateDoc('handovers', id, { status, ...vals, ...(admin ? { fromName } : {}), ...(status === 'submitted' && !cur.submittedAt ? { submittedAt: t } : {}), ...actorStamp() });
+      }
+      HO.edit = null;
+      toast(status === 'submitted' ? (go === 'submit' && (!cur || cur.status !== 'submitted') ? 'Ready: the next holder will see it' : 'Saved') : 'Draft saved');
+      render();
+    } catch (e) { formErr(form, friendlyError(e)); }
+  },
+  async 'ho-ack'(form, fd) {
+    if (S.viewAs) return formErr(form, friendlyError({ code: 'preview' }));
+    const h = hoList().find(x => x.id === form.dataset.id);
+    if (!h || h.status !== 'submitted' || h.role !== myRole()) return formErr(form, 'This handover can’t be marked as read.');
+    try {
+      await Backend.batch([{ op: 'update', col: 'handovers', id: h.id, data: { status: 'acknowledged', ackBy: S.me.uid, ackByName: S.me.name, ackAt: now(), ackNote: val(fd, 'note').slice(0, 1000), ...actorStamp() } },
+        ...noteOps([h.fromUid, 'admins'].filter(u => u === 'admins' || carryOnCommittee(u)), `${S.me.name} read the ${h.role} handover`, val(fd, 'note') ? `“${val(fd, 'note').slice(0, 300)}”` : `From ${h.fromName}.`, { view: 'handover', id: h.id })]);
+      toast('Marked as read'); render();
+    } catch (e) { formErr(form, friendlyError(e)); }
+  },
+});
+Object.assign(ACTS, {
+  'ho-term'(d) { HO.term = d.t; HO.open = null; render(); },
+  'ho-open'(d) { HO.open = { role: d.role, term: d.term }; HO.edit = null; render(); window.scrollTo(0, 0); },
+  'ho-back'() { HO.open = null; HO.edit = null; render(); },
+});
+HOOKS.todos.push(() => {
+  if (!S.me || S.me.type !== 'member' || !myRole()) return [];
+  const out = [];
+  const inc = hoIncoming();
+  if (inc && inc.status === 'submitted' && inc.fromUid !== S.me.uid) out.push({ icon: 'swap', hot: true, title: `Read the ${inc.role} handover`, sub: `From ${inc.fromName} (${inc.term})`, act: 'data-act="nav" data-view="handover"', cta: 'Read' });
+  const agm = hoAgmSoon(), mine = hoFor(termNow().label, myRole());
+  if (agm && (!mine || mine.status === 'draft')) out.push({ icon: 'swap', title: 'Write your handover notes', sub: `For the next ${myRole()}, before the AGM on ${fmtDate(agm.date)}`, act: 'data-act="nav" data-view="handover"', cta: mine ? 'Continue' : 'Start' });
+  return out;
+});
+HOOKS.overviewCards.push(() => {
+  if (!isAdmin()) return '';
+  const agm = hoAgmSoon(), t = termNow(), prev = termPrevLabel();
+  const recent = carryStartMs() && Date.now() - carryStartMs() < 120 * 86400e3;
+  const term = agm ? t.label : recent ? prev : '';
+  if (!term) return '';
+  const ready = ALL_ROLES.filter(r => { const h = hoFor(term, r); return h && h.status !== 'draft'; }).length;
+  const read = ALL_ROLES.filter(r => (hoFor(term, r) || {}).status === 'acknowledged').length;
+  return `<div class="card"><div class="card-head"><div><h3>Handover ${esc(term)}</h3><div class="sub">${ready} of ${ALL_ROLES.length} positions ready${agm ? ` · AGM ${esc(fmtDate(agm.date))}` : ` · ${read} read by the new holders`}</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="handover">Open</button></div></div>`;
+});
+// Demo: the Secretary has started their notes (made up).
+HOOKS.seed.push((ctx) => {
+  const s = ctx.people.find(p => p.role === 'Secretary'); if (!s) return;
+  ctx.put('handovers', hoId('2025-2026', 'Secretary'), { term: '2025-2026', role: 'Secretary', fromUid: s.uid, fromName: s.name, status: 'draft',
+    ongoing: 'Minutes of the last committee meeting are with the President to check. The AGM notice goes out 14 days before the AGM.', contacts: 'Student Affairs (activity proposals and reports): the office email in Club settings.',
+    where: 'Notices, minutes, proposals and reports are in the Hub. Signed copies are in the club’s Drive documents folder.', tips: 'Start the minutes during the meeting: the Hub saves as you type.',
+    createdAt: ctx.t - 3 * ctx.D, updatedAt: ctx.t - 3 * ctx.D, lastEditedBy: s.uid, lastEditedByName: s.name });
+});
+
+/* =====================================================================
+   FINISHED DOCUMENTS (module "docs"): Google Drive copies and a ready email
+   Once a notice is issued, or minutes / a proposal / a report is approved, the Secretary (or the
+   meeting's writer) and the Advisors can:
+   - save the Hub's PDF to the club's documents folder on Drive (a folder per term, then per type),
+   - add the signed or stamped copy (upload a PDF or photo) or paste a link to it,
+   each as the next version, listed on the document (documents/{id}.files, newest last); and
+   - open a ready email (Gmail or the email app) with the recipients, message and latest link.
+   settings/docShare: { folderId, folderName, folderUrl, subs: { key: { id, name } }, saEmail, saName, stamps }.
+   The PDF is drawn in the browser (html2canvas + jsPDF from cdnjs, loaded when first used).
+   ===================================================================== */
+const DS_H2C_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+const DS_PDF_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+const DS_TYPE_FOLDER = { notice: 'Notices', minutes: 'Minutes', proposal: 'Proposals', report: 'Reports' };
+const DS_KIND = { hub: 'Hub PDF', signed: 'Signed copy', link: 'Link' };
+const DS_MAX_FILE = 25 * 1024 * 1024;
+const DS_MAX_VERSIONS = 30;
+const DS_SIGNED_EXT = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
+const DS = { busy: {}, input: null, inputFor: '', libs: null };
+HOOKS.data.docShare = null;
+HOOKS.watch.push(({ wd, me }) => { if (me.type !== 'crew') wd('docShare', 'settings', 'docShare', { quiet: true }); });
+
+const dsFinal = (d) => !!d && ((d.type === 'notice' && d.status === 'issued') || (d.type !== 'notice' && d.status === 'approved'));
+const dsCanManage = (d) => !!S.me && !isCrew() && (isAdmin() || myRole() === 'Secretary' || isDocWriter(d));
+const dsCanFolder = () => !!S.me && (isAdmin() || myRole() === 'Secretary');
+const dsRoot = () => { const f = S.data.docShare; return f && str(f.folderId) ? f : null; };
+const dsUrlOk = (u) => /^https:\/\/[^\s"'<>]+$/i.test(str(u));
+function dsFiles(d) {
+  return arr(d && d.files).filter(f => f && dsUrlOk(f.url) && DS_KIND[f.kind]).slice(-DS_MAX_VERSIONS);
+}
+const dsLatest = (d) => dsFiles(d).slice(-1)[0] || null;
+const dsNextV = (d) => dsFiles(d).reduce((m, f) => Math.max(m, num(f.v)), 0) + 1;
+// The term a document belongs to: the term that had started by its date (or when it was made).
+function dsTermOf(d) {
+  const s = S.data.settings || {}, m = s.termStarts && typeof s.termStarts === 'object' ? s.termStarts : {};
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(docDate(d)) ? docDate(d) : toDateStr(new Date(num(d.createdAt) || now()));
+  const hit = Object.entries(m).filter(([, v]) => /^\d{4}-\d{2}-\d{2}$/.test(str(v)) && v <= date).sort((a, b) => b[1].localeCompare(a[1]))[0];
+  return (hit ? hit[0] : str(s.termLabel)) || String(new Date().getFullYear());
+}
+function dsFileName(d, v, tail, ext) {
+  const when = /^\d{4}-\d{2}-\d{2}$/.test(docDate(d)) ? docDate(d) : todayStr();
+  const name = str(d.title || docTitleFrom(d.type, d.body || {})).replace(/^[^:]+:\s*/, '');
+  return `${when} ${DOC_TYPES[d.type].short} - ${driveClean(name).slice(0, 120)} v${v}${tail ? ' ' + tail : ''}.${ext}`;
+}
+
+/* ---------------- the PDF, drawn from the print layout ---------------- */
+function dsLibs() {
+  if (typeof html2canvas === 'function' && window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
+  if (!DS.libs) {
+    DS.libs = (typeof html2canvas === 'function' ? Promise.resolve() : loadScript(DS_H2C_SRC))
+      .then(() => (window.jspdf && window.jspdf.jsPDF ? null : loadScript(DS_PDF_SRC)))
+      .catch((e) => { DS.libs = null; throw new Error('Couldn’t load the PDF maker. Check your connection and try again.'); });
+  }
+  return DS.libs;
+}
+async function dsPdfBlob(d) {
+  await dsLibs();
+  const html = docPrintHTML(docViewForPrint(d));
+  const fr = document.createElement('iframe');
+  fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
+  fr.style.cssText = 'position:fixed;left:-12000px;top:0;width:1000px;height:1400px;border:0;opacity:0;pointer-events:none';
+  document.body.appendChild(fr);
+  try {
+    await new Promise((res) => { fr.onload = () => res(); fr.srcdoc = html; });
+    const doc = fr.contentDocument;
+    try { if (doc.fonts && doc.fonts.ready) await doc.fonts.ready; } catch (_) { /* fonts load or not: carry on */ }
+    const sheets = [...doc.querySelectorAll('.sheet')];
+    if (!sheets.length) throw new Error('Nothing to put in the PDF.');
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+    let pages = 0;
+    for (const sh of sheets) {
+      const r = sh.getBoundingClientRect();
+      const mmPerPx = 210 / r.width;
+      const canvas = await html2canvas(sh, { scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true });
+      const k = canvas.height / r.height;                       // canvas pixels per CSS pixel
+      const heightMm = r.height * mmPerPx;
+      const cuts = dsCuts(sh, r, mmPerPx, heightMm);
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const y0 = cuts[i], y1 = cuts[i + 1];                  // in CSS px from the sheet's top
+        const part = document.createElement('canvas');
+        part.width = canvas.width; part.height = Math.max(1, Math.round((y1 - y0) * k));
+        const g = part.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, part.width, part.height);
+        g.drawImage(canvas, 0, Math.round(y0 * k), canvas.width, part.height, 0, 0, part.width, part.height);
+        if (pages++) pdf.addPage('a4', 'portrait');
+        const top = i === 0 ? 0 : 18;                          // continued pages get the top margin back
+        pdf.addImage(part.toDataURL('image/jpeg', 0.9), 'JPEG', 0, top, 210, (y1 - y0) * mmPerPx, undefined, 'FAST');
+      }
+    }
+    pdf.setProperties({ title: str(d.title), creator: 'MPAC Hub' });
+    return pdf.output('blob');
+  } finally { fr.remove(); }
+}
+// Where a sheet longer than one A4 page is split: below a table row, paragraph or list item, never through one.
+function dsCuts(sh, r, mmPerPx, heightMm) {
+  const page = 297 / mmPerPx, bottom = 20 / mmPerPx, topCont = 18 / mmPerPx;
+  const total = r.height;
+  if (heightMm <= 297.5) return [0, total];
+  const ends = [...sh.querySelectorAll('tr, p, li, h1, h2, h3, .np, table, img')].map(el => el.getBoundingClientRect().bottom - r.top).filter(y => y > 0 && y < total).sort((a, b) => a - b);
+  const cuts = [0];
+  let y = 0, first = true;
+  while (total - y > (first ? page : page - topCont) + 1) {
+    const room = (first ? page : page - topCont) - bottom;
+    const max = y + room;
+    const best = ends.filter(e => e <= max && e > y + room * 0.5).pop();
+    y = best || max;
+    cuts.push(y); first = false;
+  }
+  cuts.push(total);
+  return cuts;
+}
+function dsDownload(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+/* ---------------- folders on Drive: documents folder › term › type ---------------- */
+async function dsSaveSub(key, sub) {
+  let fresh = null;
+  try { fresh = await Backend.getDoc('settings', 'docShare'); } catch (_) { fresh = S.data.docShare; }
+  const subs = { ...((fresh && fresh.subs) || {}) };
+  if (subs[key] && str(subs[key].id)) return subs[key];          // someone else made it at the same moment: keep theirs
+  subs[key] = sub;
+  await Backend.updateDoc('settings', 'docShare', { subs, updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name });
+  return sub;
+}
+async function dsMakeFolder(parent, name, again) {
+  if (driveMode() === 'demo') { await driveSleep(120); const id = 'demo-folder-' + rid(); return { id, name }; }
+  try {
+    const r = await driveFetch(`${DRIVE_API}?fields=id,name,webViewLink&supportsAllDrives=true`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify({ name, mimeType: DRIVE_FOLDER_MIME, parents: [parent.id] }) });
+    const f = await r.json();
+    return { id: str(f.id), name: str(f.name) || name };
+  } catch (e) {
+    if (e.kind === 'access' && !again) { await driveGrant(parent.id, parent.name, parent.grantParent || '', parent.grantParent ? '' : parent.name); return dsMakeFolder(parent, name, true); }
+    throw e;
+  }
+}
+const dsSubOk = (s) => s && /^[A-Za-z0-9_-]{6,}$/.test(str(s.id));
+async function dsDest(d) {
+  const root = dsRoot();
+  if (!root) throw new DriveError('fatal', dsCanFolder() ? 'Choose the club’s documents folder first.' : 'The documents folder hasn’t been chosen yet. Ask the Secretary or an Advisor.');
+  const subs = (S.data.docShare && S.data.docShare.subs) || {};
+  const term = dsTermOf(d), tKey = termKey(term) || 'term', key = `${tKey}__${d.type}`;
+  let tf = subs[tKey];
+  if (!dsSubOk(tf)) tf = await dsSaveSub(tKey, await dsMakeFolder({ id: root.folderId, name: root.folderName || 'the documents folder' }, term));
+  let yf = subs[key];
+  if (!dsSubOk(yf)) yf = await dsSaveSub(key, await dsMakeFolder({ id: tf.id, name: tf.name, grantParent: root.folderId }, DS_TYPE_FOLDER[d.type]));
+  return { folderId: yf.id, folderName: `${tf.name} › ${yf.name}`, folderUrl: `https://drive.google.com/drive/folders/${yf.id}`, grantParent: tf.id };
+}
+// One upload through the Drive queue (d-drive.js); its record step adds the version to the document.
+function dsQueue(d, file, kind, dest, note) {
+  const job = { id: 'dj' + (++DRIVE.seq), actId: '', docId: d.id, uid: driveMeUid(), file, origName: file.name, size: file.size, mime: file.type || 'application/pdf', kind: 'doc',
+    name: file.name, n: 0, sent: 0, state: 'queued', msg: '', session: '', result: null, cancel: false, poster: true, dest,
+    record: (j) => dsRecord(j.docId, { kind, id: str((j.result || {}).id), name: str((j.result || {}).name) || j.name, url: driveSafeUrl((j.result || {}).webViewLink) || `https://drive.google.com/file/d/${encodeURIComponent(str((j.result || {}).id))}/view`, note }) };
+  DRIVE.jobs.push(job);
+  scheduleRender(); driveRun();
+}
+async function dsRecord(docId, f) {
+  let fresh = null;
+  try { fresh = await Backend.getDoc('documents', docId); } catch (_) { fresh = docById(docId); }
+  if (!fresh) throw new DriveError('fatal', 'The document no longer exists. The file is in Google Drive.');
+  const files = arr(fresh.files);
+  if (files.length >= DS_MAX_VERSIONS) throw new DriveError('fatal', `A document keeps up to ${DS_MAX_VERSIONS} versions in the Hub. The file is in Google Drive.`);
+  const entry = { v: files.reduce((m, x) => Math.max(m, num(x && x.v)), 0) + 1, kind: f.kind, id: str(f.id).slice(0, 200), name: str(f.name).slice(0, 300), url: str(f.url).slice(0, 1000), at: now(), by: S.me.uid, byName: S.me.name, ...(f.note ? { note: str(f.note).slice(0, 300) } : {}) };
+  try { await Backend.updateDoc('documents', docId, { files: [...files, entry], ...docStamp() }); }
+  catch (e) { throw new DriveError('fatal', `The file is in Google Drive, but the Hub couldn’t list it: ${friendlyError(e)}`); }
+  return entry;
+}
+
+/* ---------------- the card on a finished document ---------------- */
+function dsJobRows(d) {
+  return DRIVE.jobs.filter(j => j.docId === d.id && j.uid === driveMeUid() && j.state !== 'cancelled' && !(j.state === 'done' && dsFiles(docById(d.id)).some(f => f.id === str((j.result || {}).id))))
+    .map(j => driveJobRow(j).replace(ic('image', 16), ic('file', 16))).join('');
+}
+function dsCard(d) {
+  const files = dsFiles(d), latest = files.slice(-1)[0], manage = dsCanManage(d), mode = typeof driveMode === 'function' ? driveMode() : 'off';
+  const busy = DS.busy[d.id] || '';
+  const rows = files.slice().reverse().map(f => `<div class="li ds-ver"><span class="role-ic">${ic(f.kind === 'link' ? 'link' : 'file', 15)}</span>
+    <div class="li-main"><div class="li-title"><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.name || 'Version ' + f.v)}</a></div>
+    <div class="li-sub">v${num(f.v)} · ${esc(DS_KIND[f.kind])} · ${esc(f.byName || '')}, ${esc(fmtStamp(f.at))}${f.note ? ' · ' + esc(f.note) : ''}</div></div>
+    <div class="li-side">${f === latest ? '<span class="chip chip-approved plain">Latest</span>' : ''}</div></div>`).join('');
+  const root = dsRoot();
+  const folderLine = root ? `Saved in <a href="${esc(driveSafeUrl(root.folderUrl) || 'https://drive.google.com/drive/folders/' + root.folderId)}" target="_blank" rel="noopener noreferrer">${esc(root.folderName || 'the documents folder')}</a> › ${esc(dsTermOf(d))} › ${esc(DS_TYPE_FOLDER[d.type])}`
+    : mode === 'off' ? 'Google Drive isn’t set up in Club settings: download the PDF, put it in Drive yourself, then paste the link.'
+    : dsCanFolder() ? 'Choose the club’s documents folder once; the Hub makes a folder per term and type inside it.' : 'The Secretary or an Advisor chooses the documents folder first.';
+  const btn = (act, icon, label, cls = 'btn-ghost', extra = '') => `<button class="btn ${cls} btn-sm" data-act="${act}" data-id="${esc(d.id)}" ${busy ? 'disabled' : ''} ${extra}>${ic(icon, 14)} ${label}</button>`;
+  const actions = manage ? [
+    mode !== 'off' && !root && dsCanFolder() ? btn('ds-folder', 'folder', 'Choose the documents folder', 'btn-primary') : '',
+    mode !== 'off' && root ? btn('ds-save', 'upload', files.some(f => f.kind === 'hub') ? 'Save the PDF again' : 'Save PDF to Drive', files.length ? 'btn-ghost' : 'btn-primary') : '',
+    mode !== 'off' && root ? btn('ds-signed', 'upload', 'Add signed copy') : '',
+    btn('ds-link', 'link', 'Paste a link'),
+    btn('ds-download', 'printer', 'Download PDF'),
+  ].filter(Boolean) : [btn('ds-download', 'printer', 'Download PDF')];
+  return `<section class="card ds-card" data-ds-card="${esc(d.id)}"><div class="card-head"><div><h3>Finished copy</h3><div class="sub">${d.type === 'notice' ? 'Issued' : 'Approved'}: save it to Google Drive, add the signed copy, and send it</div></div>
+      <button class="btn ${latest ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="ds-email" data-id="${esc(d.id)}">${ic('mail', 14)} Email it</button></div>
+    <div class="card-body stack" style="gap:10px">
+      <p class="small muted">${folderLine}</p>
+      ${busy ? `<div class="notice info">${ic('clock', 17)}<div>${esc(busy)}</div></div>` : ''}
+      ${dsJobRows(d) ? `<div class="drv-jobs">${dsJobRows(d)}</div>` : ''}
+      ${files.length ? `<div class="list ds-list">${rows}</div>` : `<p class="small">No copy saved yet.${manage ? ' Save the Hub’s PDF, add the signed copy when it comes back, or paste a link to it.' : ''}</p>`}
+      <div class="row row-wrap ds-btns">${actions.join('')}</div></div></section>`;
+}
+const _dsDocPage = renderDocPage;
+renderDocPage = function () {
+  const h = _dsDocPage.apply(this, arguments);
+  const d = docById(S.docId);
+  if (!d || !dsFinal(d) || isCrew() || (typeof OFFLINE_MODE !== 'undefined' && OFFLINE_MODE)) return h;
+  if (dsCanManage(d) && typeof drivePreload === 'function' && driveMode() === 'live') drivePreload();
+  return h.replace('<div class="stack doc-form">', dsCard(d) + '<div class="stack doc-form">');
+};
+const _dsDocRow = docRow;
+docRow = function (d) {
+  const h = _dsDocRow.apply(this, arguments);
+  const n = dsFiles(d).length;
+  return n ? h.replace('<div class="li-side">', `<div class="li-side"><span class="chip plain ds-chip" title="Copies saved">${ic('folder', 11)} v${n}</span>`) : h;
+};
+
+/* ---------------- actions ---------------- */
+const dsDoc = (id) => { const d = docById(id); return d && dsFinal(d) ? d : null; };
+function dsGuard(d) {
+  if (!d) { toast('That document isn’t finished yet.', true); return false; }
+  if (S.viewAs) { toast(friendlyError({ code: 'preview' }), true); return false; }
+  if (!dsCanManage(d)) { toast('Saving copies is for the Secretary, the meeting’s writer and the Advisors.', true); return false; }
+  return true;
+}
+async function dsBusy(d, msg, fn) {
+  DS.busy[d.id] = msg; render();
+  try { return await fn(); } finally { delete DS.busy[d.id]; render(); }
+}
+Object.assign(ACTS, {
+  async 'ds-download'(x) {
+    const d = dsDoc(x.id); if (!d) return;
+    try { await dsBusy(d, 'Making the PDF…', async () => { const blob = await dsPdfBlob(d); dsDownload(blob, dsFileName(d, dsNextV(d), '', 'pdf')); }); toast('PDF downloaded'); }
+    catch (e) { toast(e.message || friendlyError(e), true); }
+  },
+  'ds-folder'(x, el) {
+    if (S.viewAs) return toast(friendlyError({ code: 'preview' }), true);
+    if (!dsCanFolder() || driveMode() === 'off') return;
+    const conn = driveConnected() ? Promise.resolve() : driveConnect();   // inside the click, for Google's pop-up
+    return withBusy(el, async () => {
+      try { await conn; } catch (e) { if (e.kind !== 'cancel') toast(e.message || friendlyError(e), true); return; }
+      const cur = dsRoot();
+      if (cur && !(await confirmDialog({ title: 'Change the documents folder?', body: `New copies go into the folder you choose. Copies already saved stay in <b>${esc(cur.folderName || 'the current folder')}</b>.`, confirm: 'Choose another folder' }))) return;
+      try {
+        const f = await drivePickFolder({ title: 'Choose the club’s documents folder' });
+        if (!f) return;
+        const prev = S.data.docShare || {};
+        await Backend.setDoc('settings', 'docShare', { folderId: f.id, folderName: str(f.name).slice(0, 150), folderUrl: f.url, subs: {}, saEmail: str(prev.saEmail), saName: str(prev.saName), updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name });
+        toast(`Documents folder: ${f.name}`);
+      } catch (e) { toast(e instanceof DriveError ? e.message : friendlyError(e), true); }
+    });
+  },
+  'ds-save'(x, el) {
+    const d = dsDoc(x.id); if (!dsGuard(d)) return;
+    if (driveMode() === 'off') return toast('Google Drive isn’t set up yet. Download the PDF instead.', true);
+    const conn = driveConnected() ? Promise.resolve() : driveConnect();
+    return withBusy(el, async () => {
+      try { await conn; } catch (e) { if (e.kind !== 'cancel') toast(e.message || friendlyError(e), true); return; }
+      try {
+        await dsBusy(d, 'Making the PDF and finding the folder…', async () => {
+          const blob = await dsPdfBlob(d);
+          const dest = await dsDest(d);
+          const name = dsFileName(d, dsNextV(d), '', 'pdf');
+          dsQueue(d, new File([blob], name, { type: 'application/pdf' }), 'hub', dest, '');
+        });
+        toast('Saving the PDF to Google Drive…');
+      } catch (e) { toast(e instanceof DriveError ? e.message : (e.message || friendlyError(e)), true); }
+    });
+  },
+  'ds-signed'(x) {
+    const d = dsDoc(x.id); if (!dsGuard(d)) return;
+    if (driveMode() === 'off') return toast('Google Drive isn’t set up yet. Paste a link to the signed copy instead.', true);
+    // Google's sign-in window and the file chooser each need their own click.
+    if (!driveConnected()) {
+      driveConnect().then(() => { if (driveMode() === 'demo') ACTS['ds-signed'](x); else toast('Google Drive is connected. Press “Add signed copy” again to choose the file.'); })
+        .catch(e => { if (e.kind !== 'cancel') toast(e.message || friendlyError(e), true); });
+      return;
+    }
+    if (!DS.input) {
+      DS.input = document.createElement('input');
+      DS.input.type = 'file'; DS.input.accept = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'; DS.input.hidden = true;
+      DS.input.addEventListener('change', () => { const f = DS.input.files && DS.input.files[0]; DS.input.value = ''; if (f) dsSigned(DS.inputFor, f); });
+      document.body.appendChild(DS.input);
+    }
+    DS.inputFor = d.id; DS.input.click();
+  },
+  'ds-link'(x) {
+    const d = dsDoc(x.id); if (!dsGuard(d)) return;
+    openModal(`${modalHead('Paste a link: ' + esc(d.title))}
+      <form data-form="ds-link" data-id="${esc(d.id)}" novalidate><div class="modal-body stack" style="gap:12px">
+        <div class="field"><label for="ds-url">Link to the copy<span class="req">*</span></label><input class="input" id="ds-url" name="url" type="url" maxlength="1000" placeholder="https://drive.google.com/file/d/…"><span class="help">For example the signed copy someone already put in Drive. Make sure the committee can open it.</span></div>
+        <div class="field"><label for="ds-note">What is it? (optional)</label><input class="input" id="ds-note" name="note" maxlength="300" placeholder="e.g. Signed and stamped by Student Affairs"></div>
+        <div class="form-error" data-err hidden></div></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Add as v${dsNextV(d)}</button></div></form>`);
+  },
+  'ds-email'(x) { const d = dsDoc(x.id); if (d) openDsEmail(d); },
+  'ds-copy'() {
+    const t = $('#ds-msg'); if (!t) return;
+    const text = `${$('#ds-subject') ? 'Subject: ' + $('#ds-subject').value + '\n\n' : ''}${t.value}`;
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('Copied')).catch(() => { t.select(); toast('Select the text and copy it.', true); });
+  },
+});
+async function dsSigned(docId, f) {
+  const d = dsDoc(docId); if (!dsGuard(d)) return;
+  const ext = (/\.([A-Za-z0-9]{1,5})$/.exec(f.name) || [])[1];
+  const mime = DS_SIGNED_EXT[str(ext).toLowerCase()];
+  if (!mime) return toast('Choose a PDF, JPG or PNG of the signed copy.', true);
+  if (f.size > DS_MAX_FILE) return toast('That file is bigger than 25 MB. Scan it at a lower resolution, or paste a link.', true);
+  try {
+    if (!driveConnected()) return toast('Your Google sign-in has expired. Press “Add signed copy” again.', true);
+    await dsBusy(d, 'Finding the folder…', async () => {
+      const dest = await dsDest(d);
+      const name = dsFileName(d, dsNextV(d), 'signed', str(ext).toLowerCase() === 'jpeg' ? 'jpg' : str(ext).toLowerCase());
+      dsQueue(d, new File([f], name, { type: mime }), 'signed', dest, '');
+    });
+    toast('Uploading the signed copy…');
+  } catch (e) { if (e.kind !== 'cancel') toast(e instanceof DriveError ? e.message : (e.message || friendlyError(e)), true); }
+}
+Object.assign(FORMS, {
+  async 'ds-link'(form, fd) {
+    const d = dsDoc(form.dataset.id); if (!dsGuard(d)) return;
+    const url = val(fd, 'url');
+    if (!dsUrlOk(url) || url.length > 1000) return formErr(form, 'Paste a full link starting with https://');
+    const fileId = (/\/(?:file\/)?d\/([A-Za-z0-9_-]{10,})/.exec(url) || [])[1] || driveIdFromUrl(url) || '';
+    try { await dsRecord(d.id, { kind: 'link', id: fileId, name: dsFileName(d, dsNextV(d), 'link', 'pdf').replace(/\.pdf$/, ''), url, note: val(fd, 'note') }); closeModal(); toast('Link added'); }
+    catch (e) { formErr(form, e instanceof DriveError ? e.message : friendlyError(e)); }
+  },
+});
+
+/* ---------------- a ready email ---------------- */
+const dsEmailsOk = (list) => [...new Set(list.map(e => str(e).trim().toLowerCase()).filter(e => /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(e)))];
+function dsRecipients(d) {
+  const committee = S.data.members.map(m => m.email || m.inviteEmail);
+  const advisors = Backend.mode === 'demo' ? DEMO_ADMINS.map(a => a.email) : (typeof ADMIN_EMAILS !== 'undefined' ? ADMIN_EMAILS : []);   // demo never addresses the real Advisors
+  const sa = str((S.data.docShare || {}).saEmail);
+  if (d.type === 'notice' || d.type === 'minutes') return { to: dsEmailsOk(committee), cc: dsEmailsOk(advisors), greet: 'Dear committee members' };
+  const pres = S.data.members.filter(m => PLANNER_ROLES.includes(m.role)).map(m => m.email || m.inviteEmail);
+  return { to: dsEmailsOk([sa]), cc: dsEmailsOk([...advisors, ...pres]), greet: `Dear ${str((S.data.docShare || {}).saName) || 'Student Affairs'}`, noSa: !sa };
+}
+function dsMessage(d, r) {
+  const f = dsLatest(d), b = d.body || {}, when = docDate(d);
+  const T = DOC_TYPES[d.type], name = str(d.title).replace(/^[^:]+:\s*/, '');
+  const signed = d.type === 'notice' ? (d.issuedAt ? `Issued on ${longDate(toDateStr(new Date(d.issuedAt)))}.` : '')
+    : d.approvedByName ? `Approved by ${d.approvedByName}${d.approvedAt ? ' on ' + longDate(toDateStr(new Date(d.approvedAt))) : ''}.` : '';
+  const role = isAdmin() ? 'Advisor' : (myRole() || '');
+  const lines = [`${r.greet},`, '',
+    `Please find the ${T.label.toLowerCase()} for ${name}${when ? ' (' + longDate(when) + ')' : ''}.`,
+    f ? `Link: ${f.url}` : 'The PDF is attached.',
+    signed, '',
+    'Regards,', S.me.name, `${role ? role + ', ' : ''}${CLUB_FULL}`];
+  return { subject: `${T.label}: ${name}${when ? ' – ' + longDate(when) : ''}`.slice(0, 180), body: lines.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n') };
+}
+function dsLinks() {
+  const to = dsEmailsOk(str(($('#ds-to') || {}).value).split(/[,;\s]+/)), cc = dsEmailsOk(str(($('#ds-cc') || {}).value).split(/[,;\s]+/));
+  const su = str(($('#ds-subject') || {}).value), body = str(($('#ds-msg') || {}).value);
+  const q = (o) => Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  return { gmail: `https://mail.google.com/mail/?view=cm&fs=1&${q({ to: to.join(','), cc: cc.join(','), su, body })}`,
+    app: `mailto:${to.map(encodeURIComponent).join(',')}?${q({ cc: cc.join(','), subject: su, body })}`, n: to.length };
+}
+function dsRefreshLinks() {
+  const l = dsLinks(), g = $('#ds-gmail'), a = $('#ds-app');
+  if (g) { g.href = l.gmail; g.classList.toggle('disabled', !l.n); }
+  if (a) { a.href = l.app; a.classList.toggle('disabled', !l.n); }
+}
+document.addEventListener('input', (e) => { if (e.target && /^ds-(to|cc|subject|msg)$/.test(e.target.id || '')) dsRefreshLinks(); });
+function openDsEmail(d) {
+  const r = dsRecipients(d), m = dsMessage(d, r), f = dsLatest(d);
+  openModal(`${modalHead('Email: ' + esc(d.title))}
+    <div class="modal-body stack" style="gap:12px">
+      ${!f ? `<div class="notice">${ic('alert', 17)}<div>No copy is saved yet, so the message says the PDF is attached. Save it to Drive first to send a link, or download the PDF and attach it.</div></div>` : ''}
+      ${r.noSa ? `<div class="notice">${ic('info', 17)}<div>Type the Student Affairs email in <b>To</b>.${isAdmin() ? ' Save it in Club settings → Finished documents so it’s filled in next time.' : ' An Advisor can save it in Club settings so it’s filled in next time.'}</div></div>` : ''}
+      <div class="field"><label for="ds-to">To</label><input class="input" id="ds-to" value="${esc(r.to.join(', '))}" maxlength="2000"></div>
+      <div class="field"><label for="ds-cc">Cc</label><input class="input" id="ds-cc" value="${esc(r.cc.join(', '))}" maxlength="2000"></div>
+      <div class="field"><label for="ds-subject">Subject</label><input class="input" id="ds-subject" value="${esc(m.subject)}" maxlength="180"></div>
+      <div class="field"><label for="ds-msg">Message</label><textarea class="input" id="ds-msg" rows="10" maxlength="3000">${esc(m.body)}</textarea></div>
+      <p class="small muted">The email opens in your own Gmail or email app, ready to check and send. The Hub doesn’t send it.</p></div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-act="ds-copy">${ic('copy', 14)} Copy</button><a class="btn btn-ghost" id="ds-app" href="#" target="_blank" rel="noopener" data-close-after>${ic('mail', 14)} Email app</a><a class="btn btn-primary" id="ds-gmail" href="#" target="_blank" rel="noopener noreferrer" data-close-after>${ic('mail', 14)} Open in Gmail</a></div>`, { noFocus: true });
+  dsRefreshLinks();
+}
+
+/* ---------------- Club settings: documents folder and the Student Affairs email ---------------- */
+function dsSettingsCard() {
+  if (!isAdmin()) return '';
+  const s = S.data.docShare || {}, root = dsRoot(), mode = typeof driveMode === 'function' ? driveMode() : 'off';
+  return `<div class="card" data-ds-settings><div class="card-head"><div><h3>Finished documents</h3><div class="sub">Where finished notices, minutes, proposals and reports are saved on Drive, and who receives proposals and reports</div></div></div>
+    <div class="card-body stack" style="gap:12px">
+      <div class="row row-wrap" style="justify-content:space-between;gap:10px"><div class="small">${root ? `Documents folder: <a href="${esc(driveSafeUrl(root.folderUrl) || '#')}" target="_blank" rel="noopener noreferrer">${esc(root.folderName || 'chosen')}</a> (a folder per term, then Notices, Minutes, Proposals, Reports)` : mode === 'off' ? 'Set up Google Drive above first; until then, people paste links to the copies.' : 'No documents folder yet. The Secretary or an Advisor chooses it once.'}</div>
+        ${mode !== 'off' ? `<button class="btn btn-ghost btn-sm" data-act="ds-folder">${ic('folder', 14)} ${root ? 'Change folder' : 'Choose folder'}</button>` : ''}</div>
+      <form data-form="ds-settings" novalidate><div class="form-grid">
+        <div class="field"><label for="ds-sa-email">Student Affairs email</label><input class="input" id="ds-sa-email" name="saEmail" type="email" maxlength="200" value="${esc(s.saEmail || '')}" placeholder="office@college.edu"><span class="help">Filled in as “To” when a proposal or report is emailed</span></div>
+        <div class="field"><label for="ds-sa-name">Greeting name</label><input class="input" id="ds-sa-name" name="saName" maxlength="120" value="${esc(s.saName || '')}" placeholder="Student Affairs"></div>
+        <div class="form-error full" data-err hidden></div>
+        <div class="full"><button class="btn btn-primary" type="submit">Save</button></div></div></form></div></div>`;
+}
+HOOKS.settingsCards.push(dsSettingsCard);
+Object.assign(FORMS, {
+  async 'ds-settings'(form, fd) {
+    if (!isAdmin() || S.viewAs) return formErr(form, friendlyError({ code: 'preview' }));
+    const saEmail = val(fd, 'saEmail').toLowerCase(), saName = val(fd, 'saName');
+    if (saEmail && !dsEmailsOk([saEmail]).length) return formErr(form, 'That doesn’t look like an email address.');
+    const s = S.data.docShare || {};
+    try {
+      await Backend.setDoc('settings', 'docShare', { folderId: str(s.folderId), folderName: str(s.folderName), folderUrl: str(s.folderUrl), subs: s.subs && typeof s.subs === 'object' ? s.subs : {}, saEmail, saName: saName.slice(0, 120), updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name });
+      toast('Saved');
+    } catch (e) { formErr(form, friendlyError(e)); }
   },
 });
 
