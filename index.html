@@ -1121,16 +1121,20 @@ const DEFAULT_LINKS = {
   minutes: "https://drive.google.com/file/d/1AqAnpcYkevetqihABmfdb73KlKph4VYY/view?usp=sharing",
   notice: "https://drive.google.com/file/d/1ttGrtNDvJG2wVb2TTb1Ab4DMN_mgwlgj/view?usp=sharing",
   noticeAgm: "https://drive.google.com/file/d/1oVJloquL3FHf3R4ToyLPD1_qPBJtrs1h/view?usp=sharing",
-  constitutionUrl: "https://docs.google.com/document/d/1DQ2tOCOUc7h2sq8UhWfLRYMS1WRRuX6P/edit?usp=sharing&ouid=116724299180445802301&rtpof=true&sd=true",
+  constitutionUrl: "https://docs.google.com/document/d/17f6cN35XF0I9zPxJ1tbGWyLyctZ90pCl/edit?usp=sharing&ouid=116724299180445802301&rtpof=true&sd=true",   // updated constitution (Event Coordinator Exco)
   constitutionLabel: ""
 };
 /* ===================================================================== */
 
 /* ---------------- constants ---------------- */
 // Executive Committee positions, as in the club constitution (Art. 5.1).
-const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Publicity Exco', 'Multimedia Exco', 'Public Relation Exco'];
+const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Publicity Exco', 'Multimedia Exco', 'Event Coordinator Exco'];
+// Positions renamed by a constitution update: old name → new name. People still holding an old name are flagged
+// on Manage Members so an Advisor can change them (the rules only accept the current positions).
+const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
+const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '29 Oct 2026 · 2';
+const HUB_VERSION = '29 Oct 2026 · 3';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -1146,7 +1150,7 @@ const ROLES = {
   'Treasurer': { icon: 'coins', blurb: 'Looks after the club’s money: event budgets, financial reports, the cashbook and the statements for the AGM.' },
   'Publicity Exco': { icon: 'megaphone', blurb: 'Gets the word out: poster and advertisement text, registration forms and posts for every event.' },
   'Multimedia Exco': { icon: 'camera', blurb: 'Covers events in photos and video, keeps the club’s media organised on Google Drive and helps with reports.' },
-  'Public Relation Exco': { icon: 'chat', blurb: 'Looks after the club’s contacts with other clubs, sponsors and external parties.' },
+  'Event Coordinator Exco': { icon: 'clipboard', blurb: 'Plans the event-day timetable and keeps the team on schedule; finds sponsors and partners, and works with other clubs on joint events.' },
 };
 
 // Who does what. `ref` = the constitution article it comes from ("Hub rule" = a Hub decision
@@ -1156,8 +1160,9 @@ const PERMS = [
   { key: 'reviewIdea',      label: 'Review ideas: recommend to the Advisor or reject',           roles: PLANNER_ROLES,     ref: '6.1.4, 6.2.2' },
   { key: 'assignDirector',  label: 'Assign the event director',                                  roles: PLANNER_ROLES,     ref: '6.1.4, 6.2.4' },
   { key: 'planEvent',       label: 'Plan events with the director: Gantt chart, itinerary, event committee', roles: PLANNER_ROLES, ref: '6.1.8, 6.2.4' },
+  { key: 'itinerary',       label: 'Draft the event-day timetable (itinerary) of each event',     roles: EVENT_COORD_ROLES, ref: '6.7.6' },
   { key: 'callMeeting',     label: 'Call meetings (event directors can too)',                    roles: PLANNER_ROLES,     ref: '6.1.2, 6.2.1' },
-  { key: 'prepareDocs',     label: 'Write notices, minutes, proposals & reports',                roles: DOC_PREP_ROLES,    ref: '6.3.1–6.3.9' },
+  { key: 'prepareDocs',     label: 'Write notices, minutes, proposals & reports',                roles: DOC_PREP_ROLES,    ref: '6.3.1–6.3.7' },
   { key: 'financeDocs',     label: 'Event budget & financial report (Part C)',                   roles: DOC_FINANCE_ROLES, ref: '6.4.2' },
   { key: 'accounts',        label: 'Keep the club accounts and statements',                      roles: DOC_FINANCE_ROLES, ref: '6.4.1–6.4.2' },
   { key: 'publicity',       label: 'Write poster & advertisement text',                          roles: PUBLICITY_ROLES,   ref: '6.5.1–6.5.4' },
@@ -1241,8 +1246,8 @@ function starIcon(on, size = 14) {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" class="${on ? '' : 'off'}" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true">${ICONS.star}</svg>`;
 }
 // Positions in the club constitution (Art. 5.1). The offline pages take whatever positions the committee sheet lists.
-const CONSTITUTION_POSITIONS = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Publicity Exco', 'Multimedia Exco', 'Public Relation Exco'];
-const EXTRA_ROLE_ICONS = { 'Multimedia Exco': 'camera', 'Public Relation Exco': 'chat', 'Public Relations Exco': 'chat', 'Advisor': 'shield' };
+const CONSTITUTION_POSITIONS = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Publicity Exco', 'Multimedia Exco', 'Event Coordinator Exco'];
+const EXTRA_ROLE_ICONS = { 'Multimedia Exco': 'camera', 'Event Coordinator Exco': 'clipboard', 'Public Relation Exco': 'chat', 'Public Relations Exco': 'chat', 'Advisor': 'shield' };
 const roleIcon = (role, size) => ic((ROLES[role] || {}).icon || EXTRA_ROLE_ICONS[role] || 'user', size);
 
 /* ---------------- utilities ---------------- */
@@ -1537,7 +1542,7 @@ const DEMO_PEOPLE = [
   { uid: 'demo-tre', name: 'Kavitha Raman', role: 'Treasurer' },
   { uid: 'demo-pub', name: 'Nur Aisyah', role: 'Publicity Exco' },
   { uid: 'demo-mm', name: 'Ong Zhi Wei', role: 'Multimedia Exco' },
-  { uid: 'demo-pr', name: 'Arjun Nair', role: 'Public Relation Exco' },
+  { uid: 'demo-pr', name: 'Arjun Nair', role: 'Event Coordinator Exco' },
 ].map(p => ({ ...p, email: p.name.toLowerCase().replace(/[^a-z]+/g, '.') + '@students.example.edu' }));
 const DEMO_CREW = [{ uid: 'demo-crew', name: 'Chloe Wong', email: 'chloe.wong@students.example.edu' }];
 
@@ -2566,6 +2571,8 @@ function renderMembers() {
   const status = (r) => r.active ? `<span class="chip chip-approved">Active</span>` : r.claimedOrphan ? `<span class="chip chip-rejected" title="Invite was claimed but the member record is missing">Needs re-invite</span>` : `<span class="chip chip-pending">Invited</span>`;
   return pageHead('Manage members', `Committee for ${s.termLabel ? 'term ' + esc(s.termLabel) : 'this term'}. Import the committee sheet each term, or add people one by one. They sign up with the exact email listed.`,
     `<button class="btn btn-ghost" data-act="sheet-import">${ic('list', 16)} Import committee sheet</button><button class="btn btn-primary" data-act="invite">${ic('userPlus', 16)} Add member</button>`) +
+    (() => { const old = rows.filter(r => RENAMED_ROLES[r.role]);
+      return old.length ? `<div class="notice" style="margin-bottom:16px">${ic('alert', 17)}<div><b>Old position name.</b> ${esc(old.map(r => `${r.name} (${r.role})`).join(', '))}: the updated constitution replaces this position with <b>${esc(RENAMED_ROLES[old[0].role])}</b> (Art. 5.1.7). Press <b>Change position</b> next to ${old.length === 1 ? 'them' : 'each of them'}; until then they can’t use the Hub as committee members.</div></div>` : ''; })() +
     `<div class="role-grid" style="margin-bottom:22px">${ALL_ROLES.map(r => {
       const hs = holdersOf(r);
       const inv = S.data.pending.filter(p => p.role === r && !p.claimedBy);
@@ -2578,7 +2585,7 @@ function renderMembers() {
       ${avatar(r.name, 36)}
       <div class="li-main" style="min-width:200px"><div class="li-title">${esc(r.name)}</div><div class="li-sub">${esc(r.email)}${r.studentId ? ' · ' + esc(r.studentId) : ''}</div>
         <div class="li-sub">${r.active ? 'Joined ' + esc(fmtStamp(r.joinedAt)) : r.claimedOrphan ? 'Member record missing. Remove and add again.' : 'Invited ' + esc(fmtStamp(r.invitedAt)) + ' · can sign up with this email'}${r.noInvite ? ' · no invite record' : ''}</div></div>
-      <div class="li-side">${r.uid && flagged.has(r.uid) ? `<span class="chip chip-rejected plain" title="Absent without a reason from the last 3 committee meetings">3 absences · Art. 7.3.3</span>` : ''}<span class="role-chip">${roleIcon(r.role, 15)} ${esc(r.role)}</span>${status(r)}
+      <div class="li-side">${r.uid && flagged.has(r.uid) ? `<span class="chip chip-rejected plain" title="Absent without a reason from the last 3 committee meetings">3 absences · Art. 7.3.3</span>` : ''}${RENAMED_ROLES[r.role] ? '<span class="chip chip-rejected plain" title="Renamed in the constitution update">Old position name</span>' : ''}<span class="role-chip">${roleIcon(r.role, 15)} ${esc(r.role)}</span>${status(r)}
         <button class="btn btn-ghost btn-sm" data-act="change-role" data-email="${esc(r.email)}" data-uid="${esc(r.uid || '')}">Change position</button>
         <button class="btn btn-danger btn-sm" data-act="remove-member" data-email="${esc(r.email)}" data-uid="${esc(r.uid || '')}" data-name="${esc(r.name)}">Remove</button></div>
     </div>`).join('') : emptyState('users', 'No members yet', 'Import the committee sheet, or add people one by one.')}</div></div>
@@ -2609,9 +2616,9 @@ function openRoleForm(email, uid) {
   openModal(`${modalHead('Change position')}
     <form data-form="role" data-email="${esc(email)}" data-uid="${esc(uid || '')}"><div class="modal-body"><div class="form-grid">
       <div class="field full"><span class="label">Member</span><div class="row">${avatar(row.name, 30)}<b>${esc(row.name)}</b><span class="muted small">${esc(row.email)}</span></div></div>
-      <div class="field full"><label for="r-role">New position</label><select class="input" id="r-role" name="role">${ALL_ROLES.map(r => `<option ${r === row.role ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+      <div class="field full"><label for="r-role">New position</label><select class="input" id="r-role" name="role">${ALL_ROLES.map(r => `<option ${r === (RENAMED_ROLES[row.role] || row.role) ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
       <span class="help">Their dashboard and permissions switch as soon as you save.</span></div>
-      <div class="field full"><label for="r-reason">Reason<span class="req">*</span></label><textarea class="input" id="r-reason" name="reason" maxlength="500" rows="3" placeholder="Why the position is changing"></textarea><span class="help">Art. 15.3: the justification for reassigning an office bearer must be recorded. It’s kept in the change history.</span></div>
+      <div class="field full"><label for="r-reason">Reason<span class="req">*</span></label><textarea class="input" id="r-reason" name="reason" maxlength="500" rows="3" placeholder="Why the position is changing">${RENAMED_ROLES[row.role] ? esc(`Constitution update: ${row.role} is now ${RENAMED_ROLES[row.role]} (Art. 5.1.7).`) : ''}</textarea><span class="help">Art. 15.3: the justification for reassigning an office bearer must be recorded. It’s kept in the change history.</span></div>
       <div class="form-error full" data-err hidden></div>
     </div></div>
     <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></form>`);
@@ -2815,6 +2822,16 @@ Object.assign(ACTS, {
   },
   'si-back'() { const I = S.sheetImport; if (!I) return; I.result = null; modalCleanup = null; openSheetImport(); },
   'si-apply': (dd, el) => applySheetImport(el),
+});
+
+// Constitution update: someone still holds a renamed position (e.g. Public Relation Exco → Event Coordinator Exco).
+HOOKS.overviewCards.push(() => {
+  if (!isAdmin()) return '';
+  const old = memberRows().filter(r => RENAMED_ROLES[r.role]);
+  if (!old.length) return '';
+  return `<div class="card" style="border-color:var(--pending-line)"><div class="card-head"><div><h3>Old position name</h3><div class="sub">Constitution update (Art. 5.1.7)</div></div></div>
+    <div class="card-body stack" style="gap:10px"><p class="small">${esc(old.map(r => r.name).join(', '))} still ${old.length === 1 ? 'holds' : 'hold'} <b>${esc(old[0].role)}</b>, now <b>${esc(RENAMED_ROLES[old[0].role])}</b>. Change ${old.length === 1 ? 'it' : 'them'} on Manage Members so they can use the Hub again.</p>
+    <div><button class="btn btn-primary btn-sm" data-act="nav" data-view="members">${ic('users', 14)} Manage Members</button></div></div></div>`;
 });
 
 /* =====================================================================
@@ -3059,11 +3076,11 @@ function noticeTiming(b, d) {
   if (d.status === 'issued') {
     const issued = d.issuedAt ? toDateStr(new Date(d.issuedAt)) : T;
     const ok = issued <= deadline;
-    return `<div class="notice ${ok ? 'info' : ''}">${ic(ok ? 'check' : 'alert', 17)}<div>Issued on ${esc(fmtDate(issued, { long: true }))}${ok ? ', at least 7 days before the meeting.' : `, <b>less than 7 days</b> before the meeting (Art. 6.3.8, 7.3.2 ask for one week’s notice).`}</div></div>`;
+    return `<div class="notice ${ok ? 'info' : ''}">${ic(ok ? 'check' : 'alert', 17)}<div>Issued on ${esc(fmtDate(issued, { long: true }))}${ok ? ', at least 7 days before the meeting.' : `, <b>less than 7 days</b> before the meeting (Art. 7.1.2, 7.3.2 ask for one week’s notice).`}</div></div>`;
   }
   const left = Math.round((parseDate(deadline) - parseDate(T)) / 86400000);
-  if (left >= 0) return `<div class="notice info">${ic('clock', 17)}<div>Issue by <b>${esc(fmtDate(deadline, { long: true }))}</b> to give the 7 days’ notice required by Art. 6.3.8 and 7.3.2 (${left === 0 ? 'that’s today' : left + ' day' + (left > 1 ? 's' : '') + ' left'}). The Advisor must also be told 7 days ahead (Art. 13.3).</div></div>`;
-  return `<div class="notice">${ic('alert', 17)}<div><b>Short notice.</b> The meeting is less than 7 days away, so this notice can’t meet the one-week rule in Art. 6.3.8 and 7.3.2. You can still issue it; consider moving the meeting if it isn’t urgent.</div></div>`;
+  if (left >= 0) return `<div class="notice info">${ic('clock', 17)}<div>Issue by <b>${esc(fmtDate(deadline, { long: true }))}</b> to give the 7 days’ notice required by Art. 7.1.2 and 7.3.2 (${left === 0 ? 'that’s today' : left + ' day' + (left > 1 ? 's' : '') + ' left'}). The Advisor must also be told 7 days ahead (Art. 13.3).</div></div>`;
+  return `<div class="notice">${ic('alert', 17)}<div><b>Short notice.</b> The meeting is less than 7 days away, so this notice can’t meet the one-week rule in Art. 7.1.2 and 7.3.2. You can still issue it; consider moving the meeting if it isn’t urgent.</div></div>`;
 }
 
 function editNotice(d) {
@@ -3112,11 +3129,15 @@ function quorumInfo(b) {
   const active = num(b.activeMembers), present = num(b.membersPresent);
   const election = /elect/i.test(arr(b.rows).map(r => str(r && r.agenda)).join(' '));
   const egm = b.meetingType === 'egm';
-  const frac = egm ? 2 / 3 : election ? 1 / 2 : 1 / 3;
-  const rule = egm ? 'two-thirds of active members (Art. 8.2)' : election ? 'one-half of active members when elections take place (Art. 9.1.3)' : 'one-third of active members (Art. 8.1.1)';
-  if (!active) return { ok: null, text: `Enter the number of active members to check quorum: ${rule}.` };
+  // AGM and EGM: one-half of the active members (Art. 8.1.1, 8.2; 9.1.3 when elections take place).
+  const frac = 1 / 2;
+  const rule = egm ? 'one-half of active members (Art. 8.2)' : election ? 'one-half of active members when elections take place (Art. 8.1.1, 9.1.3)' : 'one-half of active members (Art. 8.1.1)';
+  // What happens without a quorum.
+  const next = egm ? 'Without a quorum the EGM is cancelled (Art. 8.2).'
+    : 'Without a quorum, call the AGM again 5 to 10 days later with the same agenda; it then goes ahead whoever attends (Art. 8.1.2).';
+  if (!active) return { ok: null, text: `Enter the number of active members to check quorum: ${rule}.`, next };
   const need = Math.ceil(active * frac);
-  return { ok: present >= need, text: `${present} of ${active} active members present. Quorum is ${rule}: ${need}.` };
+  return { ok: present >= need, text: `${present} of ${active} active members present. Quorum is ${rule}: ${need}.`, next };
 }
 
 const minutesOwner = (d) => { const m = d.linkId ? meetingById(d.linkId) : null; return m && arr(m.minuteWriters).length > 1 ? 'Minute takers' : 'Secretary'; };
@@ -3138,7 +3159,7 @@ function editMinutes(d) {
     ${fIn('body.venue', 'Venue', b.venue, { ro: !ed })}
   </div>`)}
   ${secCard('Attendance', minutesOwner(d), ed, `
-    <div class="notice ${q.ok === false ? '' : 'info'}" style="margin-bottom:12px">${ic(q.ok === false ? 'alert' : q.ok ? 'check' : 'info', 17)}<div>${q.ok === false ? '<b>No quorum.</b> ' : q.ok ? '<b>Quorum met.</b> ' : ''}${esc(q.text)}</div></div>
+    <div class="notice ${q.ok === false ? '' : 'info'}" style="margin-bottom:12px">${ic(q.ok === false ? 'alert' : q.ok ? 'check' : 'info', 17)}<div>${q.ok === false ? '<b>No quorum.</b> ' : q.ok ? '<b>Quorum met.</b> ' : ''}${esc(q.text)}${q.ok === false && q.next ? ` ${esc(q.next)}` : ''}</div></div>
     ${!t.committee ? `<div class="form-grid" style="margin-bottom:14px">${fIn('body.activeMembers', 'Active members in the club', b.activeMembers, { ro: !ed, half: true, num: true, type: 'number', rerender: true })}${fIn('body.membersPresent', 'Members present', b.membersPresent, { ro: !ed, half: true, num: true, type: 'number', rerender: true })}</div>` : ''}
     ${att.length ? `<div class="att-list">${att.map((a, i) => `<div class="att-row"><div style="min-width:0"><b>${esc(str(a.name))}</b><div class="small muted">${esc(str(a.position))}</div></div>${statusSel(i, a.status)}${ed ? rowBtns('body.attendance', i, att.length) : ''}</div>`).join('')}</div>` : `<p class="muted small">No committee members listed.</p>`}
     ${ed ? `<div class="row row-wrap" style="margin:10px 0 4px"><button type="button" class="btn btn-subtle btn-sm" data-act="doc-load-roster">${ic('users', 14)} ${att.length ? 'Reload' : 'Load'} committee list</button></div>` : ''}
@@ -3372,12 +3393,12 @@ function docTodos() {
   const role = myRole(), admin = isAdmin(), uid = S.me.uid;
   const secretary = admin || DOC_PREP_ROLES.includes(role);
   const live = S.data.meetings.filter(m => m.status !== 'cancelled');
-  // Notices of meeting I write (7 days' notice, Art. 6.3.8 / 7.3.2)
+  // Notices of meeting I write (7 days' notice, Art. 7.1.2 / 7.3.2)
   live.filter(m => m.date >= T && (secretary || arr(m.noticeWriters).includes(uid))).sort(byDateTime).forEach(m => {
     const n = docsFor(m.id, 'notice')[0];
     if (n && n.status === 'issued') return;
     const due = addDays(m.date, -7); const late = due < T;
-    out.push({ icon: 'mail', title: `Notice of meeting: ${m.title}`, sub: `${late ? 'Overdue: should have gone out by ' : 'Issue by '}${fmtDate(due)} (meeting ${fmtDate(m.date)}) · Art. 6.3.8`, hot: late, act: n ? `data-act="open-doc" data-id="${esc(n.id)}"` : `data-act="create-doc" data-type="notice" data-link="${esc(m.id)}"`, cta: n ? 'Open draft' : 'Create' });
+    out.push({ icon: 'mail', title: `Notice of meeting: ${m.title}`, sub: `${late ? 'Overdue: should have gone out by ' : 'Issue by '}${fmtDate(due)} (meeting ${fmtDate(m.date)}) · Art. 7.3.2`, hot: late, act: n ? `data-act="open-doc" data-id="${esc(n.id)}"` : `data-act="create-doc" data-type="notice" data-link="${esc(m.id)}"`, cta: n ? 'Open draft' : 'Create' });
   });
   // Minutes I take
   live.filter(m => m.date <= T && m.date >= addDays(T, -60) && (secretary || arr(m.minuteWriters).includes(uid))).sort((a, b) => byDateTime(b, a)).forEach(m => {
@@ -3812,7 +3833,7 @@ function renderSettings() {
     <div class="card"><div class="card-head"><div><h3>Article references</h3><div class="sub">The constitution article shown next to each permission in “What you can do”. Check these when the constitution changes.</div></div></div>
       <div class="card-body"><form data-form="settings-refs" novalidate>
         <div class="refs-grid">${PERMS.map(p => `<label for="r-${p.key}">${esc(p.label)}</label><input class="input" id="r-${p.key}" name="${p.key}" maxlength="60" value="${esc(permRef(p))}" placeholder="${esc(p.ref || 'none')}">`).join('')}</div>
-        <p class="small muted" style="margin:10px 0 14px">Write the numbers only (e.g. <span class="mono">6.3.1–6.3.9</span>) and “Art.” is added for you. Leave a box empty to hide the reference.</p>
+        <p class="small muted" style="margin:10px 0 14px">Write the numbers only (e.g. <span class="mono">6.3.1–6.3.7</span>) and “Art.” is added for you. Leave a box empty to hide the reference.</p>
         <div class="form-error" data-err hidden></div>
         <div class="row"><button class="btn btn-primary" type="submit">Save references</button><button type="button" class="btn btn-ghost" data-act="settings-refs-reset">Restore defaults</button></div>
       </form></div></div>
@@ -3913,7 +3934,9 @@ Object.assign(ACTS, { 'settings-jump'(d) { const h = document.querySelectorAll('
    COMMITTEE SHEET — reading the term's committee list (Position | Name | Email)
    from a Google Sheet link, pasted cells or a CSV file.
    ===================================================================== */
-const POSITION_ALIASES = { vp: 'Vice President', publicrelationsexco: 'Public Relation Exco', prexco: 'Public Relation Exco', pr: 'Public Relation Exco' };
+// The 7th position was Public Relation Exco until the constitution update; an old sheet's PR row is the Event Coordinator.
+const POSITION_ALIASES = { vp: 'Vice President', eventcoordinator: 'Event Coordinator Exco', eventcoordinatorexco: 'Event Coordinator Exco', ecexco: 'Event Coordinator Exco',
+  publicrelationexco: 'Event Coordinator Exco', publicrelationsexco: 'Event Coordinator Exco', prexco: 'Event Coordinator Exco', pr: 'Event Coordinator Exco' };
 const posKey = (s) => str(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
 const nameKey = (s) => str(s).toLowerCase().replace(/\s+/g, ' ').trim();
 const validEmail = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(str(e));
@@ -4049,7 +4072,7 @@ const DEFAULT_EVAL_ITEMS = [
   { id: 'pos-treasurer',  for: 'Treasurer',      label: 'Financial management', ref: '6.4', hint: 'Complete records of income and spending with slips, budgets (Part C) on time, statement of accounts ready for the AGM.' },
   { id: 'pos-publicity',  for: 'Publicity Exco', label: 'Publicity & promotion', ref: '6.5', hint: 'Posters, advertisements, registration forms and reels are ready on time and look professional.' },
   { id: 'pos-multimedia', for: 'Multimedia Exco', label: 'Media coverage & archive', ref: '6.6', hint: 'Photos and video of activities, media organised in Google Drive, website kept up, help with activity reports.' },
-  { id: 'pos-pr',         for: 'Public Relation Exco', label: 'External relations', ref: '5.1.7', hint: 'Builds and keeps good contact with other clubs, sponsors and external parties; handles enquiries courteously.' },
+  { id: 'pos-eventcoord', for: 'Event Coordinator Exco', label: 'Event coordination & partnerships', ref: '6.7', hint: 'Drafts the event-day timetable and keeps the team informed of the schedule; finds sponsors and partners; works with other clubs on joint events and equipment; sends event coverage for publicity.' },
   { id: 'pos-other',      for: '?', label: 'Position duties', ref: '', hint: 'Carries out the duties agreed for this position.' },
 ];
 const EV_ITEM_ID = /^[A-Za-z0-9_-]{1,40}$/;
@@ -4989,7 +5012,7 @@ Object.assign(ACTS, {
     const short = addDays(b.date, -7) < todayStr();
     const link = linkedItem(d);
     const notes = [];
-    if (short) notes.push('<b>This is short notice.</b> Art. 6.3.8 and 7.3.2 ask for the notice to go out at least 7 days before the meeting.');
+    if (short) notes.push('<b>This is short notice.</b> Art. 7.1.2 and 7.3.2 ask for the notice to go out at least 7 days before the meeting.');
     if (link && link.status === 'cancelled') notes.push('The linked meeting has been cancelled.');
     const ok = await confirmDialog({ title: 'Issue this notice?', body: `${notes.length ? notes.join('<br><br>') + '<br><br>' : ''}Issuing records today as the notice date and locks the letter. Send the PDF to everyone invited.`, confirm: short ? 'Issue anyway' : 'Issue notice', danger: short });
     if (!ok) return;
@@ -5471,8 +5494,11 @@ function actEditDirty() {
   const b = $('[data-actsave]'); if (b) { b.classList.remove('btn-ghost'); b.classList.add('btn-primary'); b.innerHTML = `${ic('check', 14)} Save changes`; }
 }
 const aIn = (path, val, ph, o = {}) => `<input class="input ${o.cls || ''}" id="ae_${path.replace(/\./g, '_')}" data-abind="${path}" value="${esc(str(val))}" placeholder="${esc(ph)}" maxlength="${o.max || 200}" ${o.type ? `type="${o.type}"` : ''} aria-label="${esc(o.label || ph)}">`;
+// Planners edit the itinerary; so does the Event Coordinator Exco (Art. 6.7.6) while the event is planned or just held.
+const actCanItinerary = (a) => !!a && !isCrew() && a.stage !== 'closed'
+  && (isActPlanner(a) || (['planning', 'held'].includes(a.stage) && EVENT_COORD_ROLES.includes(myRole())));
 function actItineraryTab(a) {
-  const ed = isActPlanner(a) && a.stage !== 'closed' && !isCrew();
+  const ed = actCanItinerary(a);
   const E = ed ? actEditState(a, 'itinerary') : null;
   const it = ed ? E.draft : { brief: arr((a.plan || {}).brief), detailed: arr((a.plan || {}).detailed) };
   const rowBtn = (list, i) => `<button type="button" class="btn btn-ghost btn-sm btn-icon" data-act="it-del" data-list="${list}" data-i="${i}" aria-label="Remove row">${ic('x', 14)}</button>`;
@@ -5758,7 +5784,7 @@ function actPrint(a, what) {
 }
 
 /* ---------------- actions ---------------- */
-const planNoteRoles = ['Secretary', 'Treasurer', 'Publicity Exco', 'Multimedia Exco'];
+const planNoteRoles = ['Secretary', 'Treasurer', 'Publicity Exco', 'Multimedia Exco', 'Event Coordinator Exco'];
 // The event committee (crew) can't read activities/{id}: it holds feedback, decisions, the budget link,
 // the accounts posting and Drive files. Crew read crewViews/{id} instead: just what they need to see
 // (event details, the plan once shared, who is on the committee). Planners and Advisors write it in
@@ -5776,7 +5802,12 @@ function crewViewOf(a, stamp) {
   return { ...v, ...(stamp || actStampData()) };
 }
 function crewViewOps(a, data) {
-  if (!S.me || !(isAdmin() || isActPlanner(a))) return [];
+  if (!S.me) return [];
+  if (!(isAdmin() || isActPlanner(a))) {
+    // The Event Coordinator saving the itinerary of a shared plan: refresh only the crew's copy of the plan.
+    if (!EVENT_COORD_ROLES.includes(myRole()) || !data || !data.plan || !arr(a.crew).length || (a.plan || {}).status !== 'shared') return [];
+    return [{ op: 'update', col: 'crewViews', id: a.id, data: { plan: crewViewOf({ ...a, plan: data.plan }).plan, ...actStampData() } }];
+  }
   const after = { ...a };
   Object.keys(data || {}).forEach(k => { if (!k.includes('.')) after[k] = data[k]; });
   if (!arr(after.crew).length && !arr(a.crew).length) return [];
@@ -5869,6 +5900,7 @@ Object.assign(ACTS, {
   'it-from-brief': () => { const E = S.actEdit; if (!E) return; const a = actById(E.id) || {}; E.draft.detailed = E.draft.brief.map(r => ({ date: a.date || '', start: /^\d{1,2}:\d{2}$/.test(str(r.time).trim()) ? str(r.time).trim().padStart(5, '0') : '', end: '', item: r.item, pic: '', notes: '' })); actEditDirty(); render(); },
   async 'it-save'(d, el) {
     const a = await actGuard(d.id); const E = S.actEdit; if (!a || !E || !E.dirty) return;
+    if (!actCanItinerary(a)) return toast('The director, President, VP and the Event Coordinator Exco edit the itinerary.', true);
     const clean = (r, keys) => Object.fromEntries(keys.map(k => [k, str(r[k]).trim().slice(0, k === 'notes' ? 300 : 200)]));
     const brief = E.draft.brief.map(r => clean(r, ['time', 'item'])).filter(r => r.time || r.item).slice(0, 60);
     const detailed = E.draft.detailed.map(r => clean(r, ['date', 'start', 'end', 'item', 'pic', 'notes'])).filter(r => r.item || r.start || r.pic).slice(0, 150);
@@ -5959,7 +5991,7 @@ Object.assign(FORMS, {
       data = reject ? { stage: 'approved', directorApproval: { decision, ...by } }
         : { stage: 'planning', directorApproval: { decision, ...by }, date: a.date || a.proposedDate || '', venue: a.venue || a.proposedVenue || '' };
       notes = reject ? noteOps([...holderUids(PLANNER_ROLES), (a.directorSetBy || {}).uid], `Choose another director for ${a.title}`, `The Advisor: ${note}`, actLink(a))
-        : noteOps([(a.director || {}).uid, ...holderUids([...PLANNER_ROLES, ...planNoteRoles])], `Planning starts: ${a.title}`, `${a.director.name} is the event director. Gantt chart and itinerary (director, President, VP), proposal (Secretary), budget (Treasurer), poster text (Publicity, Multimedia).`, actLink(a));
+        : noteOps([(a.director || {}).uid, ...holderUids([...PLANNER_ROLES, ...planNoteRoles])], `Planning starts: ${a.title}`, `${a.director.name} is the event director. Gantt chart (director, President, VP), itinerary (also the Event Coordinator), proposal (Secretary), budget (Treasurer), poster text (Publicity, Multimedia).`, actLink(a));
       done = reject ? 'Sent back to the President and VP' : 'Director approved. Planning has started.';
     }
     await withBusy(btn, async () => {
@@ -6190,7 +6222,7 @@ function renderMeetingPage() {
     const writers = writerNames(kind === 'notice' ? m.noticeWriters : m.minuteWriters);
     const mayStart = canCreateDoc(kind, m.id) && m.status !== 'cancelled';
     const sub = kind === 'notice'
-      ? (d && d.status === 'issued' ? `Issued ${fmtStamp(d.issuedAt)}${isShortNotice(d) ? ' · short notice' : ''}` : `Issue by ${fmtDate(addDays(m.date, -7))} for 7 days’ notice (Art. 6.3.8, 7.3.2)`)
+      ? (d && d.status === 'issued' ? `Issued ${fmtStamp(d.issuedAt)}${isShortNotice(d) ? ' · short notice' : ''}` : `Issue by ${fmtDate(addDays(m.date, -7))} for 7 days’ notice (Art. 7.1.2, 7.3.2)`)
       : (d ? docStatusLabel(d) : m.date > T ? 'Start it at the meeting and type as you go; it saves itself' : 'Not started');
     return `<div class="card"><div class="card-head"><div><h3>${esc(T2.label)}</h3><div class="sub">Written by ${esc(writers.join(', ') || 'the Secretary')}</div></div>${d ? docChip(d) : ''}</div>
       <div class="card-body"><p class="small" style="color:var(--ink-2);margin-bottom:10px">${esc(sub)}</p>
@@ -6245,7 +6277,7 @@ function openMeetingForm(existing, preset = {}) {
       <div class="field"><label for="m-venue">Venue</label>${venueInput({ id: 'm-venue', name: 'venue', value: m.venue, maxlength: 200, placeholder: 'Room, or a Meet/Zoom link' })}</div>
       <div class="field"><label for="m-time">Start<span class="req">*</span></label><input class="input" id="m-time" name="time" type="time" required value="${esc(m.time)}"></div>
       <div class="field"><label for="m-end">End</label><input class="input" id="m-end" name="endTime" type="time" value="${esc(m.endTime)}"></div>
-      <div class="notice full" data-warn7 ${!m.date || m.date >= addDays(todayStr(), 7) ? 'hidden' : ''}>${ic('alert', 17)}<div>Less than 7 days away. The notice should go out at least 7 days before the meeting (Art. 6.3.8, 7.3.2), so this will be short notice.</div></div>
+      <div class="notice full" data-warn7 ${!m.date || m.date >= addDays(todayStr(), 7) ? 'hidden' : ''}>${ic('alert', 17)}<div>Less than 7 days away. The notice should go out at least 7 days before the meeting (Art. 7.1.2, 7.3.2), so this will be short notice.</div></div>
       ${hookHtml(HOOKS.meetingFormExtras, existing || null, a)}
       <div class="field full"><label for="m-agenda">Agenda</label><textarea class="input" id="m-agenda" name="agenda" maxlength="3000" rows="4" placeholder="One item per line. Leave empty to use the standard agenda for this meeting type.">${esc(arr(m.agenda).join('\n'))}</textarea></div>
       <div class="field full"><span class="label">Who writes the notice</span>${writerChecks('noticeWriters', arr(m.noticeWriters))}</div>
@@ -6655,7 +6687,7 @@ function acctOverviewTab() {
         <div class="list">${cash.map(a => `<div class="li"><span class="role-ic" style="width:30px;height:30px;border-radius:8px">${ic('wallet', 15)}</span><div class="li-main"><div class="li-title" style="white-space:normal;font-size:13.5px">${esc(a.name)}</div><div class="li-sub mono">${esc(a.code)}</div></div><div class="li-side"><b class="jv-amt ${a.amt < 0 ? 'acct-bad' : ''}">RM ${acctSigned(a.amt)}</b></div></div>`).join('') || `<div class="li small muted">No cash or bank accounts in the chart.</div>`}</div></div>
       <div class="card ${toPost.length && acctCanEdit() ? 'action-card' : ''}"><div class="card-head"><div><h3>Activities to post</h3><div class="sub">Report Part C done, not in the accounts yet</div></div></div>
         <div class="list">${toPost.length ? toPost.map(acctPostRow).join('') : `<div class="li small muted">Nothing to post.</div>`}</div></div>
-      ${depBal > 0 ? `<div class="notice">${ic('alert', 17)}<div><b>Start-up deposit: RM ${acctMoney(depBal)}</b> to refund to Student Affairs${depSince ? ` by ${esc(acctDate(addDays(depSince, 365)))}` : ''} (Art. 11.2.3: within a year).</div></div>` : ''}
+      ${depBal > 0 ? `<div class="notice">${ic('alert', 17)}<div><b>Start-up deposit: RM ${acctMoney(depBal)}</b> to refund to Student Affairs${depSince ? ` by ${esc(acctDate(addDays(depSince, 365)))}` : ''} (within a year of receiving it).</div></div>` : ''}
     </div>
   </div>`;
 }
@@ -7218,7 +7250,7 @@ function seedAccounts(ctx) {
   const entries = [
     { id: 'jv-opening', date: fy, memo: 'Opening balances brought forward from the last financial year', source: { kind: 'opening', id: '', title: 'Opening balances' },
       lines: [L('1010', 1240.5, 0, 'Bank statement'), L('1000', 85, 0, 'Cash count'), L('1020', 300, 0, 'Student Affairs statement'), L('3000', 0, 1625.5, 'Accumulated fund brought forward')] },
-    { id: 'jv-fees', date: addDays(fy, 30) < addDays(T, -31) ? addDays(fy, 30) : addDays(T, -31), memo: 'Registration fees: 38 new members × RM 10 (Art. 11.2.1)', source: { kind: 'manual', id: '', title: '' },
+    { id: 'jv-fees', date: addDays(fy, 30) < addDays(T, -31) ? addDays(fy, 30) : addDays(T, -31), memo: 'Registration fees: 38 new members × RM 10 (Art. 4.2)', source: { kind: 'manual', id: '', title: '' },
       lines: [L('1010', 380, 0, 'Bank-in slip'), L('4000', 0, 380, '38 members × RM 10')] },
     { id: 'jv-welcome', date: addDays(T, -30), memo: 'Welcome Tea for New Members: actual income and expenses (report Part C)', source: { kind: 'activity', id: 'act-welcome', title: 'Welcome Tea for New Members' }, lines: welcome.lines },
     { id: 'jv-strings', date: addDays(T, -12), memo: 'Guitar strings for the club guitar, paid in cash', source: { kind: 'manual', id: '', title: '' },
@@ -8783,7 +8815,7 @@ HOOKS.seed.push((ctx) => {
     'demo-pub': [b(1, '10:00', '12:00'), b(3, '14:00', '17:00'), b(5, '09:00', '12:00')],
     'demo-mm': [b(2, '13:00', '17:00'), b(4, '08:00', '10:00'), b(6, '09:00', '12:00')],
   };
-  // The Secretary's is from last semester, so her dashboard asks for an update; the PR Exco has none yet.
+  // The Secretary's is from last semester, so her dashboard asks for an update; the Event Coordinator Exco has none yet.
   Object.entries(tt).forEach(([uid, busy]) => ctx.put('timetables', uid, { slots: ttEncode(busy), updatedAt: ctx.t - (uid === 'demo-sec' ? 60 : 12) * ctx.D }));
 });
 
@@ -8997,9 +9029,11 @@ const CHK_DEFAULT = {
       chkI('a-b-proposal', 'Prepare proposal', ['Secretary']),
       chkI('a-b-poster', 'Prepare poster and registration form', CHK_PM),
       chkI('a-b-invite', 'Send invitation to VIP/VVIP/external parties', CHK_PS),
+      chkI('a-b-sponsor', 'Seek sponsorship, partners or support (if needed)', ['Event Coordinator Exco']),
       chkI('a-b-promote', 'Promote (physical/virtual) and collect registration', CHK_PM),
       chkI('a-b-channel', 'Make communication channel (WhatsApp/Telegram)', CHK_PM),
       chkI('a-b-logistics', 'Arrange transportation, meal, venue and equipment', ['All']),
+      chkI('a-b-timetable', 'Draft the event-day timetable and tell the team the schedule', ['Event Coordinator Exco']),
       chkI('a-b-mm1', 'Call update milestone meeting 1', CHK_VS, 'milestone-meeting'),
       chkI('a-b-mm2', 'Call update milestone meeting 2', CHK_VS, 'milestone-meeting'),
       chkI('a-b-mm3', 'Call update milestone meeting 3', CHK_VS, 'milestone-meeting'),
@@ -9103,7 +9137,7 @@ function chkTemplate() {
 }
 const chkIsDefault = () => !(S.data.chkTemplate && S.data.chkTemplate.activity && S.data.chkTemplate.meeting);
 
-const CHK_ROLE_SHORT = { 'Vice President': 'VP', 'Publicity Exco': 'Publicity', 'Multimedia Exco': 'Multimedia', 'Public Relation Exco': 'PR' };
+const CHK_ROLE_SHORT = { 'Vice President': 'VP', 'Publicity Exco': 'Publicity', 'Multimedia Exco': 'Multimedia', 'Event Coordinator Exco': 'Event Coord.' };
 // "Secretary (Lee Xin Yi), VP (…)" — role names with whoever holds them now.
 function chkPicText(pic, o = {}) {
   if (!pic.length || pic.includes('All')) return 'Everyone';
@@ -9140,6 +9174,7 @@ function chkAutoAct(a, it) {
     case 'a-b-proposal': return chkDocDone(typeof actProposal === 'function' ? actProposal(a) : null) ? 'The proposal has been submitted in the Hub' : '';
     case 'a-b-poster': return (a.publicity || {}).done ? 'Poster text marked ready on the Publicity tab' : '';
     case 'a-a-report': return chkDocDone(typeof actReport === 'function' ? actReport(a) : null) ? 'The activity report has been submitted in the Hub' : '';
+    case 'a-b-timetable': return arr((a.plan || {}).detailed).length ? 'The detailed itinerary is in the Hub' : '';
     case 'a-a-photos': return arr((a.media || {}).files).length || str((a.media || {}).folderUrl) ? 'Photos and videos are in the event’s Drive folder' : '';
   }
   if (it.kind === 'milestone-meeting' || it.kind === 'postmortem-meeting') return live(chkMeetingFor(a, it).m) ? 'The meeting has been called' : '';
@@ -10846,13 +10881,14 @@ function agmCanEdit(m) {
 const agmInt = (v) => { const s = str(v).trim(); if (s === '') return null; const n = Number(s); return Number.isInteger(n) && n >= 0 && n <= 100000 ? n : NaN; };
 
 /* ---------------- what the numbers mean ---------------- */
-// The club's quorum rule for general meetings (quorumInfo in 7-docs.js): one-third of active members,
-// one-half when there is an election, two-thirds for an EGM.
+// The club's quorum rule for general meetings (quorumInfo in 7-docs.js): one-half of the active members for an AGM
+// (Art. 8.1.1, 9.1.3 with elections) and an EGM (Art. 8.2). Without a quorum an AGM is called again 5–10 days later
+// (Art. 8.1.2); an EGM is cancelled.
 function agmQuorum(m, r) {
   const hasElection = arr(r.election).some(p => arr(p.candidates).some(c => str(c && c.name).trim()));
   const q = quorumInfo({ meetingType: m.meetingType, activeMembers: r.activeMembers, membersPresent: r.attended, rows: hasElection ? [{ agenda: 'Election of the new Executive Committee' }] : [] });
   const need = /:\s*(\d+)\.\s*$/.exec(q.text);
-  return { ok: q.ok, text: q.text, need: need ? Number(need[1]) : null };
+  return { ok: q.ok, text: q.text, need: need ? Number(need[1]) : null, next: q.next || '' };
 }
 const agmAutoResult = (x) => num(x.for) > num(x.against) ? 'passed' : 'failed';
 const agmResult = (x) => x.manual && ['passed', 'failed'].includes(x.result) ? x.result : agmAutoResult(x);
@@ -10882,9 +10918,9 @@ function agmCard(m) {
   const invitable = els.filter(x => x.e.elected && validEmail((arr(x.p.candidates).find(c => nameKey(c.name) === nameKey(x.e.elected)) || {}).email)).length;
   const stat = (v, l) => `<div><b>${v == null || v === '' ? '—' : esc(str(v))}</b><span>${l}</span></div>`;
   return `<div class="card agm-card">${head(`<button class="btn btn-ghost btn-sm" data-act="agm-pdf" data-id="${esc(m.id)}">${ic('printer', 14)} PDF</button>`)}
-    <div class="card-body stack" style="gap:16px">
+    <div class="card-body stack" style="gap:16px">${agmNextStepsHtml(m)}
       <div><div class="agm-stats">${stat(r.registered, 'registered')}${stat(r.attended, 'attended')}${stat(r.activeMembers, 'active members')}${stat(q.need, 'needed for quorum')}</div>
-        <div class="notice ${q.ok === false ? '' : 'info'}" style="margin-top:10px">${ic(q.ok === false ? 'alert' : q.ok ? 'check' : 'info', 17)}<div>${q.ok === false ? '<b>No quorum.</b> ' : q.ok ? '<b>Quorum met.</b> ' : ''}${esc(q.text)}</div></div>
+        <div class="notice ${q.ok === false ? '' : 'info'}" style="margin-top:10px">${ic(q.ok === false ? 'alert' : q.ok ? 'check' : 'info', 17)}<div>${q.ok === false ? '<b>No quorum.</b> ' : q.ok ? '<b>Quorum met.</b> ' : ''}${esc(q.text)}${q.ok === false && q.next ? ` ${esc(q.next)}` : ''}</div></div>
         ${arr(r.attendees).length ? `<details class="agm-names"><summary class="small">${arr(r.attendees).length} attendee name${arr(r.attendees).length === 1 ? '' : 's'} recorded</summary><p class="small" style="margin:6px 0 0;color:var(--ink-2)">${arr(r.attendees).map(esc).join(', ')}</p></details>` : ''}</div>
       ${arr(r.motions).length ? `<div><div class="label">Motions</div><div class="list agm-list">${arr(r.motions).map((x, i) => { const res = AGM_RESULT[agmResult(x)]; return `<div class="li"><div class="li-main"><div class="li-title" style="white-space:normal">${i + 1}. ${esc(x.title)}</div><div class="li-sub">For ${num(x.for)} · Against ${num(x.against)} · Abstain ${num(x.abstain)}${x.manual ? ' · result set by hand' : ''}</div></div><div class="li-side"><span class="chip ${res[1]}">${res[0]}</span></div></div>`; }).join('')}</div></div>` : ''}
       ${els.length ? `<div><div class="label">Election</div><div class="list agm-list">${els.map(({ p, e }) => { const c = agmElectChip(e); return `<div class="li"><div class="li-main"><div class="li-title" style="white-space:normal">${esc(p.position || 'Position')}: ${e.elected ? esc(e.elected) : e.status === 'tie' ? 'tie between ' + e.tied.map(esc).join(' and ') : '—'}</div>
@@ -10916,7 +10952,7 @@ function agmDraftRecord(D) {   // the draft as numbers, for the live bits
 }
 function agmQuorumHtml(m, D) {
   const q = agmQuorum(m, agmDraftRecord(D));
-  return `<div class="notice ${q.ok === false ? '' : 'info'}">${ic(q.ok === false ? 'alert' : q.ok ? 'check' : 'info', 17)}<div>${q.ok === false ? '<b>No quorum.</b> ' : q.ok ? '<b>Quorum met.</b> ' : ''}${esc(q.text)}</div></div>`;
+  return `<div class="notice ${q.ok === false ? '' : 'info'}">${ic(q.ok === false ? 'alert' : q.ok ? 'check' : 'info', 17)}<div>${q.ok === false ? '<b>No quorum.</b> ' : q.ok ? '<b>Quorum met.</b> ' : ''}${esc(q.text)}${q.ok === false && q.next ? ` ${esc(q.next)}` : ''}</div></div>`;
 }
 function agmElectHtml(p, i) {
   const e = agmElect(p);
@@ -11158,7 +11194,7 @@ HOOKS.seed.push((ctx) => {
   const election = [
     pos('President', [win('President', 27), lose('Goh Wei Ling', 12)]), pos('Vice President', [win('Vice President', 22), lose('Siti Mariam', 17)]),
     pos('Secretary', [win('Secretary', null)]), pos('Treasurer', [win('Treasurer', 25), lose('Daniel Chong', 14)]),
-    pos('Publicity Exco', [win('Publicity Exco', null)]), pos('Multimedia Exco', [win('Multimedia Exco', 20), lose('Priya Menon', 19)]), pos('Public Relation Exco', [win('Public Relation Exco', null)]),
+    pos('Publicity Exco', [win('Publicity Exco', null)]), pos('Multimedia Exco', [win('Multimedia Exco', 20), lose('Priya Menon', 19)]), pos('Event Coordinator Exco', [win('Event Coordinator Exco', null)]),
   ];
   const motions = [
     { title: 'To confirm the minutes of the Annual General Meeting 2024', for: 37, against: 0, abstain: 2, result: 'passed', manual: false },
@@ -11170,6 +11206,23 @@ HOOKS.seed.push((ctx) => {
   const q = agmQuorum({ meetingType: 'agm' }, rec);
   put('meetings/mt-agm/agm', 'record', { ...rec, quorumNeed: q.need, quorumMet: q.ok, quorumText: q.text });
 });
+
+/* ---------------- constitution timing (Art. 7.1.1, 10.2.1, 10.3) ---------------- */
+// The AGM, and the election in it, is held in the first quarter of the calendar year: a warning, never a block.
+HOOKS.softChecks.push((kind, info) => {
+  if (kind !== 'meeting' || !info || info.meetingType !== 'agm' || !/^\d{4}-\d{2}-\d{2}$/.test(str(info.date))) return [];
+  const m = info.meeting;
+  if (m && m.date === info.date && m.meetingType === 'agm') return [];   // already told when the date was picked
+  const mon = Number(info.date.slice(5, 7));
+  return mon <= 3 ? [] : [{ level: 'warn', title: 'AGM outside January–March',
+    body: 'The constitution holds the AGM, and the election in it, in the first quarter of the calendar year, within the dates Student Affairs announces (Art. 7.1.1, 10.2.1).' }];
+});
+// After an AGM held in the Hub: what the Secretary sends to Student Affairs, and when the new committee takes office.
+function agmNextStepsHtml(m) {
+  if (!m || m.meetingType !== 'agm' || m.legacy || m.status !== 'held' || !m.date) return '';
+  const due = addDays(m.date, 14);
+  return `<div class="notice info">${ic('send', 17)}<div><b>Next (Art. 10.3):</b> the Secretary sends the AGM minutes and the Student Club and Society Registration / Renewal Form to Student Affairs by <b>${esc(fmtDate(due))}</b>. The new Executive Committee takes office once the Principal approves the form.</div></div>`;
+}
 
 /* =====================================================================
    BACKUP & EXPORT (Club settings, Advisors) — the club's records outside the Hub.
