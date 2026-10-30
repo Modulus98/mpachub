@@ -1261,7 +1261,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '30 Oct 2026 · 2';
+const HUB_VERSION = '30 Oct 2026 · 3';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -8659,7 +8659,7 @@ HOOKS.overviewCards.push(() => {
               edited: { progKey: true }, fromStored, busy, file }   — week labels only, never the sheets' events. */
 let calImp = null;
 const calImpProgs = () => CAL_PROGS_DEFAULT;
-const calSrcName = (s) => `${s.tab}${s.note ? ` · “${s.note} (W…)” notes` : s.multi ? (s.col === 'last' ? ' · second columns' : ' · first columns') : ''}`;
+const calSrcName = (s) => s.pdf ? `${s.tab} · from the PDF` : `${s.tab}${s.note ? ` · “${s.note} (W…)” notes` : s.multi ? (s.col === 'last' ? ' · second columns' : ' · first columns') : ''}`;
 const calLabKey = (h) => (h.kind === 'teach' ? 'teach' + h.n : h.kind);
 const calLabName = (o) => (o.kind === 'teach' ? `Week ${o.n}` : CAL_KINDS[o.kind] || o.kind);
 // Every "ACADEMIC CALENDAR yyyy" tab of a workbook: its first column of each month, its last column when a month
@@ -8734,7 +8734,7 @@ function calImpRebuild(only) {
     delete calImp.edited[p.key];
     if (!srcs.length) { delete calImp.built[p.key]; return; }
     const { hits, conflicts } = calMerge(srcs, calImp.picks[p.key]);
-    const years = [...new Set(srcs.map(s => s.year))].sort();
+    const years = [...new Set(srcs.flatMap(s => (Array.isArray(s.years) && s.years.length ? s.years : [s.year])))].sort();
     const b = calBuild(hits, years);
     calAnnotate(b.weeks);
     const err = !b.weeks.length ? 'No week labels (Week 1, Study week, Exam week…) in these sources.'
@@ -8765,7 +8765,7 @@ function calWeekRows(weeks, editable, sems, pkey) {
 const calProgSeg = (keys, cur, act) => keys.length > 1 ? `<div class="seg cal-pseg" role="group" aria-label="Programme">${keys.map(k => { const p = calImpProgs().find(x => x.key === k) || calProgs().find(x => x.key === k) || { label: k }; return `<button class="${k === cur ? 'on' : ''}" data-act="${act}" data-p="${esc(k)}" aria-pressed="${k === cur}">${esc(p.label)}</button>`; }).join('')}</div>` : '';
 function calSourcesCard() {
   const I = calImp, thisYear = new Date().getFullYear();
-  const row = (s) => `<div class="cal-src ${s.prog ? 'on' : ''}"><div class="cal-src-name"><b>${esc(calSrcName(s))}</b><span class="small muted">${s.hits.length} week label${s.hits.length === 1 ? '' : 's'}</span></div>
+  const row = (s) => `<div class="cal-src ${s.prog ? 'on' : ''}"><div class="cal-src-name"><b>${esc(calSrcName(s))}</b><span class="small muted">${s.hits.length} week label${s.hits.length === 1 ? '' : 's'}${s.pdf && typeof calPdfNote === 'function' ? ' · ' + esc(calPdfNote(s)) : ''}</span></div>
     <select class="input input-sm" data-change="cal-src" data-id="${esc(s.id)}" aria-label="${esc('Programme for ' + calSrcName(s))}"><option value="">Not used</option>${calImpProgs().map(p => `<option value="${p.key}" ${s.prog === p.key ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>`;
   const files = I.files.map(f => {
     const ss = I.sources.filter(s => s.file === f);
@@ -8798,14 +8798,15 @@ function calImpHtml() {
   const anyErr = keys.some(k => I.built[k].err);
   const save = `<button class="btn btn-primary btn-sm" data-act="cal-save" ${anyErr || !keys.length ? 'disabled' : ''}>${ic('check', 14)} Save calendar</button>`;
   const counts = b ? Object.keys(CAL_KINDS).map(k => [k, b.weeks.filter(w => w.kind === k).length]).filter(([, n]) => n) : [];
-  const summary = keys.map(k => { const x = I.built[k], pp = calImpProgs().find(y => y.key === k) || { label: k }; return `${pp.label}: ${x.err ? 'needs fixing' : `${x.weeks.length} weeks`}${x.conflicts && x.conflicts.length ? `, ${x.conflicts.length} to check` : ''}`; }).join(' · ');
+  const summary = [...keys.map(k => { const x = I.built[k], pp = calImpProgs().find(y => y.key === k) || { label: k }; return `${pp.label}: ${x.err ? 'needs fixing' : `${x.weeks.length} weeks`}${x.conflicts && x.conflicts.length ? `, ${x.conflicts.length} to check` : ''}`; }),
+    ...(I.fromStored || !keys.length ? [] : calKeptProgs(keys).map(p => `${p.label}: keeps the stored weeks`))].join(' · ');
   return `<div class="stack">${I.fromStored ? '' : calSourcesCard()}
     ${I.fromStored ? '' : keys.map(k => calCrossCard(calImpProgs().find(x => x.key === k) || { key: k, label: k }, I.built[k])).join('')}
     <div class="card"><div class="card-head"><div><h3>${I.fromStored ? 'Edit the stored weeks' : 'Check the weeks'}${keys.length > 1 ? '' : b ? ' · ' + esc(p.label) : ''}</h3><div class="sub">${keys.length ? esc(summary) : 'Choose a programme for at least one tab above'}</div></div>
       <div class="row row-wrap"><button class="btn btn-ghost btn-sm" data-act="cal-cancel">Cancel</button>${save}</div></div>
       <div class="card-body">${calProgSeg(keys, I.view, 'cal-imp-view')}
         ${b && b.err ? `<div class="form-error" style="margin:10px 0">${esc(p.label)}: ${esc(b.err)}</div>` : ''}
-        ${b ? `<p class="small muted" style="margin-top:8px">${esc(p.label)}: ${counts.map(([k, n]) => k === 'break' ? `${n} week${n === 1 ? '' : 's'} of semester break` : k === 'off' ? `${n} week${n === 1 ? '' : 's'} with no classes` : `${n} ${esc(CAL_KINDS[k].toLowerCase())}${n === 1 ? '' : 's'}`).join(' · ')}. ${b.sems.map(s => esc(s.label)).join(' · ')}. Fix any row that came out wrong; saving replaces the stored calendar.</p>` : ''}</div></div>
+        ${b ? `<p class="small muted" style="margin-top:8px">${esc(p.label)}: ${counts.map(([k, n]) => k === 'break' ? `${n} week${n === 1 ? '' : 's'} of semester break` : k === 'off' ? `${n} week${n === 1 ? '' : 's'} with no classes` : `${n} ${esc(CAL_KINDS[k].toLowerCase())}${n === 1 ? '' : 's'}`).join(' · ')}. ${b.sems.map(s => esc(s.label)).join(' · ')}. Fix any row that came out wrong; saving replaces the stored ${keys.length > 1 ? 'weeks of these programmes' : esc(p.label) + ' weeks'}.</p>` : ''}</div></div>
     ${b && b.weeks.length && !b.err ? calWeekRows(b.weeks, true, b.sems, I.view) + `<div class="row row-wrap" style="justify-content:flex-end"><button class="btn btn-ghost" data-act="cal-cancel">Cancel</button>${save.replace('btn-sm', '')}</div>` : ''}</div>`;
 }
 function calMembersByProg() {
@@ -8815,11 +8816,14 @@ function calMembersByProg() {
   return { out, unset };
 }
 let calStoredView = '';
+// Stored programmes an import leaves alone (none of its sources is set to them): saved again as they are.
+const calKeptProgs = (keys) => arr((S.data.calendar || {}).progs).filter(p => p && p.key && !keys.includes(p.key) && Array.isArray(p.weeks) && p.weeks.length)
+  .map(p => ({ key: p.key, label: str(p.label) || p.key, weeks: p.weeks, sems: arr(p.sems), sources: arr(p.sources) }));
 function renderAcadCal() {
   const doc = S.data.calendar, ps = calProgs();
-  const fileBtn = `<button type="button" class="btn ${calImp ? 'btn-ghost' : 'btn-primary'}" data-act="cal-file-pick">${ic('upload', 16)} ${calImp && !calImp.fromStored ? 'Add another file' : doc ? 'Import again' : 'Import .xlsx'}</button><input type="file" id="cal-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-change="cal-file" hidden>`;
+  const fileBtn = `<button type="button" class="btn ${calImp ? 'btn-ghost' : 'btn-primary'}" data-act="cal-file-pick">${ic('upload', 16)} ${calImp && !calImp.fromStored ? 'Add another file' : doc ? 'Import again' : 'Import .xlsx or .pdf'}</button><input type="file" id="cal-file" accept=".xlsx,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf" data-change="cal-file" hidden>`;
   const head = pageHead('Academic calendar', 'Teaching weeks from the college’s staff calendars, one set per programme (Diploma and UCSI). Only the week labels are kept, never the events. Each member sees their programme’s weeks; warnings check every programme on the committee.', fileBtn);
-  const how = `<div class="notice info" style="margin-bottom:16px">${ic('info', 17)}<div>Open each staff calendar Google Sheet, then <b>File → Download → Microsoft Excel (.xlsx)</b>, and import it here. Add the Diploma and UCSI calendars one after the other: the Hub reads every tab and column, you choose the programme each belongs to, and it cross-checks sources that cover the same weeks. The files stay on this device; only the weeks are saved.</div></div>`;
+  const how = `<div class="notice info" style="margin-bottom:16px">${ic('info', 17)}<div>Open each staff calendar Google Sheet, then <b>File → Download → Microsoft Excel (.xlsx)</b>, and import it here. A calendar that only comes as a PDF (Week · Date · Day, with Class Commencement, Study Week and Final Examination written in) can be imported as it is: it goes to UCSI unless you choose otherwise. Add the Diploma and UCSI calendars one after the other: the Hub reads every tab and column, you choose the programme each belongs to, and it cross-checks sources that cover the same weeks. The files stay on this device; only the weeks are saved.</div></div>`;
   if (calImp && calImp.busy) return head + `<div class="card"><div class="empty"><div class="spinner" style="margin:0 auto 10px"></div><b>Reading ${esc(calImp.file || 'the file')}…</b></div></div>`;
   if (calImp) return head + calImpHtml();
   if (!doc || !ps.length) return head + how + `<div class="card">${emptyState('calendar', 'No academic calendar yet', 'Import the staff calendars to turn on week labels and end-of-semester warnings.')}</div>`;
@@ -8841,19 +8845,25 @@ Object.assign(CHANGES, {
   async 'cal-file'(el) {
     const f = el.files && el.files[0]; el.value = '';
     if (!f) return;
-    if (!/\.xlsx$/i.test(f.name)) return toast('Choose the .xlsx file (File → Download → Microsoft Excel).', true);
+    const pdf = /\.pdf$/i.test(f.name);
+    if (!pdf && !/\.xlsx$/i.test(f.name)) return toast('Choose the .xlsx file (File → Download → Microsoft Excel) or the calendar PDF.', true);
     if (f.size > 25e6) return toast('That file is too big for a calendar.', true);
     const prev = calImp && !calImp.fromStored && !calImp.busy ? calImp : null;
     if (prev && prev.files.includes(f.name)) return toast('That file is already in the list.', true);
     calImp = { busy: true, file: f.name }; render();
     try {
-      if (typeof XLSX === 'undefined') await loadScript(CAL_XLSX_URL);
-      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
-      const srcs = calAutoAssign(calSourcesFromWorkbook(wb, f.name), new Date().getFullYear());
+      let srcs;
+      if (pdf) srcs = await calSourcesFromPdf(f);
+      else {
+        if (typeof XLSX === 'undefined') await loadScript(CAL_XLSX_URL);
+        const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+        srcs = calAutoAssign(calSourcesFromWorkbook(wb, f.name), new Date().getFullYear());
+      }
       if (!srcs.length) { calImp = prev; render(); return toast('No “ACADEMIC CALENDAR” tabs found in that file.', true); }
-      calImp = prev ? { ...prev, busy: false, files: [...prev.files, f.name], sources: [...prev.sources, ...srcs] } : { files: [f.name], sources: srcs, picks: {}, built: {}, edited: {}, view: 'dip' };
+      const view = (srcs.find(s => s.prog) || {}).prog || 'dip';
+      calImp = prev ? { ...prev, busy: false, files: [...prev.files, f.name], sources: [...prev.sources, ...srcs] } : { files: [f.name], sources: srcs, picks: {}, built: {}, edited: {}, view };
       calImpRebuild(); render();
-    } catch (e) { console.error(e); calImp = prev; render(); toast('Couldn’t read that file. ' + friendlyError(e), true); }
+    } catch (e) { if (!(e && e.calMsg)) console.error(e); calImp = prev; render(); toast(e && e.calMsg ? e.message : 'Couldn’t read that file. ' + friendlyError(e), true); }
   },
   'cal-src'(el) {
     if (!calImp) return;
@@ -8911,7 +8921,12 @@ Object.assign(ACTS, {
       progs.push({ key: k, label, weeks, sems: calSemsOf(weeks).map(s => ({ n: s.n, label: s.label })), sources });
     }
     const open = keys.reduce((n, k) => n + (calImp.built[k].conflicts || []).length, 0);
-    if (S.data.calendar && !calImp.fromStored && !(await confirmDialog({ title: 'Replace the stored calendar?', body: `${progs.map(p => `<b>${esc(p.label)}</b>: ${p.weeks.length} weeks`).join(' · ')} replace the current weeks.${open ? ` ${open} cross-checked week${open === 1 ? '' : 's'} use the label${open === 1 ? '' : 's'} you chose.` : ''}`, confirm: 'Replace' }))) return;
+    // A programme this import doesn't cover (say the Diploma, when only the UCSI PDF was added) keeps its stored weeks.
+    const kept = calImp.fromStored ? [] : calKeptProgs(keys);
+    if (S.data.calendar && !calImp.fromStored && !(await confirmDialog({ title: 'Replace the stored calendar?', body: `${progs.map(p => `<b>${esc(p.label)}</b>: ${p.weeks.length} weeks`).join(' · ')} replace the current weeks.${kept.length ? ` ${kept.map(p => esc(p.label)).join(' and ')} keep${kept.length === 1 ? 's' : ''} ${kept.length === 1 ? 'its' : 'their'} stored weeks.` : ''}${open ? ` ${open} cross-checked week${open === 1 ? '' : 's'} use the label${open === 1 ? '' : 's'} you chose.` : ''}`, confirm: 'Replace' }))) return;
+    kept.forEach(p => progs.push(p));
+    const rank = (k) => { const i = calImpProgs().findIndex(p => p.key === k); return i < 0 ? 99 : i; };
+    progs.sort((a, b) => rank(a.key) - rank(b.key));
     await withBusy(el, async () => {
       try {
         await Backend.setDoc('settings', 'calendar', { progs, updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name });
@@ -8951,6 +8966,189 @@ HOOKS.seed.push((ctx) => {
 });
 
 Object.assign(ACTS, { 'cal-file-pick'() { const f = document.getElementById('cal-file'); if (f) f.click(); } });
+
+/* =====================================================================
+   ACADEMIC CALENDAR FROM A PDF (module "cal")
+   Some calendars come as a PDF printed from a spreadsheet: per month a "Week | Date | Day | (events)" table,
+   the week number printed once per week, and the semester milestones written in the event column:
+   "Class Commencement … Begins (~S/~L)", "Class Ends", "Study Week Begins / Ends", "Final Examination
+   Begins / Ends". Several semesters can follow each other in one file, long (~L) and short (~S); a
+   short one has up to 8 teaching weeks, so its busy end is Weeks 6–7 (calAnnotate).
+   The PDF is read in the browser with pdf.js (cdnjs, loaded on first use). From it the Hub keeps only
+   one label per week (teaching week n, study week, exam week, semester break): never the events.
+   ===================================================================== */
+const CAL_PDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+const CAL_PDF_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const CAL_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const CAL_DOW2 = ['su', 'mo', 'tu', 'we', 'th', 'fr', 'sa'];
+const CAL_DOW_RE = /^(mon(day)?|tue(s(day)?)?|wed(nesday)?|thu(r(s(day)?)?)?|fri(day)?|sat(urday)?|sun(day)?|mo|tu|we|th|fr|sa|su)\.?$/i;
+const CAL_PDF_RE = {
+  start: /class(?:es)?\s+commencement|commencement\s+of\s+class(?:es)?/,
+  teachEnd: /class(?:es)?\s+ends?\b|end\s+of\s+class(?:es)?/,
+  studyStart: /study\s+week\s+(?:begins?|starts?)/,
+  studyEnd: /study\s+week\s+ends?/,
+  examStart: /final\s+exam(?:ination)?s?\s+(?:begins?|starts?)/,
+  examEnd: /final\s+exam(?:ination)?s?\s+ends?/,
+};
+
+/* ---------------- 1. text with positions (pdf.js) ---------------- */
+async function calPdfItems(buf) {
+  if (typeof pdfjsLib === 'undefined') await loadScript(CAL_PDF_URL);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = CAL_PDF_WORKER;
+  const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+  const pages = [];
+  for (let i = 1; i <= Math.min(doc.numPages, 24); i++) {
+    const tc = await (await doc.getPage(i)).getTextContent();
+    pages.push(tc.items.filter(t => str(t.str).trim()).map(t => ({ s: str(t.str).replace(/\s+/g, ' ').trim(), x: t.transform[4], y: t.transform[5], w: t.width || 0 })));
+  }
+  try { doc.destroy(); } catch (_) { /* fine */ }
+  return pages;
+}
+
+/* ---------------- 2. days: date → event text, printed week numbers (pure: tested with made-up pages) ---------------- */
+function calPdfDays(pages) {
+  const days = new Map();   // 'YYYY-MM-DD' → { text, labels: [n], year (the page's) }
+  let blocks = 0, dayMismatch = 0, rows = 0;
+  pages.forEach(items => {
+    const ym = /ACADEMIC\s+CALENDAR\D{0,12}(20\d\d)/i.exec(items.map(t => t.s).join(' '));
+    if (!ym) return;
+    const year = Number(ym[1]);
+    // "Week" heads in reading order: rows top to bottom, left to right
+    const heads = items.filter(t => /^week$/i.test(t.s)).sort((a, b) => (Math.abs(a.y - b.y) <= 3 ? a.x - b.x : b.y - a.y));
+    const found = heads.map(h => {
+      const near = (re) => items.filter(t => re.test(t.s) && Math.abs(t.y - h.y) <= 3 && t.x > h.x).sort((a, b) => a.x - b.x)[0];
+      if (!near(/^date$/i) || !near(/^day$/i)) return null;
+      // A block runs right to the next "Week" head on the same row and down to the next row of heads (if the page has several).
+      const next = heads.filter(o => Math.abs(o.y - h.y) <= 3 && o.x > h.x + 4).sort((a, b) => a.x - b.x)[0];
+      const below = heads.filter(o => o.y < h.y - 3).sort((a, b) => b.y - a.y)[0];
+      const x0 = h.x - 6, x1 = next ? next.x - 6 : Infinity, yMin = below ? below.y + 3 : -Infinity;
+      const inBlock = (t) => t.x >= x0 && t.x < x1 && t.y < h.y - 1 && t.y > yMin;
+      const mon = items.filter(t => CAL_MONTHS.includes(t.s.toLowerCase()) && t.x + t.w / 2 >= x0 && t.x + t.w / 2 < x1 && t.y > h.y && t.y - h.y < 40).sort((a, b) => a.y - b.y)[0];
+      if (!mon) return null;
+      // Rows from the cells, not the headers (a header can sit centred over a wide column): each weekday is a row, its
+      // date the number just left of it; numbers left of the dates are printed week numbers; the rest right of the days is events.
+      const own = items.filter(inBlock);
+      const nums = own.filter(t => /^\d{1,2}$/.test(t.s));
+      const used = new Set();
+      const cells = own.filter(t => CAL_DOW_RE.test(t.s)).map(d => {
+        const n = nums.filter(t => !used.has(t) && Math.abs(t.y - d.y) <= 2.5 && t.x < d.x).sort((a, b) => b.x - a.x)[0];
+        if (!n || Number(n.s) < 1 || Number(n.s) > 31) return null;
+        used.add(n);
+        return { t: n, d, dd: Number(n.s), dow: d.s.slice(0, 2).toLowerCase() };
+      }).filter(Boolean);
+      return cells.length ? { month: CAL_MONTHS.indexOf(mon.s.toLowerCase()), own, used, cells } : null;
+    }).filter(Boolean);
+    if (!found.length) return;
+    // Years: in reading order the months run on, and a month earlier than the one before starts the next year. The
+    // weekdays decide where that run starts (a 2027 calendar can open with December 2026): of the title's year and the one
+    // before, the start whose dates match their weekdays best.
+    let wraps = 0;
+    const rel = found.map((f, i) => { if (i && f.month < found[i - 1].month) wraps++; return wraps; });
+    const miss = (f, y) => f.cells.filter(c => { const d = new Date(y, f.month, c.dd); return d.getMonth() !== f.month || CAL_DOW2[d.getDay()] !== c.dow; }).length;
+    const total = (base) => found.reduce((n, f, i) => n + miss(f, base + rel[i]), 0);
+    const base = total(year - 1) < total(year) ? year - 1 : year;
+    found.forEach((f, i) => {
+      const yr = base + rel[i];
+      blocks++;
+      dayMismatch += miss(f, yr);
+      const list = f.cells.map(c => {
+        const date = `${yr}-${pad2(f.month + 1)}-${pad2(c.dd)}`, d = parseDate(date);
+        if (d.getMonth() !== f.month || d.getDate() !== c.dd) return null;
+        return { y: c.t.y, date, parts: [], labels: [] };
+      }).filter(Boolean).sort((a, b) => b.y - a.y);
+      if (!list.length) return;
+      rows += list.length;
+      const nearest = (y) => list.reduce((best, r) => (Math.abs(r.y - y) < Math.abs(best.y - y) ? r : best), list[0]);
+      const lowest = list[list.length - 1].y - 8;
+      const dateX = Math.min(...f.cells.map(c => c.t.x)), dayX = Math.min(...f.cells.map(c => c.d.x));
+      const dayItems = new Set(f.cells.map(c => c.d));
+      f.own.filter(t => t.y >= lowest && !f.used.has(t) && !dayItems.has(t)).forEach(t => {
+        if (/^\d{1,2}$/.test(t.s) && t.x + t.w <= dateX + 1) { nearest(t.y).labels.push(Number(t.s)); return; }
+        if (t.x > dayX + 1 && !CAL_MONTHS.includes(t.s.toLowerCase())) nearest(t.y).parts.push(t);
+      });
+      list.forEach(r => {
+        const text = r.parts.sort((a, b) => b.y - a.y || a.x - b.x).map(t => t.s).join(' ');
+        const cur = days.get(r.date);
+        if (cur) { cur.text += ' ' + text; cur.labels.push(...r.labels); } else days.set(r.date, { text, labels: r.labels, year });
+      });
+    });
+  });
+  return { days, blocks, rows, dayMismatch };
+}
+
+/* ---------------- 3. weeks: teaching / study / exam / break per Monday ---------------- */
+function calPdfWeeks(days) {
+  const dates = [...days.keys()].sort();
+  let state = null;                       // unknown until the first milestone
+  const kindOf = new Map();
+  dates.forEach(date => {
+    const t = days.get(date).text.toLowerCase().replace(/\s+/g, ' ');
+    if (CAL_PDF_RE.start.test(t)) state = 'teach';
+    if (CAL_PDF_RE.studyStart.test(t)) state = 'study';
+    if (CAL_PDF_RE.examStart.test(t)) state = 'exam';
+    if (state) kindOf.set(date, state);
+    if (CAL_PDF_RE.examEnd.test(t)) state = 'break';
+    else if (CAL_PDF_RE.studyEnd.test(t)) state = 'study';     // until the exam begins
+    else if (CAL_PDF_RE.teachEnd.test(t) && state === 'teach') state = 'study';   // classes over: study time until the exam
+    if (CAL_PDF_RE.start.test(t)) days.get(date).start = true;
+  });
+  const byMon = new Map();
+  dates.forEach(date => { const mon = calMonday(date); if (!byMon.has(mon)) byMon.set(mon, []); byMon.get(mon).push(date); });
+  const out = [];
+  let n = 0, differ = 0, printed = 0;
+  [...byMon.keys()].sort().forEach(mon => {
+    const ds = byMon.get(mon);
+    const wk = ds.filter(d => { const g = parseDate(d).getDay(); return g >= 1 && g <= 5; });
+    const pool = (wk.length ? wk : ds).map(d => kindOf.get(d)).filter(Boolean);
+    if (!pool.length) return;
+    const c = (k) => pool.filter(x => x === k).length;
+    let kind;
+    if (c('exam') >= 2 || (c('exam') >= 1 && c('exam') >= pool.length - c('exam'))) kind = 'exam';
+    else kind = ['teach', 'study', 'break'].reduce((best, k) => (c(k) > c(best) ? k : best), 'teach');
+    if (!c(kind)) kind = pool[0];
+    const labels = [...new Set(ds.flatMap(d => days.get(d).labels))].filter(x => x >= 1 && x <= 30);
+    if (labels.length) printed++;
+    const year = Object.entries(ds.reduce((m, d) => { const y = days.get(d).year; m[y] = (m[y] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1])[0][0];
+    if (kind === 'teach') {
+      if (ds.some(d => days.get(d).start)) n = 1; else n = n ? n + 1 : 0;
+      if (!n) { if (labels.length === 1) n = labels[0]; else return; }     // the file starts mid-semester: trust the print
+      let off = false;
+      if (labels.length && !labels.includes(n)) { differ++; off = true; if (labels.length === 1 && labels[0] <= 20) n = labels[0]; }
+      if (n < 1 || n > 20) return;
+      out.push({ date: mon, kind: 'teach', n, year: Number(year), off, printed: labels.length > 0 });
+    } else out.push({ date: mon, kind, year: Number(year), printed: labels.length > 0 });
+  });
+  return { hits: out, differ, printed };
+}
+
+/* ---------------- 4. sources for the import (one per calendar year in the file) ---------------- */
+async function calSourcesFromPdf(file) {
+  const pages = await calPdfItems(await file.arrayBuffer());
+  return calPdfSources(pages, file.name);
+}
+// Errors the Advisor should read as they are (the import shows e.message when e.calMsg).
+const calPdfErr = (msg) => Object.assign(new Error(msg), { calMsg: true });
+function calPdfSources(pages, fileName) {
+  if (!pages.some(items => items.length)) throw calPdfErr('This PDF has no text the Hub can read (a scan or a picture?). Import the Excel (.xlsx) file instead.');
+  const { days, blocks, dayMismatch, rows } = calPdfDays(pages);
+  if (!blocks || !days.size) throw calPdfErr('This PDF doesn’t have the “ACADEMIC CALENDAR” title and the Week / Date / Day columns the Hub reads. Import the Excel (.xlsx) file instead.');
+  if (dayMismatch > rows / 3) throw calPdfErr('The dates in this PDF don’t match their weekdays. Check it’s an academic calendar, or import the Excel file.');
+  const { hits } = calPdfWeeks(days);
+  if (!hits.length) throw calPdfErr('No Class Commencement, Study Week or Final Examination dates found in this PDF.');
+  const years = [...new Set(hits.map(h => h.year))].sort();
+  const ucsi = CAL_PROGS_DEFAULT.some(p => p.key === 'ucsi') ? 'ucsi' : '';
+  return years.map(y => {
+    const mine = hits.filter(h => h.year === y);
+    const hs = mine.map(h => (h.kind === 'teach' ? { date: h.date, kind: 'teach', n: h.n } : { date: h.date, kind: h.kind }));
+    const pdf = { printed: mine.filter(h => h.kind === 'teach' && h.printed).length, differ: mine.filter(h => h.off).length };
+    // years: the years its dates fall in (a 2027 calendar's December 2026 weeks are kept, see calImpRebuild)
+    const ys = [...new Set(hs.map(h => Number(h.date.slice(0, 4))))].sort();
+    return { id: `${fileName}|pdf|${y}`, file: fileName, tab: String(y), year: y, years: ys, version: 0, date: 0, variant: false, multi: false, col: 'first', note: '', pdf, hits: hs, prog: ucsi };
+  });
+}
+// The line under a PDF source in the import: does the week count agree with the printed week numbers?
+const calPdfNote = (s) => !s.pdf ? '' : s.pdf.differ ? `${s.pdf.differ} printed week number${s.pdf.differ === 1 ? '' : 's'} differ from the count: the printed one is used, check those weeks`
+  : s.pdf.printed ? `matches the ${s.pdf.printed} printed week number${s.pdf.printed === 1 ? '' : 's'}` : 'counted from Class Commencement (no week numbers printed)';
 
 /* =====================================================================
    MY TIMETABLE (module "cal") — everyone marks their class times as busy blocks
@@ -11663,15 +11861,15 @@ HOOKS.seed.push((ctx) => {
   put('meetings/mt-agm/agm', 'record', { ...rec, quorumNeed: q.need, quorumMet: q.ok, quorumText: q.text });
 });
 
-/* ---------------- constitution timing (Art. 7.1.1, 10.2.1, 10.3) ---------------- */
-// The AGM, and the election in it, is held in the first quarter of the calendar year: a warning, never a block.
+/* ---------------- constitution timing (Art. 7.1.1, 10.3) ---------------- */
+// The AGM, and the election in it, is held in the last quarter of the calendar year: a warning, never a block.
 HOOKS.softChecks.push((kind, info) => {
   if (kind !== 'meeting' || !info || info.meetingType !== 'agm' || !/^\d{4}-\d{2}-\d{2}$/.test(str(info.date))) return [];
   const m = info.meeting;
   if (m && m.date === info.date && m.meetingType === 'agm') return [];   // already told when the date was picked
   const mon = Number(info.date.slice(5, 7));
-  return mon <= 3 ? [] : [{ level: 'warn', title: 'AGM outside January–March',
-    body: 'The constitution holds the AGM, and the election in it, in the first quarter of the calendar year, within the dates Student Affairs announces (Art. 7.1.1, 10.2.1).' }];
+  return mon >= 10 ? [] : [{ level: 'warn', title: 'AGM outside October–December',
+    body: 'The constitution holds the AGM in the last quarter of the calendar year (Art. 7.1.1), with the election in it (Art. 10.2.1), within the dates Student Affairs announces.' }];
 });
 // After an AGM held in the Hub: what the Secretary sends to Student Affairs, and when the new committee takes office.
 function agmNextStepsHtml(m) {
@@ -13487,13 +13685,14 @@ function agmpWhen(m) {
   if (d > 1) return `In ${d} days`;
   return `${-d} day${d === -1 ? '' : 's'} ago: not marked as held yet`;
 }
-// The AGM is due in the first quarter (Art. 7.1.1): this year's 31 March if we're before it and no AGM was held
-// this year, else next year's.
+// The AGM is held in the last quarter of the calendar year (Art. 7.1.1): due by this year's 31 December, unless this
+// year's AGM has been held (one held from July on counts, in case Student Affairs set an earlier date), then next year's.
+const agmpInQuarter = (date) => Number(str(date).slice(5, 7)) >= 10;
 function agmpDueBy() {
   const T = todayStr(), y = Number(T.slice(0, 4));
   const last = agmpLast();
-  const heldThisYear = last && last.date.slice(0, 4) === String(y);
-  return !heldThisYear && T <= `${y}-03-31` ? `${y}-03-31` : `${y + 1}-03-31`;
+  const heldThisYear = !!last && last.date >= `${y}-07-01` && last.date.slice(0, 4) === String(y);
+  return heldThisYear ? `${y + 1}-12-31` : `${y}-12-31`;
 }
 const agmpCanPlan = () => !!S.me && !isCrew() && (isAdmin() || PLANNER_ROLES.includes(myRole()));
 // The committee that writes handover notes for this AGM: this term's, or (once the new term has begun at this AGM) last term's.
@@ -13503,9 +13702,9 @@ const agmpNewTermStarted = (m) => { const t = termNow(); return !!(m && t.start 
 /* ---------------- the checklist (constitution) ---------------- */
 // due: days from the AGM date. auto(m, ctx) → text when the Hub can see it's done. act(m, ctx) → a button.
 const AGMP_ITEMS = [
-  { ph: 'before', id: 'agm-date', text: 'Date and venue set, within the AGM dates Student Affairs announces (January–March)', pic: ['President', 'Vice President'], ref: '7.1.1, 10.2.1', due: -21,
-    auto: (m) => Number(m.date.slice(5, 7)) <= 3 ? `Planned for ${fmtDate(m.date)}` : '',
-    warn: (m) => Number(m.date.slice(5, 7)) <= 3 ? '' : 'The date is outside January–March: check Student Affairs has agreed.' },
+  { ph: 'before', id: 'agm-date', text: 'Date and venue set, in October–December, within the AGM dates Student Affairs announces', pic: ['President', 'Vice President'], ref: '7.1.1', due: -21,
+    auto: (m) => agmpInQuarter(m.date) ? `Planned for ${fmtDate(m.date)}` : '',
+    warn: (m) => agmpInQuarter(m.date) ? '' : 'The date is outside October–December: check Student Affairs has agreed.' },
   { ph: 'before', id: 'agm-notice', text: 'Notice of the AGM to all members and the Advisor, at least 7 days before', pic: ['Secretary'], ref: '7.1.2, 13.3', due: -7,
     auto: (m) => { const n = docsFor(m.id, 'notice')[0]; return n && n.status === 'issued' ? `Issued ${fmtStamp(n.issuedAt)}${isShortNotice(n) ? ' (short notice)' : ''}` : ''; },
     act: (m) => { const n = docsFor(m.id, 'notice')[0]; return n ? `<button class="btn btn-ghost btn-sm" data-act="open-doc" data-id="${esc(n.id)}">${ic('mail', 13)} ${n.status === 'issued' ? 'Notice' : 'Open draft'}</button>` : (isAdmin() || DOC_PREP_ROLES.includes(myRole()) || arr(m.noticeWriters).includes(S.me.uid)) ? `<button class="btn btn-subtle btn-sm" data-act="create-doc" data-type="notice" data-link="${esc(m.id)}">${ic('plus', 13)} Write the notice</button>` : ''; } },
@@ -13616,7 +13815,7 @@ function agmpHero(m) {
     const last = agmpLast(), due = agmpDueBy();
     return `<div class="card agmp-hero"><div class="card-body agmp-hero-body"><span class="role-ic agmp-hero-ic">${ic('medal', 22)}</span><div style="min-width:0;flex:1">
       <h3 style="margin:0 0 4px">No AGM planned yet</h3>
-      <p class="small" style="margin:0;color:var(--ink-2)">The next AGM is due by <b>${esc(fmtDate(due, { long: true }))}</b>, within the dates Student Affairs announces (Art. 7.1.1, 10.2.1).${last ? ` The last one was on ${esc(fmtDate(last.date, { long: true }))}.` : ''}</p></div>
+      <p class="small" style="margin:0;color:var(--ink-2)">The next AGM is due by <b>${esc(fmtDate(due, { long: true }))}</b>: it’s held in October–December (Art. 7.1.1), within the dates Student Affairs announces.${last ? ` The last one was on ${esc(fmtDate(last.date, { long: true }))}.` : ''}</p></div>
       ${agmpCanPlan() ? `<button class="btn btn-primary" data-act="agmp-plan">${ic('plus', 16)} Plan the AGM</button>` : '<span class="small muted">The President or VP plans it.</span>'}</div></div>`;
   }
   const d = agmpDays(m.date), held = m.status === 'held';
@@ -13643,7 +13842,7 @@ function renderAgmPage() {
   if (isCrew()) return '';
   const m = agmpCurrent();
   const past = arr(S.data.meetings).filter(x => ['agm', 'egm'].includes(x.meetingType) && (!m || x.id !== m.id)).sort((a, b) => b.date.localeCompare(a.date));
-  const head = pageHead('Annual General Meeting', 'Held once a year in January–March (Art. 7.1.1). Members hear the annual report and the audited accounts, elect the new Executive Committee one position at a time, and appoint the auditor. The outgoing committee stays in office until the new committee’s first meeting (Art. 5.5).',
+  const head = pageHead('Annual General Meeting', 'Held once a year in October–December (Art. 7.1.1). Members hear the annual report and the audited accounts, elect the new Executive Committee one position at a time, and appoint the auditor. The outgoing committee stays in office until the new committee’s first meeting (Art. 5.5).',
     '');
   const preview = !m ? `<div class="card"><div class="card-head"><div><h3>What the checklist will cover</h3><div class="sub">It starts when the AGM is planned in the Hub</div></div></div>
       ${Object.entries(AGMP_PHASES).map(([ph, label]) => `<div class="chk-mgroup"><div class="chk-mgroup-head">${esc(label)}</div><div class="list">${AGMP_ITEMS.filter(i => i.ph === ph).map(i => `<div class="li chk-item"><span class="check-dot"></span><div class="li-main"><div class="chk-text">${esc(i.text)}</div><div class="chk-pic small muted">${esc(agmpPicText(i.pic))}${i.ref ? ' · Art. ' + esc(i.ref) : ''}</div></div></div>`).join('')}</div></div>`).join('')}</div>` : '';
@@ -13669,8 +13868,9 @@ HOOKS.nav.push({ v: 'agm', icon: 'medal', who: 'both', after: 'meetings', badge:
 Object.assign(ACTS, {
   'agmp-plan'() {
     if (!agmpCanPlan()) return toast('The President, VP or an Advisor plans the AGM.', true);
-    const due = agmpDueBy(), y = due.slice(0, 4);
-    const date = todayStr() >= `${y}-01-01` ? addDays(todayStr(), 14) : `${y}-02-20`;
+    // A date in the last quarter (Art. 7.1.1): 20 November, or two weeks from today once the quarter has begun.
+    const due = agmpDueBy(), y = due.slice(0, 4), T = todayStr();
+    const date = T < `${y}-10-01` ? `${y}-11-20` : addDays(T, 14);
     openMeetingForm(null, { meetingType: 'agm', title: `Annual General Meeting ${y}`, date: date > due ? due : date });
   },
   'agmp-first'(d) {
@@ -13721,7 +13921,7 @@ function agmpSoonCard() {
   return `<div class="card agmp-soon"><div class="card-head"><div><h3>${m.status === 'held' ? 'After the AGM' : 'AGM'} · ${esc(agmpWhen(m))}</h3><div class="sub">${esc(fmtDate(m.date, { long: true }))} · ${done} of ${items.length} checklist items done${late ? ` · <b style="color:var(--rejected)">${late} overdue</b>` : ''}</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="agm">AGM page</button></div></div>`;
 }
 HOOKS.dashCards.push(() => S.me && S.me.type === 'member' ? agmpSoonCard() : '');
-HOOKS.overviewCards.push(() => isAdmin() ? agmpSoonCard() || (agmpCurrent() ? '' : (() => { const due = agmpDueBy(); return agmpDays(due) <= 90 ? `<div class="card agmp-soon"><div class="card-head"><div><h3>AGM not planned yet</h3><div class="sub">Due by ${esc(fmtDate(due, { long: true }))} (Art. 7.1.1)</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="agm">AGM page</button></div></div>` : ''; })()) : '');
+HOOKS.overviewCards.push(() => isAdmin() ? agmpSoonCard() || (agmpCurrent() ? '' : (() => { const due = agmpDueBy(); return agmpDays(due) <= 130 ? `<div class="card agmp-soon"><div class="card-head"><div><h3>AGM not planned yet</h3><div class="sub">Due in October–December, by ${esc(fmtDate(due, { long: true }))} (Art. 7.1.1)</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="agm">AGM page</button></div></div>` : ''; })()) : '');
 HOOKS.meetingCards.push((m) => {
   if (!m || m.meetingType !== 'agm' || isCrew()) return '';
   const cur = agmpCurrent();
@@ -13730,9 +13930,9 @@ HOOKS.meetingCards.push((m) => {
   return `<div class="notice info agmp-link" style="margin-top:14px">${ic('medal', 17)}<div><b>AGM checklist: ${done} of ${items.length} done.</b> Preparation, the day and what comes after are on the <button class="link-btn" data-act="nav" data-view="agm">AGM page</button>.</div></div>`;
 });
 
-/* ---------------- demo: the next AGM, in February (made up) ---------------- */
+/* ---------------- demo: the next AGM, in early December (made up) ---------------- */
 HOOKS.seed.push((ctx) => {
-  const y = Number(ctx.T.slice(0, 4)), date = ctx.T <= `${y}-02-10` ? `${y}-02-20` : `${y + 1}-02-20`;
+  const y = Number(ctx.T.slice(0, 4)), date = ctx.T <= `${y}-11-24` ? `${y}-12-04` : `${y + 1}-12-04`;
   const pres = ctx.people.find(p => p.role === 'President'), sec = ctx.people.find(p => p.role === 'Secretary');
   if (!pres || !sec) return;
   ctx.put('meetings', 'mt-agm27', { title: `Annual General Meeting ${date.slice(0, 4)}`, meetingType: 'agm', date, time: '14:00', endTime: '16:30', venue: 'Auditorium', agenda: [], activityId: '',
