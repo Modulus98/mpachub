@@ -558,11 +558,21 @@ a.btn{text-decoration:none}
 }
 
 /* ---- evaluations ---- */
+/* list rows: yours and the other Advisor's, one line each */
+.ev-row{align-items:flex-start}
+.ev-slots{flex-direction:column;align-items:flex-end;gap:6px}
+.ev-slot{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.ev-who{font-size:12px;color:var(--muted);font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-btn-gap{display:inline-block;width:62px}
+.ev-twins .row{margin:2px 0}
 @media (max-width:560px){
-  /* list rows: name and attendance on one line, score, status and button below */
+  /* list rows: name and attendance on one line, the evaluations below */
   .ev-row{flex-wrap:wrap}
   .ev-row .li-main{flex:1 1 calc(100% - 48px)}
   .ev-row .li-side{flex:1 1 100%;justify-content:flex-start;padding-left:48px}
+  .ev-slots{align-items:flex-start}
+  .ev-slot{justify-content:flex-start}
+  .ev-btn-gap{display:none}
 }
 
 /* ---- Hub v2: shell bits ---- */
@@ -1154,6 +1164,36 @@ select.input.member-prog{width:auto;min-width:0;max-width:170px;height:32px;font
 .ds-chip{display:inline-flex;align-items:center;gap:4px}
 a.btn.disabled{opacity:.45;pointer-events:none}
 .ho-list .li-title{white-space:normal}
+/* ---------- handover choices from the records (u-hopicks.js) ---------- */
+.hop-sec{gap:6px}
+.hop-count{margin:2px 0 2px}
+.hop-group{margin-top:8px}
+.hop-gh{font-size:12px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);margin:6px 0 6px}
+.hop-item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2);margin-bottom:8px}
+.hop-item.on{background:var(--surface);border-color:var(--accent-line)}
+.hop-tick{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-weight:400}
+.hop-tick input{width:18px;height:18px;margin-top:2px;flex:0 0 auto;accent-color:var(--accent)}
+.hop-tt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hop-t{font-weight:600;color:var(--ink);word-break:break-word}
+.hop-item:not(.on) .hop-t{color:var(--muted);font-weight:500}
+.hop-s{word-break:break-word}
+.hop-more{display:none;padding-left:28px;margin-top:8px;gap:8px;flex-direction:column}
+.hop-item.on .hop-more{display:flex}
+.hop-next{display:flex;flex-wrap:wrap;gap:6px}
+.hop-opt{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid var(--line-2);border-radius:999px;font-size:12.5px;font-weight:500;color:var(--ink-2);background:var(--surface);cursor:pointer;line-height:1.3}
+.hop-opt input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.hop-opt.on{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600}
+.hop-opt:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.hop-note{width:100%}
+.hop-empty{padding:10px 12px;border:1px dashed var(--line-2);border-radius:12px}
+.hop-read{align-items:flex-start}
+.hop-read .li-side{flex-wrap:wrap;justify-content:flex-end;gap:6px}
+@media (max-width:620px){
+  .hop-more{padding-left:0}
+  .hop-read{flex-wrap:wrap}
+  .hop-read .li-side{flex-basis:100%;justify-content:flex-start}
+}
+.hop-addnote{display:inline-flex;align-items:center;gap:3px;padding:5px 4px;color:var(--accent);font-weight:600}
 
 /* ---------- AGM page (r-agm.js) ---------- */
 .agmp-hero-body{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
@@ -1261,7 +1301,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '30 Oct 2026 · 3';
+const HUB_VERSION = '30 Oct 2026 · 5';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -4200,10 +4240,13 @@ function downloadJSON(obj, filename) {
 }
 
 /* =====================================================================
-   EVALUATIONS — the Advisor rates each committee member once per term,
-   1 to 5 on each evaluation item. Private to the Advisors until published;
-   the member then sees their copy, without the recommendation.
-     evaluations/{id}    the member-visible part (the member reads it once published)
+   EVALUATIONS — each Advisor rates each committee member once per term,
+   1 to 5 on each evaluation item. Each Advisor's evaluation is their own: they
+   write it, publish it when it's ready and the member sees it then, so the two
+   can reach the member at different times. Private to the Advisors until
+   published; the member's copy leaves out the recommendation.
+     evaluations/{id}    the member-visible part (the member reads it once published);
+                         by = the Advisor who writes it (older ones without it are shared)
      evalPrivate/{id}    recommendation + note, same id (Advisors only)
      settings/evalItems  the evaluation items (Advisors only)
    ===================================================================== */
@@ -4237,6 +4280,18 @@ const EV_ITEM_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const EV_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const EV_MAX_ITEMS = 60;
 const EV_STATUS = { draft: ['chip-pending', 'Draft'], final: ['chip-accent', 'Final'], published: ['chip-published', 'Published'] };
+// Whose evaluation it is: its Advisor (by), or for one from before per-Advisor evaluations, the Advisor named
+// under Evaluated by. Without either it's shared: any Advisor may work on it, as before.
+const evAdvisors = () => arr(S.data.admins).map(a => ({ uid: a.id || a.uid, name: str(a.name) || str(a.email) })).filter(a => a.uid);
+function evOwner(e) {
+  if (!e) return '';
+  if (str(e.by)) return e.by;
+  const k = nameKey(e.evaluator);
+  const a = k ? evAdvisors().find(x => nameKey(x.name) === k) : null;
+  return a ? a.uid : '';
+}
+const evOwnerName = (e) => !e ? '' : str(e.byName) || str(e.evaluator) || ((evAdvisors().find(a => a.uid === evOwner(e)) || {}).name || 'An Advisor');
+const evMine = (e) => !!e && !!S.me && (!evOwner(e) || evOwner(e) === S.me.uid);
 const evStatusChip = (e) => { const s = e ? EV_STATUS[e.status] || EV_STATUS.draft : ['chip-draft', 'Not started']; return `<span class="chip ${s[0]}">${s[1]}</span>`; };
 // Final and published evaluations are locked: they keep the items and attendance they were finished with.
 const evLocked = (e) => !!e && (e.status === 'final' || e.status === 'published');
@@ -4284,9 +4339,11 @@ const evNameOnly = (e) => !!e && e.nameOnly === true;
 const evalTerm = () => { const ts = evalTerms(); return S.evTerm && ts.includes(S.evTerm) ? S.evTerm : evCurrentTerm() || ts[0] || ''; };
 const evalById = (id) => S.data.evaluations.find(e => e.id === id) || null;
 const evalPrivOf = (id) => arr(S.data.evalPrivate).find(p => p.id === id) || null;
-const evalFor = (term, uid) => S.data.evaluations.find(e => e.term === term && e.memberUid === uid) || null;
-// One evaluation per member per term, so two Advisors starting at once don't make two.
-const evalDocId = (term, uid) => `${str(term).replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 40)}__${uid}`;
+// Each Advisor's evaluation of a member for a term (the shared older ones count as mine).
+const evalsFor = (term, uid) => S.data.evaluations.filter(e => e.term === term && e.memberUid === uid);
+const evalFor = (term, uid) => evalsFor(term, uid).find(evMine) || null;
+// One evaluation per member, term and Advisor, so starting twice never makes two.
+const evalDocId = (term, uid, by) => `${str(term).replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 40)}__${uid}${by ? '__' + by : ''}`;
 const evRecLabel = (p) => (p && EVAL_RECS[p.recommendation]) || '';
 const evRoleRank = (r) => (ALL_ROLES.indexOf(r) + 1) || 99;
 // Committee order: current committee list first, then by position and name.
@@ -4341,41 +4398,51 @@ function renderEvalList() {
   const term = evalTerm(), cur = evCurrentTerm(), terms = evalTerms();
   const evs = S.data.evaluations.filter(e => e.term === term);
   const isCur = !!term && term === cur;
-  const used = new Set();
-  const rows = (isCur ? committeeSorted() : []).map(m => {
-    const e = evs.find(x => !used.has(x.id) && x.memberUid === m.id) || null;
-    if (e) used.add(e.id);
-    return { m, e };
+  const me = S.me.uid, others = evAdvisors().filter(a => a.uid !== me);
+  // One row per person: the committee (this term), then anyone else with an evaluation this term.
+  const people = new Map();
+  (isCur ? committeeSorted() : []).forEach(m => people.set('u:' + m.id, { m, uid: m.id, name: m.name, role: m.role, list: [] }));
+  evSorted(evs).forEach(e => {
+    const key = e.memberUid ? 'u:' + e.memberUid : 'n:' + nameKey(e.memberName);
+    if (!people.has(key)) people.set(key, { m: null, uid: e.memberUid, name: e.memberName, role: e.memberRole, list: [] });
+    people.get(key).list.push(e);
   });
-  const others = evSorted(evs.filter(e => !used.has(e.id))).map(e => ({ m: null, e }));
-  const all = [...rows, ...others];
-  const done = evs.filter(evLocked);
+  const all = [...people.values()];
+  const mineOf = (p) => p.list.find(evMine) || null;
+  const mine = all.map(mineOf).filter(Boolean);
+  const done = mine.filter(evLocked);
   const scored = done.filter(e => typeof e.overall === 'number');
   const avg = scored.length ? Math.round(scored.reduce((a, e) => a + e.overall, 0) / scored.length * 10) / 10 : null;
-  const row = ({ m, e }) => {
-    const name = m ? m.name : e.memberName, role = m ? m.role : e.memberRole;
-    const att = e ? evalAtt(e) : evAttendance(m.id, m.name, term), flags = evAttFlags(att);
-    const gone = !m && !memberByUid(e.memberUid);
-    return `<div class="li ev-row"><span class="role-ic" style="width:34px;height:34px">${roleIcon(role, 15)}</span>
-      <div class="li-main"><div class="li-title">${esc(name)}</div><div class="li-sub" style="white-space:normal">${esc(role)}${evNameOnly(e) ? ' · name only' : gone ? ' · not on the committee now' : ''} · ${esc(evAttLine(att))}${flags.length ? ` · <span class="warn-txt">${esc(flags.join('; '))}</span>` : ''}</div></div>
-      <div class="li-side">${e && typeof e.overall === 'number' ? `<span class="ev-score" title="${esc(evalBand(e.overall))}">${e.overall.toFixed(1)}</span>` : ''}${evStatusChip(e)}
-        ${e ? `<button class="btn btn-ghost btn-sm" data-act="ev-open" data-id="${esc(e.id)}">${evLocked(e) ? 'Open' : 'Continue'}</button>` : `<button class="btn btn-primary btn-sm" data-act="ev-start" data-uid="${esc(m.id)}">Start</button>`}</div></div>`;
+  const slot = (e, label, btn) => `<div class="ev-slot"><span class="ev-who">${esc(label)}</span>${e && typeof e.overall === 'number' ? `<span class="ev-score" title="${esc(evalBand(e.overall))}">${e.overall.toFixed(1)}</span>` : ''}${evStatusChip(e)}${btn}</div>`;
+  const row = (p) => {
+    const e = mineOf(p), first = e || p.list[0];
+    const att = first ? evalAtt(first) : evAttendance(p.uid, p.name, term), flags = evAttFlags(att);
+    const nameOnly = !p.uid, gone = !p.m && !!p.uid && !memberByUid(p.uid);
+    const theirs = p.list.filter(x => !evMine(x));
+    const mineBtn = e ? `<button class="btn btn-ghost btn-sm" data-act="ev-open" data-id="${esc(e.id)}">${evLocked(e) ? 'Open' : 'Continue'}</button>`
+      : p.m ? `<button class="btn btn-primary btn-sm" data-act="ev-start" data-uid="${esc(p.m.id)}">Start</button>`
+      : `<button class="btn btn-primary btn-sm" data-act="ev-start-past" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}" data-role="${esc(p.role)}">Start</button>`;
+    return `<div class="li ev-row"><span class="role-ic" style="width:34px;height:34px">${roleIcon(p.role, 15)}</span>
+      <div class="li-main"><div class="li-title">${esc(p.name)}</div><div class="li-sub" style="white-space:normal">${esc(p.role)}${nameOnly ? ' · name only' : gone ? ' · not on the committee now' : ''} · ${esc(evAttLine(att))}${flags.length ? ` · <span class="warn-txt">${esc(flags.join('; '))}</span>` : ''}</div></div>
+      <div class="li-side ev-slots">${slot(e, 'Yours', mineBtn)}
+        ${(theirs.length ? theirs : others.map(() => null)).map((x, i) => slot(x, x ? evOwnerName(x) : others[i].name, x ? `<button class="btn btn-ghost btn-sm" data-act="ev-open" data-id="${esc(x.id)}">View</button>` : '<span class="ev-btn-gap"></span>')).join('')}</div></div>`;
   };
   const termCtl = (terms.length > 1
     ? `<div class="field" style="margin:0;min-width:160px"><label for="ev-term">Term</label><select class="input" id="ev-term" data-change="ev-term">${terms.map(t => `<option value="${esc(t)}" ${t === term ? 'selected' : ''}>${esc(t)}${t === cur ? ' (current)' : ''}</option>`).join('')}</select></div>`
     : `<div><div class="label">Term</div><div class="ev-big" style="font-size:22px">${esc(term)}</div></div>`)
     + `<div style="align-self:flex-end"><button class="btn btn-ghost btn-sm" data-act="ev-add-term">${ic('plus', 14)} Earlier term</button></div>`;
-  const pastBar = term && !isCur ? `<div class="notice info" style="margin-bottom:16px">${ic('clock', 17)}<div><b>Earlier term (past record).</b> Add the people to record for ${esc(term)}. Someone on the committee now can see their evaluation once you publish it; a name-only record, for someone who has left, stays with the Advisors and is never published.
+  const pastBar = term && !isCur ? `<div class="notice info" style="margin-bottom:16px">${ic('clock', 17)}<div><b>Earlier term (past record).</b> Add the people to record for ${esc(term)}. Someone on the committee now can see your evaluation once you publish it; a name-only record, for someone who has left, stays with the Advisors and is never published.
       <div class="row row-wrap" style="margin-top:10px"><button class="btn btn-primary btn-sm" data-act="ev-past-member">${ic('userPlus', 14)} Someone on the committee now</button><button class="btn btn-ghost btn-sm" data-act="ev-past-name">${ic('user', 14)} Someone who has left</button></div></div></div>` : '';
-  return pageHead('Evaluations', 'Rate each committee member for the term, 1 to 5 on each item. Evaluations are private to the Advisors until you publish one. The member then sees their copy, without your recommendation.',
+  const theirStats = others.map(a => { const l = evs.filter(e => evOwner(e) === a.uid); return `<div><div class="label">${esc(a.name)}</div><div class="ev-big" style="font-size:22px">${l.filter(evLocked).length} <span class="muted" style="font-size:15px">finished · ${l.filter(e => e.status === 'published').length} published</span></div></div>`; }).join('');
+  return pageHead('Evaluations', 'Each Advisor rates each committee member for the term, 1 to 5 on each item, and publishes their own evaluation when it’s ready. The member sees each one once it’s published, so the two can arrive at different times; never your recommendation.',
     `<button class="btn btn-ghost" data-act="nav" data-view="evalitems">${ic('list', 16)} Evaluation items</button><button class="btn btn-ghost" data-act="ev-summary" ${evs.length ? '' : 'disabled'}>${ic('printer', 16)} Term summary</button>`) + `
     ${!term ? `<div class="notice" style="margin-bottom:16px">${ic('alert', 17)}<div><b>No term set yet.</b> The term is set when you import the committee sheet. <button class="link-btn" data-act="nav" data-view="members">Go to Manage members</button></div></div>` : ''}
     ${isCur && !S.data.members.length ? `<div class="notice info" style="margin-bottom:16px">${ic('users', 17)}<div><b>No one on the committee yet.</b> People appear here once they’ve joined the Hub. <button class="link-btn" data-act="nav" data-view="members">Go to Manage members</button></div></div>` : ''}
     ${pastBar}${term ? `<div class="card" style="margin-bottom:16px"><div class="card-body ev-top">
       ${termCtl}
-      <div><div class="label">Finished</div><div class="ev-big" style="font-size:22px">${done.length} <span class="muted" style="font-size:15px">of ${all.length}</span></div></div>
-      <div><div class="label">Published</div><div class="ev-big" style="font-size:22px">${evs.filter(e => e.status === 'published').length}</div></div>
-      <div><div class="label">Average (finished)</div><div class="ev-big" style="font-size:22px">${evScore(avg)}</div>${avg != null ? `<div class="small muted">${esc(evalBand(avg))}</div>` : ''}</div>
+      <div><div class="label">Yours finished</div><div class="ev-big" style="font-size:22px">${done.length} <span class="muted" style="font-size:15px">of ${all.length} · ${mine.filter(e => e.status === 'published').length} published</span></div></div>
+      <div><div class="label">Your average (finished)</div><div class="ev-big" style="font-size:22px">${evScore(avg)}</div>${avg != null ? `<div class="small muted">${esc(evalBand(avg))}</div>` : ''}</div>
+      ${theirStats}
     </div></div>
     <div class="card"><div class="list">${all.map(row).join('') || emptyState('star', 'No evaluations for this term', isCur ? 'Committee members appear here once they’ve joined the Hub.' : 'Add the people to record for this term.')}</div></div>` : ''}
     <div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Rating scale</h3><div class="sub">The overall score is the average of the items, and its band uses the same words</div></div></div>
@@ -4404,7 +4471,8 @@ function renderEvalPage() {
   const e = S.ev && evalById(S.ev.id);
   if (!e) { S.ev = null; S.view = 'evaluations'; return renderEvalList(); }
   if (!S.ev.dirty) { S.ev.draft = clone(e); S.ev.privDraft = evPrivDraft(e.id); S.ev.base = e.updatedAt || 0; }
-  const locked = evLocked(e), ed = !locked;
+  const own = evMine(e);
+  const locked = evLocked(e) || !own, ed = !locked;
   const D = locked ? e : S.ev.draft, R = S.ev.privDraft;
   const items = locked ? evItemsOf(e) : itemsForRole(D.memberRole);
   const scores = D.scores || {};
@@ -4415,27 +4483,32 @@ function renderEvalPage() {
   const nameOnly = evNameOnly(e), past = !!evCurrentTerm() && e.term !== evCurrentTerm();
   const moved = ed && m && !past && (m.role !== D.memberRole || m.name !== D.memberName);
   const acts = [`<button class="btn btn-ghost" data-act="ev-preview">${ic('printer', 16)} Preview & PDF</button>`];
-  if (e.status === 'draft' || !EV_STATUS[e.status]) {
+  if (!own) { /* another Advisor's evaluation: read only */ }
+  else if (e.status === 'draft' || !EV_STATUS[e.status]) {
     acts.push(`<button class="btn ${S.ev.dirty ? 'btn-primary' : 'btn-ghost'}" data-act="ev-save" data-ev-save="Save changes">${ic('check', 16)} ${S.ev.dirty ? 'Save changes' : 'Saved'}</button>`);
     acts.push(`<button class="btn btn-approve" data-act="ev-final">${ic('lock', 16)} Mark as final</button>`);
   } else if (e.status === 'final') {
     acts.push(`<button class="btn btn-ghost" data-act="ev-draft">${ic('edit', 16)} Edit again</button>`);
     if (!nameOnly) acts.push(`<button class="btn btn-approve" data-act="ev-publish">${ic('send', 16)} Publish to member</button>`);
   } else acts.push(`<button class="btn btn-ghost" data-act="ev-unpublish">${ic('undo', 16)} Unpublish</button>`);
+  // The same member's evaluation by the other Advisor (or mine, when viewing theirs).
+  const twins = evalsFor(e.term, e.memberUid).filter(x => x.id !== e.id && (e.memberUid || nameKey(x.memberName) === nameKey(e.memberName)));
   const area = (k, label, o = {}) => ed
     ? `<div class="field full"><label for="ev_${k}">${label}</label><textarea class="input" id="ev_${k}" data-evbind="${k}" rows="${o.rows || 3}" maxlength="${o.max || 3000}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}>${esc(str(D[k]))}</textarea></div>`
     : `<div class="field full"><span class="label">${label}</span><div class="ro-val prose-ro">${str(D[k]) ? esc(D[k]) : '<span class="muted">—</span>'}</div></div>`;
   const inp = (k, label, o = {}) => ed
     ? `<div class="field"><label for="ev_${k}">${label}</label><input class="input" id="ev_${k}" data-evbind="${k}" type="${o.type || 'text'}" value="${esc(str(D[k]))}" maxlength="80"></div>`
     : `<div class="field"><span class="label">${label}</span><div class="ro-val">${str(D[k]) ? esc(o.type === 'date' ? longDate(D[k]) : D[k]) : '<span class="muted">—</span>'}</div></div>`;
-  const statusNote = nameOnly
+  const ownerNote = !own ? `<div class="notice" style="margin-bottom:14px">${ic('lock', 17)}<div><b>${esc(evOwnerName(e))}’s evaluation</b>${e.status === 'published' ? `, published to ${esc(e.memberName)}${e.publishedAt ? ' on ' + esc(fmtStamp(e.publishedAt)) : ''}` : e.status === 'final' ? ', final, not published yet' : ', a draft'}. Only ${esc(callName(evOwnerName(e)))} can change, publish or delete it; you can read it and print it.</div></div>` : '';
+  const statusNote = !own ? ownerNote : nameOnly
     ? `<div class="notice info" style="margin-bottom:14px">${ic('lock', 17)}<div><b>Name-only record</b> for someone no longer on the committee (term ${esc(e.term)}). It stays with the Advisors and can’t be published.${e.status === 'final' ? ' Final: locked, and prints without the DRAFT watermark.' : ''}</div></div>`
     : e.status === 'final'
-    ? `<div class="notice info" style="margin-bottom:14px">${ic('lock', 17)}<div><b>Final.</b> Locked, and prints without the DRAFT watermark. Press <b>Publish to member</b> when you’re ready for ${esc(e.memberName)} to see their copy in the Hub, or <b>Edit again</b> to change it.</div></div>`
+    ? `<div class="notice info" style="margin-bottom:14px">${ic('lock', 17)}<div><b>Final.</b> Locked, and prints without the DRAFT watermark. Press <b>Publish to member</b> when you’re ready for ${esc(e.memberName)} to see your evaluation in the Hub; it doesn’t wait for the other Advisor’s. Or <b>Edit again</b> to change it.</div></div>`
     : e.status === 'published'
-      ? `<div class="notice info" style="margin-bottom:14px">${ic('check', 17)}<div><b>Published to ${esc(e.memberName)}${e.publishedAt ? ` on ${esc(fmtStamp(e.publishedAt))}` : ''}.</b> They see their copy in the Hub: the ratings and comments, but not your recommendation. Unpublish it first to make changes.</div></div>`
+      ? `<div class="notice info" style="margin-bottom:14px">${ic('check', 17)}<div><b>Published to ${esc(e.memberName)}${e.publishedAt ? ` on ${esc(fmtStamp(e.publishedAt))}` : ''}.</b> They see your evaluation in the Hub: the ratings and comments, but not your recommendation. Unpublish it first to make changes.</div></div>`
       : '';
-  const privBtn = locked ? `<div style="margin-top:12px"><button class="btn ${S.ev.dirty ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="ev-save" data-ev-save="Save recommendation">${ic('check', 14)} ${S.ev.dirty ? 'Save recommendation' : 'Saved'}</button></div>` : '';
+  const twinNote = twins.length ? `<div class="notice info ev-twins" style="margin-bottom:14px">${ic('users', 17)}<div>${twins.map(x => `<div class="row row-wrap" style="gap:8px;align-items:center"><span>${evMine(x) ? 'Your evaluation' : esc(evOwnerName(x)) + '’s evaluation'} of ${esc(x.memberName)}:</span>${evStatusChip(x)}${typeof x.overall === 'number' ? `<span class="ev-score">${x.overall.toFixed(1)}</span>` : ''}<button class="btn btn-ghost btn-sm" data-act="ev-open" data-id="${esc(x.id)}">${evMine(x) ? 'Open' : 'View'}</button></div>`).join('')}</div></div>` : '';
+  const privBtn = locked && own ? `<div style="margin-top:12px"><button class="btn ${S.ev.dirty ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="ev-save" data-ev-save="Save recommendation">${ic('check', 14)} ${S.ev.dirty ? 'Save recommendation' : 'Saved'}</button></div>` : '';
   return `
   <div class="doc-top"><button class="link-btn small" data-act="nav" data-view="evaluations">${ic('chevL', 14)} Evaluations</button></div>
   <div class="page-head" style="margin-bottom:14px"><div style="min-width:0">
@@ -4443,7 +4516,7 @@ function renderEvalPage() {
     <h1>${esc(D.memberName)}</h1>
     <p style="overflow-wrap:anywhere">${esc(D.memberRole)}${D.memberEmail ? ' · ' + esc(D.memberEmail) : ''}${nameOnly ? ' · name only' : m ? '' : ' · not on the committee now'}${past ? ' · earlier term' : ''} · last saved ${esc(fmtStamp(e.updatedAt))}</p>
   </div><div class="page-actions">${acts.join('')}</div></div>
-  ${statusNote}
+  ${statusNote}${twinNote}
   ${moved ? `<div class="notice" style="margin-bottom:14px">${ic('alert', 17)}<div>The committee list now has <b>${esc(m.name)}</b> as <b>${esc(m.role)}</b>. This evaluation uses ${esc(D.memberName)}, ${esc(D.memberRole)}. <button class="link-btn" data-act="ev-sync">Use the committee list</button></div></div>` : ''}
   <div class="stack doc-form">
   <section class="card doc-sec"><div class="card-head"><div><h3>Attendance</h3><div class="sub">${att.saved ? 'As it was when marked final. ' : ''}Committee meetings in the Hub’s minutes${att.since ? ` from ${esc(longDate(att.since))}` : ''}${att.until ? ` to before ${esc(longDate(att.until))}` : ''}</div></div></div>
@@ -4467,14 +4540,15 @@ function renderEvalPage() {
       ${area('improvements', 'Areas to improve', { ph: 'One or two specific things to work on' })}
       ${area('comments', 'Advisor’s comments', { ph: 'Optional: advice, thanks, goals for next term' })}
     </div></div></section>
-  <section class="card doc-sec"><div class="card-head"><div><h3>Recommendation</h3><div class="sub">Private to the Advisors. Only on the Advisor copy and the term summary, never on the member’s copy. You can change it any time</div></div></div>
-    <div class="card-body"><div class="rec-list" role="radiogroup" aria-label="Recommendation">${Object.entries(EVAL_RECS).map(([k, l]) => `<button type="button" class="rec-opt ${R.recommendation === k ? 'on' : ''}" role="radio" aria-checked="${R.recommendation === k}" data-act="ev-rec" data-v="${k}"><span class="dot"></span>${esc(l)}</button>`).join('')}</div>
-      <div class="form-grid" style="margin-top:10px"><div class="field full"><label for="ev_recNote">Note (optional)</label><textarea class="input" id="ev_recNote" data-evpbind="recNote" rows="2" maxlength="1000" placeholder="e.g. suggested position, follow-up date">${esc(R.recNote)}</textarea></div></div>${privBtn}</div></section>
+  <section class="card doc-sec"><div class="card-head"><div><h3>Recommendation</h3><div class="sub">Private to the Advisors. Only on the Advisor copy and the term summary, never on the member’s copy.${own ? ' You can change it any time' : ''}</div></div></div>
+    <div class="card-body">${own ? `<div class="rec-list" role="radiogroup" aria-label="Recommendation">${Object.entries(EVAL_RECS).map(([k, l]) => `<button type="button" class="rec-opt ${R.recommendation === k ? 'on' : ''}" role="radio" aria-checked="${R.recommendation === k}" data-act="ev-rec" data-v="${k}"><span class="dot"></span>${esc(l)}</button>`).join('')}</div>
+      <div class="form-grid" style="margin-top:10px"><div class="field full"><label for="ev_recNote">Note (optional)</label><textarea class="input" id="ev_recNote" data-evpbind="recNote" rows="2" maxlength="1000" placeholder="e.g. suggested position, follow-up date">${esc(R.recNote)}</textarea></div></div>${privBtn}`
+      : `<div class="ro-val">${esc(EVAL_RECS[R.recommendation] || '—')}</div>${R.recNote ? `<div class="ro-val prose-ro" style="margin-top:6px">${esc(R.recNote)}</div>` : ''}`}</div></section>
   <section class="card doc-sec"><div class="card-head"><div><h3>Evaluated by</h3><div class="sub">Printed on the PDF. The signature line stays blank to sign by hand</div></div></div>
     <div class="card-body"><div class="form-grid">${inp('evaluator', 'Advisor’s name')}${inp('evalDate', 'Date', { type: 'date' })}</div>
     ${ed && !str(D.evalDate) ? `<p class="small muted" style="margin:8px 0 0">Left empty, the date is set to the day you mark it final.</p>` : ''}</div></section>
   </div>
-  <div class="row row-wrap" style="margin-top:22px"><button class="btn btn-danger btn-sm" data-act="ev-delete">${ic('trash', 14)} Delete evaluation</button></div>`;
+  ${own ? `<div class="row row-wrap" style="margin-top:22px"><button class="btn btn-danger btn-sm" data-act="ev-delete">${ic('trash', 14)} Delete evaluation</button></div>` : ''}`;
 }
 
 // The member-visible document, with only the fields the rules allow.
@@ -4491,6 +4565,7 @@ function evMemberDoc(e, o = {}) {
     status: EV_STATUS[v.status] ? v.status : 'draft', att: v.att && typeof v.att === 'object' ? evAttSnap(v.att) : null,
     createdAt: num(v.createdAt) || now(), updatedAt: num(v.updatedAt) || now(), finalAt: num(v.finalAt) || null, publishedAt: num(v.publishedAt) || null,
     ...(v.nameOnly === true ? { nameOnly: true } : {}),
+    ...(str(v.by) ? { by: str(v.by).slice(0, 128), byName: t('byName', 80) } : {}),
   };
 }
 function evPrivOp(id) {
@@ -4502,6 +4577,7 @@ async function saveEval(extra = {}) {
   const e = evalById(S.ev && S.ev.id); if (!e) throw new Error('That evaluation no longer exists.');
   const ops = [];
   let data = null;
+  if (!evMine(e)) throw new Error('This is the other Advisor’s evaluation.');
   if (!evLocked(e)) {
     const D = S.ev.draft, items = itemsForRole(D.memberRole);
     const scores = {};
@@ -4514,7 +4590,7 @@ async function saveEval(extra = {}) {
   S.ev.dirty = false;
   if (data) S.ev.base = data.updatedAt;
 }
-// Two Advisors share the evaluations: don't silently overwrite the other one's newer save.
+// An older shared evaluation (or the same one open twice): don't silently overwrite a newer save.
 async function evConflictOk(e) {
   if (!S.ev || !S.ev.dirty || !S.ev.base || !e.updatedAt || e.updatedAt === S.ev.base) return true;
   return confirmDialog({ title: 'Saved by someone else', body: `${esc(e.memberName)}’s evaluation was saved again at ${esc(fmtStamp(e.updatedAt))}, after you started editing. Save your version over it?`, confirm: 'Save mine', danger: true });
@@ -4568,8 +4644,8 @@ function evalSummaryHTML(term) {
   const drafts = evs.filter(e => !evLocked(e)).length;
   const sheet = `<div class="ev-head"><div class="b">${esc(CLUB_FULL.toUpperCase())}</div><div>${esc(COLLEGE_NAME)}</div></div>
     <h1 class="t" style="text-align:center;margin:4mm 0 5mm">COMMITTEE EVALUATION SUMMARY, TERM ${esc(term)}</h1>
-    <table class="sum"><thead><tr><th class="c">No.</th><th style="width:30mm">Name</th><th style="width:25mm">Position</th>${common.map(i => `<th class="c">${esc(i.label)}</th>`).join('')}<th class="c">Position duties</th><th class="c">Overall</th><th style="width:25mm">Rating</th><th>Attendance</th><th style="width:38mm">Recommendation</th><th class="c">Status</th></tr></thead>
-    <tbody>${evs.map((e, n) => { const a = evalAtt(e); return `<tr><td class="c">${n + 1}</td><td><b>${esc(e.memberName)}</b></td><td>${esc(e.memberRole)}</td>${common.map(i => `<td class="c">${sc(e, i.id)}</td>`).join('')}<td class="c">${posAvg(e)}</td><td class="c"><b>${typeof e.overall === 'number' ? e.overall.toFixed(1) : '–'}</b></td><td>${esc(evalBand(e.overall))}</td><td>${a.total ? `${a.present}/${a.total}` : '–'}${a.maxRun >= 3 ? ' *' : ''}</td><td>${esc(evRecLabel(evalPrivOf(e.id)))}</td><td class="c">${(EV_STATUS[e.status] || EV_STATUS.draft)[1]}</td></tr>`; }).join('')}</tbody></table>
+    <table class="sum"><thead><tr><th class="c">No.</th><th style="width:30mm">Name</th><th style="width:25mm">Position</th><th style="width:26mm">Advisor</th>${common.map(i => `<th class="c">${esc(i.label)}</th>`).join('')}<th class="c">Position duties</th><th class="c">Overall</th><th style="width:25mm">Rating</th><th>Attendance</th><th style="width:38mm">Recommendation</th><th class="c">Status</th></tr></thead>
+    <tbody>${evs.map((e, n) => { const a = evalAtt(e); return `<tr><td class="c">${n + 1}</td><td><b>${esc(e.memberName)}</b></td><td>${esc(e.memberRole)}</td><td>${esc(evOwnerName(e))}</td>${common.map(i => `<td class="c">${sc(e, i.id)}</td>`).join('')}<td class="c">${posAvg(e)}</td><td class="c"><b>${typeof e.overall === 'number' ? e.overall.toFixed(1) : '–'}</b></td><td>${esc(evalBand(e.overall))}</td><td>${a.total ? `${a.present}/${a.total}` : '–'}${a.maxRun >= 3 ? ' *' : ''}</td><td>${esc(evRecLabel(evalPrivOf(e.id)))}</td><td class="c">${(EV_STATUS[e.status] || EV_STATUS.draft)[1]}</td></tr>`; }).join('')}</tbody></table>
     <p class="scale" style="margin-top:3mm">Ratings 1 to 5: 1 = ${EVAL_SCALE[1]}, 3 = ${EVAL_SCALE[3]}, 5 = ${EVAL_SCALE[5]}. Attendance = committee meetings present / recorded in minutes${evs.some(e => evalAtt(e).maxRun >= 3) ? '; * = 3 in a row absent without apology (Art. 7.3.3)' : ''}.${drafts ? ` ${drafts} evaluation${drafts === 1 ? ' is' : 's are'} still a draft.` : ''} Confidential.</p>
     <div class="signs" style="grid-template-columns:1fr;margin-top:8mm"><div><b>Prepared by:</b><div class="line"></div>${esc(S.me.name || str((S.data.settings || {}).advisorName) || '(Name)')}<br>Advisor of ${esc(CLUB_FULL)}<br>Date: ${esc(longDate(todayStr()))}</div></div>`;
   return printShell(`Evaluation summary - ${term}`, [sheet], { landscape: true, css: EV_CSS });
@@ -4611,14 +4687,14 @@ function openEvalAllCopies() {
 function myEvals() {
   if (!S.me || isAdmin() || isCrew()) return [];
   return S.data.evaluations.filter(e => e.memberUid === S.me.uid && e.status === 'published')
-    .sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0) || str(b.term).localeCompare(str(a.term)));
+    .sort((a, b) => str(b.term).localeCompare(str(a.term)) || (b.publishedAt || 0) - (a.publishedAt || 0));
 }
 function evMemberCard(e) {
   const items = evItemsOf(e), sc = e.scores || {}, ov = evalOverall(sc, items);
   const overall = typeof e.overall === 'number' ? e.overall : ov.avg;
   const ro = (k, label) => `<div class="field full"><span class="label">${label}</span><div class="ro-val prose-ro">${str(e[k]).trim() ? esc(e[k]) : '<span class="muted">—</span>'}</div></div>`;
   return `<div class="card">
-    <div class="card-head"><div style="min-width:0"><h3>Term ${esc(e.term)}</h3><div class="sub">${esc(e.memberRole)} · evaluated by ${esc(e.evaluator || 'the Advisor')}${e.evalDate ? ' on ' + esc(longDate(e.evalDate)) : ''}</div></div>
+    <div class="card-head"><div style="min-width:0"><h3>Term ${esc(e.term)} · ${esc(evOwnerName(e))}</h3><div class="sub">${esc(e.memberRole)} · evaluated by ${esc(e.evaluator || evOwnerName(e))}${e.evalDate ? ' on ' + esc(longDate(e.evalDate)) : ''}${e.publishedAt ? ' · published ' + esc(fmtStamp(e.publishedAt)) : ''}</div></div>
       <button class="btn btn-ghost btn-sm" data-act="ev-my-pdf" data-id="${esc(e.id)}">${ic('printer', 14)} PDF</button></div>
     <div class="card-body">
       <div class="ev-overall" style="margin-bottom:6px"><b>${evScore(overall)}</b><span>${esc(evalBand(overall)) || 'Overall'}<br><span class="muted">Overall, the average of ${items.length} items</span></span></div>
@@ -4629,17 +4705,17 @@ function evMemberCard(e) {
 }
 function renderMyEvals() {
   const list = myEvals();
-  return pageHead('My evaluations', 'Your Advisor’s evaluation of your work on the committee, one per term. Only you and the Advisors can see it.') +
+  return pageHead('My evaluations', 'Each Advisor’s evaluation of your work on the committee, per term. Each one shows up here when that Advisor publishes it. Only you and the Advisors can see them.') +
     (list.length ? `<div class="stack">${list.map(evMemberCard).join('')}</div>`
-      : `<div class="card">${emptyState('star', 'No evaluations yet', 'When the Advisor publishes your evaluation for a term, it shows up here.')}</div>`);
+      : `<div class="card">${emptyState('star', 'No evaluations yet', 'When an Advisor publishes their evaluation of you for a term, it shows up here.')}</div>`);
 }
-// Member dashboard, side column: the latest published evaluation.
+// Member dashboard, side column: the latest term's published evaluations (one per Advisor).
 function latestEvalCard() {
-  const e = myEvals()[0];
-  if (!e) return '';
-  const overall = typeof e.overall === 'number' ? e.overall : evalOverall(e.scores, evItemsOf(e)).avg;
-  return `<div class="card"><div class="card-head"><div><h3>Your evaluation</h3><div class="sub">Term ${esc(e.term)}, from the Advisor</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="myevals">Open</button></div>
-    <div class="card-body"><div class="ev-overall"><b>${evScore(overall)}</b><span>${esc(evalBand(overall)) || 'Overall'}<br><span class="muted">Overall score out of 5</span></span></div></div></div>`;
+  const list = myEvals(); if (!list.length) return '';
+  const term = list[0].term, now_ = list.filter(e => e.term === term);
+  const ov = (e) => typeof e.overall === 'number' ? e.overall : evalOverall(e.scores, evItemsOf(e)).avg;
+  return `<div class="card"><div class="card-head"><div><h3>Your evaluation${now_.length > 1 ? 's' : ''}</h3><div class="sub">Term ${esc(term)}</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="myevals">Open</button></div>
+    <div class="card-body stack" style="gap:10px">${now_.map(e => `<div class="ev-overall"><b>${evScore(ov(e))}</b><span>${esc(evalBand(ov(e))) || 'Overall'}<br><span class="muted">From ${esc(evOwnerName(e))}</span></span></div>`).join('')}</div></div>`;
 }
 
 /* ---------------- evaluation items (criteria) ---------------- */
@@ -4691,8 +4767,8 @@ Object.assign(ACTS, {
     if (exist) return openEval(exist.id);
     await withBusy(el, async () => {
       try {
-        const t = now(), id = evalDocId(term, m.id);
-        await Backend.setDoc('evaluations', id, evMemberDoc({ memberUid: m.id, memberName: m.name, memberRole: m.role, memberEmail: str(m.email), studentId: str(m.studentId), term,
+        const t = now(), id = evalDocId(term, m.id, S.me.uid);
+        await Backend.setDoc('evaluations', id, evMemberDoc({ memberUid: m.id, memberName: m.name, memberRole: m.role, memberEmail: str(m.email), studentId: str(m.studentId), term, by: S.me.uid, byName: S.me.name,
           scores: {}, items: evItemSnap(itemsForRole(m.role)), overall: null, strengths: '', improvements: '', comments: '',
           evaluator: S.me.name || str((S.data.settings || {}).advisorName), evalDate: '', status: 'draft', att: null, createdAt: t, updatedAt: t, finalAt: null, publishedAt: null }));
         openEval(id);
@@ -4706,7 +4782,7 @@ Object.assign(ACTS, {
     if (sc[dd.item] === v) delete sc[dd.item]; else sc[dd.item] = v;
     evDirty(); render();
   },
-  'ev-rec'(dd) { if (!S.ev) return; const R = S.ev.privDraft; R.recommendation = R.recommendation === dd.v ? '' : dd.v; evDirty(); render(); },
+  'ev-rec'(dd) { if (!S.ev || !evMine(evalById(S.ev.id))) return; const R = S.ev.privDraft; R.recommendation = R.recommendation === dd.v ? '' : dd.v; evDirty(); render(); },
   'ev-sync'() {
     const e = evalById(S.ev && S.ev.id), m = e && memberByUid(e.memberUid); if (!m || evLocked(e)) return;
     Object.assign(S.ev.draft, { memberName: m.name, memberRole: m.role, memberEmail: str(m.email), studentId: str(m.studentId) });
@@ -4731,32 +4807,37 @@ Object.assign(ACTS, {
   },
   async 'ev-draft'(dd, el) {
     const e = evalById(S.ev && S.ev.id); if (!e || e.status !== 'final') return;
+    if (!evMine(e)) return toast('Only its Advisor can change it.', true);
     const ops = [{ op: 'update', col: 'evaluations', id: e.id, data: { status: 'draft', finalAt: null, att: null, updatedAt: now() } }];
     if (S.ev.dirty) ops.push(evPrivOp(e.id));
     await withBusy(el, async () => { try { await Backend.batch(ops); S.ev.dirty = false; toast('Back to draft'); render(); } catch (err) { toast(friendlyError(err), true); } });
   },
   async 'ev-publish'(dd, el) {
     const e = evalById(S.ev && S.ev.id); if (!e || e.status !== 'final') return;
+    if (!evMine(e)) return toast('Only its Advisor can publish it.', true);
     if (evNameOnly(e)) return toast('A name-only record can’t be published.', true);
     const onList = !!memberByUid(e.memberUid);
-    const ok = await confirmDialog({ title: 'Publish to the member?', body: `<b>${esc(e.memberName)}</b> gets a notification and can then see their copy in the Hub: the ratings and comments, not your recommendation.${onList ? '' : ' They’re not on the committee list now, so they may not be able to sign in to see it.'}`, confirm: 'Publish' });
+    const other = evalsFor(e.term, e.memberUid).find(x => x.id !== e.id && !evMine(x));
+    const ok = await confirmDialog({ title: 'Publish to the member?', body: `<b>${esc(e.memberName)}</b> gets a notification and can then see your evaluation in the Hub: the ratings and comments, not your recommendation.${other ? ` ${esc(evOwnerName(other))}’s evaluation ${other.status === 'published' ? 'is already published' : 'reaches them when they publish it'}.` : ''}${onList ? '' : ' They’re not on the committee list now, so they may not be able to sign in to see it.'}`, confirm: 'Publish' });
     if (!ok) return;
     const t = now();
     const ops = [{ op: 'update', col: 'evaluations', id: e.id, data: { status: 'published', publishedAt: t, updatedAt: t } },
       ...(S.ev && S.ev.dirty ? [evPrivOp(e.id)] : []),
-      ...noteOps(e.memberUid, `Your evaluation for ${e.term} is ready`, '', { view: 'myevals' })];
+      ...noteOps(e.memberUid, `${evOwnerName(e)}’s evaluation for ${e.term} is ready`, '', { view: 'myevals' })];
     await withBusy(el, async () => { try { await Backend.batch(ops); if (S.ev) S.ev.dirty = false; toast(`Published to ${e.memberName}`); render(); } catch (err) { toast(friendlyError(err), true); } });
   },
   async 'ev-unpublish'(dd, el) {
     const e = evalById(S.ev && S.ev.id); if (!e || e.status !== 'published') return;
-    const ok = await confirmDialog({ title: 'Unpublish this evaluation?', body: `${esc(e.memberName)} will no longer see it in the Hub. A PDF they’ve already saved isn’t affected. It goes back to final, so you can edit it again.`, confirm: 'Unpublish' });
+    if (!evMine(e)) return toast('Only its Advisor can unpublish it.', true);
+    const ok = await confirmDialog({ title: 'Unpublish this evaluation?', body: `${esc(e.memberName)} will no longer see your evaluation in the Hub. A PDF they’ve already saved isn’t affected. It goes back to final, so you can edit it again.`, confirm: 'Unpublish' });
     if (!ok) return;
     const ops = [{ op: 'update', col: 'evaluations', id: e.id, data: { status: 'final', publishedAt: null, updatedAt: now() } }, ...(S.ev && S.ev.dirty ? [evPrivOp(e.id)] : [])];
     await withBusy(el, async () => { try { await Backend.batch(ops); if (S.ev) S.ev.dirty = false; toast('Unpublished'); render(); } catch (err) { toast(friendlyError(err), true); } });
   },
   async 'ev-delete'() {
     const e = evalById(S.ev && S.ev.id); if (!e) return;
-    const ok = await confirmDialog({ title: 'Delete this evaluation?', body: `${esc(e.memberName)}’s evaluation for ${esc(e.term)} is deleted for both Advisors, with your recommendation${e.status === 'published' ? `, and ${esc(e.memberName)} can no longer see it` : ''}. This can’t be undone.`, confirm: 'Delete', danger: true });
+    if (!evMine(e)) return toast('Only its Advisor can delete it.', true);
+    const ok = await confirmDialog({ title: 'Delete this evaluation?', body: `Your evaluation of ${esc(e.memberName)} for ${esc(e.term)} is deleted, with your recommendation${e.status === 'published' ? `, and ${esc(e.memberName)} can no longer see it` : ''}. The other Advisor’s evaluation isn’t affected. This can’t be undone.`, confirm: 'Delete', danger: true });
     if (!ok) return;
     try {
       await Backend.batch([{ op: 'delete', col: 'evaluations', id: e.id }, { op: 'delete', col: 'evalPrivate', id: e.id }]);
@@ -4819,9 +4900,9 @@ Object.assign(ACTS, {
   },
   'ev-past-member'() {
     const term = evalTerm(); if (!isAdmin() || !term) return;
-    const done = new Set(S.data.evaluations.filter(e => e.term === term).map(e => e.memberUid));
+    const done = new Set(S.data.evaluations.filter(e => e.term === term && evMine(e)).map(e => e.memberUid));
     const ms = committeeSorted().filter(m => !done.has(m.id));
-    if (!ms.length) return toast('Everyone on the committee already has an evaluation for this term.', true);
+    if (!ms.length) return toast('You’ve started an evaluation for everyone on the committee for this term.', true);
     openModal(`${modalHead('Add someone on the committee now')}
       <form data-form="ev-past-member" novalidate><div class="modal-body"><div class="form-grid">
         <p class="full small muted" style="margin:0">Term ${esc(term)}. Once published, they see it under My evaluations.</p>
@@ -4841,20 +4922,30 @@ Object.assign(ACTS, {
       <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Start</button></div></form>`);
   },
 });
+Object.assign(ACTS, {
+  // An earlier term's row: the other Advisor evaluated this person, I haven't yet.
+  async 'ev-start-past'(dd, el) {
+    if (!isAdmin()) return;
+    const uid = str(dd.uid), m = uid ? memberByUid(uid) : null;
+    const base = uid ? { memberUid: uid, memberName: str(dd.name), memberRole: str(dd.role), memberEmail: str(m && m.email), studentId: str(m && m.studentId) }
+      : { memberUid: '', nameOnly: true, memberName: str(dd.name), memberRole: str(dd.role), memberEmail: '', studentId: '' };
+    await evStartPast(null, el, base);
+  },
+});
 Object.assign(CHANGES, {
   'ev-past-role': (el) => { const o = el.selectedOptions[0], f = el.form && el.form.querySelector('[name=role]'); if (o && f && !f.value.trim()) f.value = o.dataset.role || ''; },
 });
 async function evStartPast(form, btn, base) {
   const term = evalTerm();
-  const t = now(), id = base.memberUid ? evalDocId(term, base.memberUid) : evalDocId(term, 'n-' + slug(base.memberName).slice(0, 60));
+  const t = now(), id = base.memberUid ? evalDocId(term, base.memberUid, S.me.uid) : evalDocId(term, 'n-' + slug(base.memberName).slice(0, 60), S.me.uid);
   const exist = evalById(id);
   if (exist) { closeModal(); return openEval(id); }
   await withBusy(btn, async () => {
     try {
-      await Backend.setDoc('evaluations', id, evMemberDoc({ ...base, term, scores: {}, items: evItemSnap(itemsForRole(base.memberRole)), overall: null, strengths: '', improvements: '', comments: '',
+      await Backend.setDoc('evaluations', id, evMemberDoc({ ...base, term, by: S.me.uid, byName: S.me.name, scores: {}, items: evItemSnap(itemsForRole(base.memberRole)), overall: null, strengths: '', improvements: '', comments: '',
         evaluator: S.me.name || str((S.data.settings || {}).advisorName), evalDate: '', status: 'draft', att: null, createdAt: t, updatedAt: t, finalAt: null, publishedAt: null }));
       closeModal(); openEval(id);
-    } catch (e) { formErr(form, friendlyError(e)); }
+    } catch (e) { if (form) formErr(form, friendlyError(e)); else toast(friendlyError(e), true); }
   });
 }
 Object.assign(FORMS, {
@@ -4878,7 +4969,7 @@ Object.assign(FORMS, {
     const name = val(fd, 'name').replace(/\s+/g, ' ').slice(0, 80); if (!name) return formErr(form, 'Write their name.');
     const role = canonicalPosition(val(fd, 'role')); if (!role) return formErr(form, 'Write the position they held that term.');
     const term = evalTerm();
-    const same = S.data.evaluations.find(e => e.term === term && nameKey(e.memberName) === nameKey(name));
+    const same = S.data.evaluations.find(e => e.term === term && evMine(e) && nameKey(e.memberName) === nameKey(name));
     if (same) { closeModal(); return openEval(same.id); }
     await evStartPast(form, btn, { memberUid: '', nameOnly: true, memberName: name, memberRole: role, memberEmail: '', studentId: '' });
   },
@@ -4900,31 +4991,39 @@ document.addEventListener('input', (e) => {
 /* ---------------- demo data ---------------- */
 function seedEvaluations(ctx) {
   const { t, D, T, put, get, all } = ctx;
-  const term = '2025-2026', adv = DEMO_ADMINS[0];
+  const term = '2025-2026';
   const links = get('settings', 'links') || {};
   const since = (links.termStarts || {})[term] || links.termStart || '';
   const docs = all('documents').map(([id, d]) => ({ id, ...d }));
-  const mk = (uid, o) => {
+  const mk = (adv, uid, o) => {
     const m = get('members', uid); if (!m) return;
-    const items = itemsForRole(m.role, DEFAULT_EVAL_ITEMS), id = evalDocId(term, uid);
+    const items = itemsForRole(m.role, DEFAULT_EVAL_ITEMS), id = evalDocId(term, uid, adv.uid);
     const scores = o.scores || {};
     const locked = o.status !== 'draft';
-    put('evaluations', id, evMemberDoc({ memberUid: uid, memberName: m.name, memberRole: m.role, memberEmail: str(m.email), studentId: str(m.studentId), term,
+    put('evaluations', id, evMemberDoc({ memberUid: uid, memberName: m.name, memberRole: m.role, memberEmail: str(m.email), studentId: str(m.studentId), term, by: adv.uid, byName: adv.name,
       scores, items: evItemSnap(items), overall: evalOverall(scores, items).avg, strengths: o.strengths || '', improvements: o.improvements || '', comments: o.comments || '',
       evaluator: adv.name, evalDate: o.evalDate || '', status: o.status, att: locked ? evAttSnap(evCountAtt(docs, uid, m.name, since, '')) : null,
       createdAt: t - 20 * D, updatedAt: o.at || t - 2 * D, finalAt: locked ? o.at || t - 2 * D : null, publishedAt: o.status === 'published' ? o.pubAt : null }));
     if (o.rec) put('evalPrivate', id, { recommendation: o.rec, recNote: o.recNote || '', updatedAt: o.at || t - 2 * D });
   };
-  mk('demo-pres', { status: 'published', at: t - 7 * D, pubAt: t - 6 * D, evalDate: addDays(T, -7), rec: 'lead', recNote: 'Could mentor the new committee next term.',
+  const [a1, a2] = DEMO_ADMINS;
+  mk(a1, 'demo-pres', { status: 'published', at: t - 7 * D, pubAt: t - 6 * D, evalDate: addDays(T, -7), rec: 'lead', recNote: 'Could mentor the new committee next term.',
     scores: { commitment: 5, reliability: 5, communication: 4, teamwork: 4, initiative: 5, conduct: 5, 'pos-president': 4 },
     strengths: 'Chaired every committee meeting well and kept the Annual Concert on schedule. Gave clear direction when the plans changed.',
     improvements: 'Hand more of the event logistics to the directors so they can grow into the role.',
     comments: 'Thank you for a strong term. Keep building the links with other clubs.' });
-  mk('demo-sec', { status: 'final', at: t - 3 * D, evalDate: addDays(T, -3), rec: 'continue',
+  mk(a1, 'demo-sec', { status: 'final', at: t - 3 * D, evalDate: addDays(T, -3), rec: 'continue',
     scores: { commitment: 4, reliability: 5, communication: 4, teamwork: 4, initiative: 3, conduct: 5, 'pos-secretary': 5 },
     strengths: 'Minutes are accurate and go out on time. Notices are ready seven days ahead.',
     improvements: 'Follow up the matters arising before the next meeting, not at it.' });
-  mk('demo-tre', { status: 'draft', at: t - 1 * D, scores: { commitment: 4, reliability: 4, communication: 3 }, strengths: 'Keeps the cashbook up to date.' });
+  mk(a1, 'demo-tre', { status: 'draft', at: t - 1 * D, scores: { commitment: 4, reliability: 4, communication: 3 }, strengths: 'Keeps the cashbook up to date.' });
+  // The second Advisor publishes the President's later, and is still writing the Secretary's (made up).
+  mk(a2, 'demo-pres', { status: 'published', at: t - 2 * D, pubAt: t - 1 * D, evalDate: addDays(T, -2), rec: 'lead',
+    scores: { commitment: 4, reliability: 5, communication: 4, teamwork: 5, initiative: 4, conduct: 5, 'pos-president': 4 },
+    strengths: 'Brought the committee together after the venue change and kept everyone informed.',
+    improvements: 'Start the activity proposals earlier so the Secretary isn’t rushed.',
+    comments: 'Well done this term.' });
+  mk(a2, 'demo-sec', { status: 'draft', at: t - 1 * D, scores: { commitment: 4, reliability: 4 } });
 }
 
 /* =====================================================================
@@ -5078,15 +5177,19 @@ const ROW_TEMPLATES = {
 function openNewDocModal(presetType) {
   const type = presetType || 'notice';
   const T = DOC_TYPES[type];
-  const items = T.link === 'meeting'
+  const all = T.link === 'meeting'
     ? S.data.meetings.filter(m => m.status !== 'cancelled').slice().sort((a, b) => byDateTime(b, a))
     : S.data.activities.filter(a => planStage(a)).slice().sort((a, b) => actDate(b).localeCompare(actDate(a)));
+  // Only those still without this document: none in the Hub, and (past records) no link to one either.
+  const has = (x) => docsFor(x.id, type).length > 0 || (x.legacy && /^https:\/\//i.test(str((x.links || {})[type])));
+  const items = all.filter(x => !has(x)), left = all.length - items.length;
+  const what = { notice: 'a notice', minutes: 'minutes', proposal: 'a proposal', report: 'a report' }[type] || 'one';
   openModal(`${modalHead('New document')}
     <form data-form="new-doc" novalidate><div class="modal-body"><div class="form-grid">
       <div class="field full"><span class="label">Type</span><div class="type-grid">${Object.entries(DOC_TYPES).map(([k, t]) => `<label class="type-card ${k === type ? 'on' : ''}"><input type="radio" name="type" value="${k}" ${k === type ? 'checked' : ''} data-change="newdoc-type"><span class="role-ic">${ic(t.icon, 17)}</span><b>${esc(t.label)}</b></label>`).join('')}</div></div>
       <div class="field full"><label for="nd-link">For which ${T.link}</label><select class="input" id="nd-link" name="link">
-        <option value="">Not linked</option>${items.map(x => `<option value="${esc(x.id)}" ${docsFor(x.id, type).length ? 'disabled' : ''}>${esc(fmtDate(x.date || x.proposedDate || todayStr()))} · ${esc(x.title)}${docsFor(x.id, type).length ? ' (already has one)' : ''}</option>`).join('')}</select>
-        <span class="help">Linking fills in the date, time, venue and agenda for you.</span></div>
+        <option value="">Not linked</option>${items.map(x => `<option value="${esc(x.id)}">${esc(fmtDate(x.date || x.proposedDate || todayStr()))} · ${esc(x.title)}${x.legacy ? ' (past record)' : ''}</option>`).join('')}</select>
+        <span class="help">Only ${T.link === 'meeting' ? 'meetings' : 'activities'} without ${what} yet${left ? ` (${left} already ${left === 1 ? 'has' : 'have'} ${what} and ${left === 1 ? 'isn’t' : 'aren’t'} listed)` : ''}. Linking fills in the date, time, venue and agenda for you.</span></div>
     </div></div>
     <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Create</button></div></form>`);
 }
@@ -6434,7 +6537,8 @@ function openMeetingForm(existing, preset = {}) {
   const myActs = S.data.activities.filter(x => ['planning', 'held'].includes(x.stage) && (isAdmin() || PLANNER_ROLES.includes(myRole()) || isActDirector(x)));
   const w = defaultWriters(a);
   const m = existing || { title: preset.title || (a ? `${a.title} meeting` : ''), meetingType: MEETING_TYPES[preset.meetingType] ? preset.meetingType : 'regular', date: preset.date || addDays(todayStr(), 8),
-    time: preset.time || '20:00', endTime: preset.endTime || '21:00', venue: preset.venue || '', agenda: arr(preset.agenda), activityId: a ? a.id : '',
+    // No end given: an hour after the start (left empty if that would pass midnight), so it's never before the start.
+    time: preset.time || '20:00', endTime: preset.endTime || (preset.time ? (endTimeFrom(preset.time, 60) > preset.time ? endTimeFrom(preset.time, 60) : '') : '21:00'), venue: preset.venue || '', agenda: arr(preset.agenda), activityId: a ? a.id : '',
     noticeWriters: preset.noticeWriters ? arr(preset.noticeWriters) : w.notice, minuteWriters: preset.minuteWriters ? arr(preset.minuteWriters) : w.minutes };
   const cont = !existing && preset.continues ? meetingById(preset.continues) : null;   // a follow-up of a meeting that didn't finish (s-meetopen.js)
   const directorOnly = !isAdmin() && !PLANNER_ROLES.includes(myRole());
@@ -11970,10 +12074,11 @@ function expJournalRows() {
   return rows;
 }
 function expEvalRows() {
-  const rows = [['Term', 'Member', 'Position', 'Overall score', 'Status']];
+  const rows = [['Term', 'Member', 'Position', 'Advisor', 'Overall score', 'Status']];
   const st = { draft: 'Draft', final: 'Final', published: 'Published' };
-  S.data.evaluations.slice().sort((a, b) => str(b.term).localeCompare(str(a.term)) || str(a.memberName).localeCompare(str(b.memberName))).forEach(e => {
-    rows.push([e.term, e.memberName, e.memberRole, typeof e.overall === 'number' ? e.overall.toFixed(1) : '', (st[e.status] || e.status) + (e.nameOnly ? ' (name only)' : '')]);
+  const adv = (e) => typeof evOwnerName === 'function' ? evOwnerName(e) : str(e.evaluator);
+  S.data.evaluations.slice().sort((a, b) => str(b.term).localeCompare(str(a.term)) || str(a.memberName).localeCompare(str(b.memberName)) || adv(a).localeCompare(adv(b))).forEach(e => {
+    rows.push([e.term, e.memberName, e.memberRole, adv(e), typeof e.overall === 'number' ? e.overall.toFixed(1) : '', (st[e.status] || e.status) + (e.nameOnly ? ' (name only)' : '')]);
   });
   return rows;
 }
@@ -11982,7 +12087,7 @@ const EXP_CSV = [
   ['activities', 'activities.csv', 'Every activity, past records included', expActivitiesRows],
   ['meetings', 'meetings.csv', 'Every meeting, with the notice and minutes status', expMeetingsRows],
   ['journal', 'journal.csv', 'The club accounts: one row per journal line', expJournalRows],
-  ['evaluations', 'evaluations-summary.csv', 'Term, member, position, overall score and status (no recommendations)', expEvalRows],
+  ['evaluations', 'evaluations-summary.csv', 'Term, member, position, Advisor, overall score and status (no recommendations)', expEvalRows],
 ];
 const expCsvText = (key) => { const x = EXP_CSV.find(c => c[0] === key); return x ? recCsv(x[3]()) : ''; };
 const expFileName = (name) => `MPAC ${expStamp()} ${name}`;
@@ -13046,9 +13151,10 @@ ACT_TABS.forEach(t => {
 /* =====================================================================
    HANDOVER NOTES (handovers/{term__role})
    ===================================================================== */
+// ongoing and contacts sit under the choices from the records (u-hopicks.js): they hold anything else.
 const HO_FIELDS = [
-  ['ongoing', 'Ongoing work and what comes next', 'What’s in progress, what’s due soon, and what you’d do next. Activities and meetings in the Hub carry on by themselves.', 4000, 6],
-  ['contacts', 'Who to contact for what', 'By office or role, e.g. “Student Affairs (event approvals): studentaffairs@…”. Work contacts only: no personal phone numbers.', 3000, 4],
+  ['ongoing', 'Anything else in progress', 'Work the Hub doesn’t track, and what you’d do next.', 4000, 3],
+  ['contacts', 'Other contacts', 'By office or role, e.g. “Hall bookings: Facilities office”. Work contacts only: no personal phone numbers.', 3000, 3],
   ['where', 'Where things are kept', 'Drive folders, shared accounts (name only), templates, the club’s physical items and who holds the keys.', 3000, 4],
   ['tips', 'Tips and lessons', 'What worked, what to avoid, and anything you wish you’d known when you started.', 3000, 4],
 ];
@@ -13088,15 +13194,43 @@ const hoAgmSoon = () => S.data.meetings.filter(m => m.meetingType === 'agm' && m
 function hoForm(h, role, term, o = {}) {
   const mine = HO.edit && HO.edit.id === hoId(term, role) ? HO.edit.values : {};
   const v = Object.fromEntries(HO_FIELDS.map(([k]) => [k, mine[k] != null ? mine[k] : str(h && h[k])]));
+  // This term's notes are written by whoever holds the position now; last term's by someone who may have left.
+  const cur = termKey(term) === termNow().key;
+  const fromName = o.onBehalf ? (mine.fromName != null ? mine.fromName : h ? h.fromName : cur ? (holdersOf(role)[0] || {}).name || '' : '') : (h && h.fromName) || S.me.name;
+  const parts = typeof hopFormParts === 'function' ? hopFormParts(h, role, fromName, hoId(term, role), cur) : null;
+  const field = ([k, label, help, max, rows]) => `<div class="field"><label for="ho-${k}">${label}</label><span class="help" style="margin-top:-3px">${help}</span><textarea class="input" id="ho-${k}" name="${k}" maxlength="${max}" rows="${rows}">${esc(v[k])}</textarea></div>`;
+  const F = Object.fromEntries(HO_FIELDS.map(f => [f[0], field(f)]));
   return `<form data-form="ho-save" data-role="${esc(role)}" data-term="${esc(term)}" novalidate><div class="stack" style="gap:12px">
-    ${o.onBehalf ? `<div class="field"><label for="ho-from">Outgoing ${esc(role)}<span class="req">*</span></label><input class="input" id="ho-from" name="fromName" maxlength="120" value="${esc(HO.edit && HO.edit.id === hoId(term, role) && HO.edit.values.fromName != null ? HO.edit.values.fromName : h ? h.fromName : '')}" placeholder="Their name"><span class="help">You’re writing this with or for them.</span></div>` : ''}
-    ${HO_FIELDS.map(([k, label, help, max, rows]) => `<div class="field"><label for="ho-${k}">${label}</label><span class="help" style="margin-top:-3px">${help}</span><textarea class="input" id="ho-${k}" name="${k}" maxlength="${max}" rows="${rows}">${esc(v[k])}</textarea></div>`).join('')}
+    ${o.onBehalf ? hoFromField(role, term, h, fromName, cur, !!mine.fromOther) : ''}
+    ${parts ? parts.ongoing : ''}${F.ongoing}
+    ${parts ? parts.contacts : ''}${F.contacts}
+    ${F.where}${F.tips}
     <div class="notice">${ic('lock', 17)}<div><b>No passwords.</b> Hand passwords over in person, then change them. The Hub refuses notes that contain one.</div></div>
     <div class="form-error" data-err hidden></div>
     <div class="row row-wrap" style="justify-content:flex-end"><button class="btn btn-ghost" type="submit" name="go" value="draft">Save draft</button><button class="btn btn-primary" type="submit" name="go" value="submit">${ic('send', 14)} ${h && h.status === 'submitted' ? 'Save changes' : 'Ready to hand over'}</button></div></div></form>`;
 }
+// Writing for someone (Advisors): choose the outgoing holder from who holds the position, or type a name.
+function hoFromField(role, term, h, fromName, cur, otherPicked) {
+  const names = [...new Set([...(cur ? holdersOf(role).map(m => m.name) : []), ...(h && h.fromName ? [h.fromName] : [])].filter(Boolean))];
+  const other = otherPicked || (!!fromName && !names.includes(fromName)) || !names.length;
+  return `<div class="field"><label for="ho-from-pick">Outgoing ${esc(role)}<span class="req">*</span></label>
+    ${names.length ? `<select class="input" id="ho-from-pick" name="fromPick" data-ho-from>${names.map(n => `<option value="${esc(n)}" ${!other && n === fromName ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__other" ${other ? 'selected' : ''}>Someone else…</option></select>` : ''}
+    <input class="input" id="ho-from" name="fromName" maxlength="120" value="${esc(other ? fromName : '')}" placeholder="Their name" ${other ? '' : 'hidden'} ${names.length ? 'style="margin-top:8px"' : ''}>
+    <span class="help">${names.length ? `From the committee list. ` : ''}You’re writing this with or for them; the work below is theirs.</span></div>`;
+}
 function hoView(h) {
-  return `<div class="stack ho-view" style="gap:12px">${HO_FIELDS.map(([k, label]) => `<div><div class="label">${label}</div><div class="ro-val prose-ro">${str(h[k]) ? esc(h[k]) : '<span class="muted">—</span>'}</div></div>`).join('')}</div>`;
+  const hp = typeof hopView === 'function' ? hopView(h) : { has: false };
+  // Notes written before the choices existed keep their old headings.
+  const label = (k, l) => hp.has ? l : { ongoing: 'Ongoing work and what comes next', contacts: 'Who to contact for what' }[k] || l;
+  const text = (k, l) => `<div><div class="label">${label(k, l)}</div><div class="ro-val prose-ro">${str(h[k]) ? esc(h[k]) : '<span class="muted">—</span>'}</div></div>`;
+  const L = Object.fromEntries(HO_FIELDS.map(([k, l]) => [k, l]));
+  const keep = (k) => !hp.has || str(h[k]).trim();
+  return `<div class="stack ho-view" style="gap:12px">
+    ${hp.has ? `<div><div class="label">Ongoing work</div>${hp.work || '<div class="ro-val muted">Nothing handed over from the Hub’s records.</div>'}</div>` : ''}
+    ${keep('ongoing') ? text('ongoing', L.ongoing) : ''}
+    ${hp.has ? `<div><div class="label">Contacts</div>${hp.contacts ? `<div class="list">${hp.contacts}</div>` : '<div class="ro-val muted">—</div>'}</div>` : ''}
+    ${keep('contacts') ? text('contacts', L.contacts) : ''}
+    ${text('where', L.where)}${text('tips', L.tips)}</div>`;
 }
 function hoMemberPage() {
   const role = myRole(), t = termNow();
@@ -13113,7 +13247,7 @@ function hoMemberPage() {
     <div class="card-body">${editing ? `<p class="small muted" style="margin-bottom:12px">For whoever holds ${esc(role)} after you. Only they, you and the Advisors can read it. You can keep improving it until they’ve read it.</p>` + hoForm(mine, role, t.label) : hoView(mine) + `<p class="small muted" style="margin-top:12px">${ic('check', 13)} Read by ${esc(mine.ackByName)} on ${esc(fmtStamp(mine.ackAt))}${mine.ackNote ? ': “' + esc(mine.ackNote) + '”' : ''}</p>`}</div></div>`;
   const earlier = hoList().filter(h => h.fromUid === S.me.uid && h.id !== hoId(t.label, role));
   const earlierCard = earlier.length ? `<div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Earlier notes you wrote</h3></div></div><div class="list">${earlier.map(h => `<div class="li"><div class="li-main"><div class="li-title">${esc(h.role)}, ${esc(h.term)}</div><div class="li-sub">${esc(fmtStamp(h.updatedAt))}</div></div><div class="li-side">${hoStatusChip(h)}<button class="btn btn-ghost btn-sm" data-act="ho-open" data-role="${esc(h.role)}" data-term="${esc(h.term)}">Open</button></div></div>`).join('')}</div></div>` : '';
-  return pageHead('Handover', 'Notes passed from each Exco to the next holder of the position. Activities, meetings, documents and accounts carry on in the Hub by themselves; these notes cover the rest.') + incCard + mineCard + earlierCard;
+  return pageHead('Handover', 'Passed from each Exco to the next holder of the position. Choose what to hand over from the Hub’s records, then add what the Hub doesn’t know.') + incCard + mineCard + earlierCard;
 }
 function hoAdminPage() {
   const t = termNow(), prev = termPrevLabel();
@@ -13149,12 +13283,24 @@ HOOKS.views.handover = { title: 'Handover', render: renderHandover, crew: false 
 HOOKS.nav.push({ v: 'handover', icon: 'swap', who: 'both', after: 'documents' });
 
 // Keep what's typed, so live updates (which re-render the page) never lose it.
-document.addEventListener('input', (e) => {
+function hoRemember(e) {
   const form = e.target && e.target.closest && e.target.closest('form[data-form="ho-save"]'); if (!form) return;
   const id = hoId(form.dataset.term, form.dataset.role);
   if (!HO.edit || HO.edit.id !== id) HO.edit = { id, values: {} };
-  [...HO_FIELDS.map(([k]) => k), 'fromName'].forEach(k => { const t = form.querySelector(`[name="${k}"]`); if (t) HO.edit.values[k] = t.value; });
-});
+  [...HO_FIELDS.map(([k]) => k)].forEach(k => { const t = form.querySelector(`[name="${k}"]`); if (t) HO.edit.values[k] = t.value; });
+  const pick = form.querySelector('[data-ho-from]'), typed = form.querySelector('[name="fromName"]');
+  if (pick || typed) {
+    const other = !pick || pick.value === '__other';
+    if (typed) typed.hidden = !other;
+    HO.edit.values.fromName = other ? (typed ? typed.value : '') : pick.value;
+    HO.edit.values.fromOther = other;
+    // Another person: their tasks change, so the choices are drawn again (the ones already made are kept).
+    if (e.type === 'change' && (e.target === pick || e.target === typed)) { if (typeof hopRemember === 'function') hopRemember(form); scheduleRender(); return; }
+  }
+  if (typeof hopRemember === 'function') hopRemember(form);
+}
+document.addEventListener('input', hoRemember);
+document.addEventListener('change', hoRemember);
 Object.assign(FORMS, {
   async 'ho-save'(form, fd, btn) {
     if (S.viewAs) return formErr(form, friendlyError({ code: 'preview' }));
@@ -13163,13 +13309,17 @@ Object.assign(FORMS, {
     const vals = Object.fromEntries(HO_FIELDS.map(([k, , , max]) => [k, val(fd, k).slice(0, max)]));
     const bad = HO_FIELDS.find(([k]) => HO_PASSWORD_RE.test(vals[k]));
     if (bad) return formErr(form, `“${bad[1]}” looks like it contains a password. Remove it: hand passwords over in person and change them afterwards.`);
-    if (go === 'submit' && !HO_FIELDS.some(([k]) => vals[k])) return formErr(form, 'Write at least one part before handing over.');
     const cur = hoFor(term, role);
     if (cur && cur.status === 'acknowledged') return formErr(form, 'The next holder has already read these notes.');
     const admin = isAdmin();
     if (!admin && (cur ? cur.fromUid !== S.me.uid : myRole() !== role)) return formErr(form, 'Only the holder of this position can write its handover.');
-    const fromName = admin ? (val(fd, 'fromName') || (cur ? cur.fromName : '')).slice(0, 120) : S.me.name;
-    if (admin && !fromName) return formErr(form, 'Write the outgoing holder’s name.');
+    const picked = val(fd, 'fromPick');
+    const fromName = admin ? ((picked && picked !== '__other' ? picked : val(fd, 'fromName')) || (cur ? cur.fromName : '')).slice(0, 120) : S.me.name;
+    if (admin && !fromName) return formErr(form, 'Choose or write the outgoing holder’s name.');
+    const hop = typeof hopFromForm === 'function' && form.querySelector('[data-hop-sec]') ? hopFromForm(form, role, fromName, termKey(term) === termNow().key) : null;
+    if (hop && [...hop.picks, ...hop.cpicks].some(x => HO_PASSWORD_RE.test(x.note))) return formErr(form, 'A note looks like it contains a password. Remove it: hand passwords over in person and change them afterwards.');
+    if (go === 'submit' && !HO_FIELDS.some(([k]) => vals[k]) && !(hop && (hop.picks.some(p => p.next !== 'skip') || hop.cpicks.some(c => c.on)))) return formErr(form, 'Hand over at least one item, or write one part, before handing over.');
+    if (hop) Object.assign(vals, hop);
     const status = go === 'submit' ? 'submitted' : (cur && cur.status === 'submitted' ? 'submitted' : 'draft');
     const t = now();
     try {
@@ -14209,6 +14359,292 @@ Object.assign(FORMS, {
     catch (e) { formErr(form, friendlyError(e)); }
   },
 });
+
+/* =====================================================================
+   HANDOVER FROM THE RECORDS (module "hopicks")
+   The handover's ongoing work and contacts are offered as choices built from what the Hub already
+   knows about the position: unfinished activities, meetings not closed, documents not ready,
+   checklist and AGM items for the position, Gantt tasks, the Treasurer's open balances, Student
+   Affairs, the Advisors and the venues in use. Everything starts ticked with a suggested next step;
+   the outgoing Exco unticks what isn't needed, changes the next step and adds a short note.
+   handovers/{id}.picks  = [{ k, g, t, s, next: 'continue'|'finish'|'ref'|'skip', note, ref?: { v, id, tab? } }] (≤ 60)
+   handovers/{id}.cpicks = [{ k, t, s, on, note }] (≤ 20)
+   t and s are copied when saved, so the next holder reads them even after the record changes; what
+   the record says now is worked out again when they read it (hopNow).
+   ===================================================================== */
+const HOP_NEXT = [['continue', 'Next holder continues'], ['finish', 'I’ll finish it before I go'], ['ref', 'For reference only']];
+const HOP_GROUPS = [['act', 'Activities'], ['meet', 'Meetings'], ['doc', 'Documents'], ['chk', 'Event checklist items'], ['agm', 'AGM checklist'], ['task', 'Tasks in event plans'], ['acct', 'Club accounts']];
+const HOP_MAX = 60, HOPC_MAX = 20, HOP_NOTE = 300;
+const HOP_OPEN_STAGES = ['idea', 'recommended', 'approved', 'director', 'planning', 'held'];
+const hopArchived = (x) => typeof carryArchived === 'function' && carryArchived(x);
+
+// The person (or people) the notes are about: the outgoing holder when known, else whoever holds the position now.
+function hopPeople(role, fromName, cur = true) {
+  const n = str(fromName).trim().toLowerCase();
+  const named = n ? S.data.members.filter(m => str(m.name).trim().toLowerCase() === n) : [];
+  return named.length ? named : cur ? holdersOf(role) : [];     // last term's holder may have left: then nobody's tasks
+}
+
+/* ---------------- ongoing work: what the records show for the position ---------------- */
+function hopCandidates(role, people) {
+  if (!role || !S.me || isCrew()) return [];
+  const T = todayStr(), out = [];
+  const uids = new Set(arr(people).map(p => p.id)), emails = new Set(arr(people).map(p => str(p.email).toLowerCase()).filter(Boolean));
+  const lead = PLANNER_ROLES.includes(role), sec = DOC_PREP_ROLES.includes(role);
+  const agm = typeof agmpCurrent === 'function' ? agmpCurrent() : null;
+  const cut = agm && agm.status === 'planned' ? agm.date : addDays(T, 21);     // what's due before the handover, the outgoing holder finishes
+  const add = (x) => { if (!out.some(o => o.k === x.k)) out.push(x); };
+  const acts = S.data.activities.filter(a => !a.legacy && !hopArchived(a) && HOP_OPEN_STAGES.includes(a.stage))
+    .sort((a, b) => (actDate(a) || '9999').localeCompare(actDate(b) || '9999'));
+  const when = (a) => actDate(a) ? ' · ' + fmtDate(actDate(a)) : '';
+  const actRef = (a, tab) => ({ v: 'activity', id: a.id, ...(tab ? { tab } : {}) });
+
+  // Activities: all of them for the President and VP; otherwise the ones they proposed or direct.
+  acts.forEach(a => {
+    if (!(lead || (a.director && uids.has(a.director.uid)) || (a.proposer && uids.has(a.proposer.uid)))) return;
+    const st = (ACT_STAGES[a.stage] || { label: a.stage }).label;
+    add({ k: 'act:' + a.id, g: 'act', t: a.title, s: st + when(a), ref: actRef(a), next: a.stage === 'held' || ['idea', 'recommended', 'approved', 'director'].includes(a.stage) && actDate(a) && actDate(a) < cut ? 'finish' : 'continue', d: actDate(a) });
+  });
+  // The position's own part of each event.
+  acts.forEach(a => {
+    if (PUBLICITY_ROLES.includes(role) && role !== 'Multimedia Exco' && a.stage === 'planning' && !(a.publicity || {}).done)
+      add({ k: 'pub:' + a.id, g: 'act', t: `Poster and ads text: ${a.title}`, s: 'Not marked ready yet' + when(a), ref: actRef(a, 'publicity'), next: actDate(a) && actDate(a) < cut ? 'finish' : 'continue', d: actDate(a) });
+    if (MEDIA_ROLES.includes(role) && a.stage === 'held' && !arr((a.media || {}).files).length && !(a.media || {}).folderUrl)
+      add({ k: 'media:' + a.id, g: 'act', t: `Photos and videos: ${a.title}`, s: 'Held; nothing on Drive yet' + when(a), ref: actRef(a, 'after'), next: 'finish', d: actDate(a) });
+    if (role === 'Treasurer' && a.stage === 'held' && !a.posting)
+      add({ k: 'post:' + a.id, g: 'acct', t: `Event accounts: ${a.title}`, s: 'Held; income and spending not posted yet' + when(a), ref: actRef(a, 'after'), next: 'finish', d: actDate(a) });
+  });
+  // Meetings: not closed, or coming up. All of them for the President, VP and Secretary; otherwise the ones they called or write for.
+  S.data.meetings.filter(m => !m.legacy && !hopArchived(m) && m.status !== 'cancelled' && ((typeof moState === 'function' && !!moState(m)) || (m.status === 'planned' && m.date >= T)))
+    .sort(byDateTime).forEach(m => {
+      const mine = (m.initiatedBy && uids.has(m.initiatedBy.uid)) || arr(m.noticeWriters).some(u => uids.has(u)) || arr(m.minuteWriters).some(u => uids.has(u));
+      if (!(lead || sec || mine)) return;
+      const st = typeof moState === 'function' ? moState(m) : null;
+      add({ k: 'mt:' + m.id, g: 'meet', t: m.title, s: `${fmtDate(m.date)} · ${st ? st.text : 'Planned'}`, ref: { v: 'meeting', id: m.id }, next: st ? 'finish' : m.date < cut ? 'finish' : 'continue', d: m.date });
+    });
+  // Documents (the Secretary): proposals and reports of unfinished activities, and finished documents with no copy kept.
+  if (sec) {
+    acts.filter(a => ['approved', 'director', 'planning', 'held'].includes(a.stage)).forEach(a => {
+      [['proposal', 'Proposal'], ['report', 'Report']].forEach(([type, label]) => {
+        const c = typeof dstCell === 'function' ? dstCell(a, type) : null;
+        if (!c || c.st === 'ready' || c.st === 'later') return;
+        add({ k: `doc:${a.id}:${type}`, g: 'doc', t: `${label}: ${a.title}`, s: c.label, ref: c.d ? { v: 'doc', id: c.d.id } : actRef(a), next: type === 'report' || c.st === 'save' ? 'finish' : 'continue', d: actDate(a) });
+      });
+    });
+    const start = typeof termNow === 'function' ? termNow().start : '';
+    S.data.documents.filter(d => typeof dsFinal === 'function' && dsFinal(d) && !(typeof dsFiles === 'function' ? dsFiles(d) : []).length && ['notice', 'minutes'].includes(d.type)).forEach(d => {
+      const m = d.linkId ? meetingById(d.linkId) : null;
+      if (!m || m.legacy || m.status === 'cancelled' || (start && m.date < start)) return;
+      add({ k: 'save:' + d.id, g: 'doc', t: `${d.type === 'notice' ? 'Notice' : 'Minutes'}: ${m.title}`, s: 'Finished; no Drive copy or link kept yet', ref: { v: 'doc', id: d.id }, next: 'finish', d: m.date });
+    });
+  }
+  // Event checklist items with this position as person in charge, one choice per event (the ones the Hub tracks
+  // elsewhere are left out; once the event is held, only the after-event items still matter).
+  acts.filter(a => ['planning', 'held'].includes(a.stage) && typeof chkAllItems === 'function').forEach(a => {
+    const list = hopChkOpen(a, role);
+    if (!list.length) return;
+    const dues = list.map(it => (it.st || {}).due).filter(Boolean).sort();
+    const names = list.slice(0, 3).map(it => it.text).join('; ') + (list.length > 3 ? `; and ${list.length - 3} more` : '');
+    add({ k: 'chk:' + a.id, g: 'chk', t: `${a.title}: ${list.length} checklist item${list.length === 1 ? '' : 's'}`, s: `${dues.length ? 'First due ' + fmtDate(dues[0]) + ' · ' : ''}${names}`, ref: actRef(a, 'checklist'), next: dues.length && dues[0] < cut ? 'finish' : 'continue', d: dues[0] || actDate(a) });
+  });
+  // AGM checklist items for this position (the handover notes themselves are this page).
+  if (agm && typeof agmpItems === 'function') agmpItems(agm).filter(it => !it.done && !it.past && arr(it.pic).includes(role)).forEach(it => {
+    add({ k: `agm:${agm.id}:${it.id}`, g: 'agm', t: it.text, s: `${agm.title} · ${it.due === 0 ? 'on the day' : 'by ' + fmtDate(it.dueDate)}${it.ref ? ' · Art. ' + it.ref : ''}`, ref: { v: 'agm', id: agm.id }, next: it.ph === 'after' && it.id !== 'agm-sa' ? 'continue' : 'finish', d: it.dueDate });   // the AGM minutes go from whoever took them
+  });
+  // Gantt tasks the outgoing holder owns.
+  if (emails.size) acts.forEach(a => (typeof actTasks === 'function' ? actTasks(a) : []).filter(t => !t.done && emails.has(str(t.ownerEmail).toLowerCase())).forEach(t => {
+    add({ k: `task:${a.id}:${t.id}`, g: 'task', t: t.name, s: `${a.title}${t.end ? ' · due ' + fmtDate(t.end) : ''}`, ref: actRef(a, 'plan'), next: t.end && t.end < cut ? 'finish' : 'continue', d: t.end || actDate(a) });
+  }));
+  // The Treasurer: balances still open in the club accounts, and the cash at hand for reference.
+  if (role === 'Treasurer' && typeof acctPosition === 'function') {
+    try {
+      const p = acctPosition(T);
+      [...p.liabs, ...p.assets.filter(r => !r.cash)].filter(r => r.amt).forEach(r => add({ k: 'acct:' + r.code, g: 'acct', t: `${r.name}: RM ${acctMoney(r.amt)}`, s: 'Still open in the club accounts', ref: { v: 'view', id: 'accounts' }, next: 'continue' }));
+      const cash = p.assets.filter(r => r.cash && r.amt);
+      if (cash.length) add({ k: 'acct:cash', g: 'acct', t: `Cash and bank: RM ${acctMoney(cash.reduce((s, r) => s + r.amt, 0))}`, s: cash.map(r => `${r.name} RM ${acctMoney(r.amt)}`).join(' · '), ref: { v: 'view', id: 'accounts' }, next: 'ref' });
+    } catch (_) { /* accounts not loaded */ }
+  }
+  const order = Object.fromEntries(HOP_GROUPS.map(([g], i) => [g, i]));
+  return out.sort((a, b) => order[a.g] - order[b.g] || str(a.d || '9999').localeCompare(str(b.d || '9999'))).slice(0, HOP_MAX);
+}
+
+// The checklist items of one event still open for a position.
+const hopChkOpen = (a, role) => chkAllItems(a).filter(it => !(it.st && it.st.done) && arr(it.pic).includes(role) && (a.stage !== 'held' || it.phase === 'after')
+  && !(typeof CHK_HUB_TRACKED !== 'undefined' && CHK_HUB_TRACKED.has(it.id)));
+
+/* ---------------- contacts the Hub knows ---------------- */
+function hopContacts(role) {
+  const out = [];
+  const ds = S.data.docShare || {};
+  const saFor = { President: 'event approvals and invitations from outside parties', 'Vice President': 'event approvals', Secretary: 'documents, AGM minutes and the Registration / Renewal Form (Art. 6.3.4, 10.3.1)', Treasurer: 'payment matters (Art. 6.4.3)' }[role] || 'club matters and event approvals';
+  out.push({ k: 'c:sa', t: str(ds.saName).trim() && !/^student affairs$/i.test(str(ds.saName).trim()) ? `Student Affairs (${str(ds.saName).trim()})` : 'Student Affairs, Clubs and Societies Unit', s: `For ${saFor}${str(ds.saEmail) ? ' · ' + str(ds.saEmail) : ''}` });
+  const advisors = Backend.mode === 'demo' ? DEMO_ADMINS.map(a => ({ name: a.name, email: a.email }))
+    : (typeof ADMIN_EMAILS !== 'undefined' ? ADMIN_EMAILS.map(e => ({ name: (typeof ADMIN_NAMES !== 'undefined' && ADMIN_NAMES[e]) || '', email: e })) : []);
+  const names = typeof advisorNames === 'function' ? advisorNames() : [];
+  (advisors.length ? advisors : names.map(n => ({ name: n, email: '' }))).slice(0, 4).forEach((a, i) => {
+    out.push({ k: 'c:adv' + i, t: `Advisor: ${a.name || names[i] || a.email}`, s: `Approvals; told of every meeting and activity 7 days ahead (Art. 13.3)${a.email ? ' · ' + a.email : ''}` });
+  });
+  // Venues of unfinished activities and upcoming meetings, with what the venue list says about booking them.
+  if (typeof venFind === 'function') {
+    const T = todayStr();
+    const names2 = [...S.data.activities.filter(a => !a.legacy && !hopArchived(a) && HOP_OPEN_STAGES.includes(a.stage)).map(a => a.venue || a.proposedVenue),
+      ...S.data.meetings.filter(m => m.status === 'planned' && m.date >= T).map(m => m.venue)];
+    const seen = new Set();
+    names2.map(n => venFind(n)).filter(Boolean).forEach(v => {
+      if (seen.has(v.id || v.name)) return; seen.add(v.id || v.name);
+      const tip = str(v.tips).trim().replace(/\s+/g, ' ');
+      out.push({ k: 'c:ven:' + str(v.id || v.name).slice(0, 60), def: [...PLANNER_ROLES, 'Event Coordinator Exco'].includes(role), t: `Venue: ${v.name}`, s: tip ? tip.slice(0, 140) + (tip.length > 140 ? '…' : '') : (str(v.address).trim() || (typeof VEN_KINDS !== 'undefined' ? VEN_KINDS[v.kind] : '') || 'In the venue list') });
+    });
+  }
+  return out.slice(0, HOPC_MAX);
+}
+
+/* ---------------- the form ---------------- */
+// What each choice is now: the editor's unsaved state, else the saved handover, else the Hub's suggestion.
+function hopState(h, cands, contacts, id) {
+  const ed = HO.edit && HO.edit.id === id && HO.edit.hop ? HO.edit.hop : null;
+  const saved = h && Array.isArray(h.picks) ? new Map(h.picks.map(p => [p.k, p])) : null;
+  const csaved = h && Array.isArray(h.cpicks) ? new Map(h.cpicks.map(p => [p.k, p])) : null;
+  const items = cands.map(c => {
+    const e = ed && ed.p[c.k], s = saved && saved.get(c.k);
+    if (e) return { ...c, on: e.on, next: e.next || c.next, note: e.note || '', fresh: !!(saved && !s) };
+    if (s) return { ...c, on: s.next !== 'skip', next: s.next === 'skip' ? c.next : s.next, note: str(s.note), fresh: false };
+    return { ...c, on: true, note: '', fresh: !!saved };
+  });
+  const cs = contacts.map(c => {
+    const e = ed && ed.c[c.k], s = csaved && csaved.get(c.k);
+    if (e) return { ...c, on: e.on, note: e.note || '' };
+    if (s) return { ...c, on: !!s.on, note: str(s.note) };
+    return { ...c, on: c.def !== false, note: '' };
+  });
+  return { items, cs };
+}
+const hopKeyAttr = (k) => esc(k);
+// A note is optional: a small button opens its box (one stays open once it has text).
+const hopNoteBtn = (note) => note ? '' : `<button type="button" class="link-btn small hop-addnote" data-hop-addnote>${ic('plus', 12)} Note</button>`;
+document.addEventListener('click', (e) => {
+  const b = e.target && e.target.closest && e.target.closest('[data-hop-addnote]'); if (!b) return;
+  const box = b.closest('.hop-more'), inp = box && box.querySelector('.hop-note'); if (!inp) return;
+  inp.hidden = false; b.remove(); inp.focus();
+});
+function hopItemRow(it) {
+  const k = hopKeyAttr(it.k);
+  return `<div class="hop-item ${it.on ? 'on' : ''}" data-hop="${k}">
+    <label class="hop-tick"><input type="checkbox" data-hop-on="${k}" ${it.on ? 'checked' : ''}><span class="hop-tt"><span class="hop-t">${esc(it.t)}</span>${it.fresh ? ' <span class="chip plain chip-accent">New since you saved</span>' : ''}<span class="hop-s small muted">${esc(it.s)}</span></span></label>
+    <div class="hop-more">
+      <div class="hop-next" role="radiogroup" aria-label="${esc('Next step: ' + it.t)}">${HOP_NEXT.map(([v, l]) => `<label class="hop-opt ${it.next === v ? 'on' : ''}"><input type="radio" name="hopn-${k}" value="${v}" data-hop-next="${k}" ${it.next === v ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}${hopNoteBtn(it.note)}</div>
+      <input class="input input-sm hop-note" data-hop-note="${k}" maxlength="${HOP_NOTE}" value="${esc(it.note)}" placeholder="Note for the next holder" aria-label="${esc('Note: ' + it.t)}" ${it.note ? '' : 'hidden'}>
+    </div></div>`;
+}
+function hopContactRow(c) {
+  const k = hopKeyAttr(c.k);
+  return `<div class="hop-item ${c.on ? 'on' : ''}" data-hopc="${k}">
+    <label class="hop-tick"><input type="checkbox" data-hopc-on="${k}" ${c.on ? 'checked' : ''}><span class="hop-tt"><span class="hop-t">${esc(c.t)}</span><span class="hop-s small muted">${esc(c.s)}</span></span></label>
+    <div class="hop-more">${c.note ? '' : `<div class="hop-next">${hopNoteBtn('')}</div>`}<input class="input input-sm hop-note" data-hopc-note="${k}" maxlength="${HOP_NOTE}" value="${esc(c.note)}" placeholder="What to contact them about, or a note" aria-label="${esc('Note: ' + c.t)}" ${c.note ? '' : 'hidden'}></div></div>`;
+}
+// The record-based part of the form: ongoing work, then contacts. Returns { ongoing, contacts } html.
+function hopFormParts(h, role, fromName, id, cur = true) {
+  const cands = hopCandidates(role, hopPeople(role, fromName, cur));
+  const { items, cs } = hopState(h, cands, hopContacts(role), id);
+  const groups = HOP_GROUPS.map(([g, label]) => ({ g, label, list: items.filter(i => i.g === g) })).filter(x => x.list.length);
+  const on = items.filter(i => i.on).length;
+  const ongoing = `<div class="field hop-sec" data-hop-sec="ongoing"><label>Ongoing work</label>
+      <span class="help" style="margin-top:-3px">From the Hub’s records for ${esc(role)}. Untick what the next holder doesn’t need, and choose what happens next for the rest.</span>
+      ${items.length ? `<div class="small muted hop-count" data-hop-count>${on} of ${items.length} handed over</div>${groups.map(gr => `<div class="hop-group"><div class="hop-gh">${esc(gr.label)}</div>${gr.list.map(hopItemRow).join('')}</div>`).join('')}`
+        : `<div class="hop-empty small muted">Nothing open in the Hub for ${esc(role)} right now.</div>`}</div>`;
+  const contacts = `<div class="field hop-sec" data-hop-sec="contacts"><label>Contacts</label>
+      <span class="help" style="margin-top:-3px">From Club settings, the Advisors and the venues in use. Work contacts only.</span>
+      ${cs.map(hopContactRow).join('')}</div>`;
+  return { ongoing, contacts, items, cs };
+}
+// Read the choices back from the form (on save): every offered item with its decision, so a later edit knows what was unticked.
+function hopFromForm(form, role, fromName, cur = true) {
+  const cands = hopCandidates(role, hopPeople(role, fromName, cur)), contacts = hopContacts(role);
+  const q = (sel) => form.querySelector(sel);
+  const cssKey = (k) => (window.CSS && CSS.escape ? CSS.escape(k) : k.replace(/["\\]/g, '\\$&'));
+  const picks = cands.map(c => {
+    const box = q(`[data-hop-on="${cssKey(c.k)}"]`); if (!box) return null;
+    const r = q(`[data-hop-next="${cssKey(c.k)}"]:checked`), n = q(`[data-hop-note="${cssKey(c.k)}"]`);
+    const next = box.checked ? (r && HOP_NEXT.some(([v]) => v === r.value) ? r.value : c.next) : 'skip';
+    return { k: c.k.slice(0, 160), g: c.g, t: str(c.t).slice(0, 200), s: str(c.s).slice(0, 240), next, note: str(n && n.value).trim().slice(0, HOP_NOTE), ...(c.ref ? { ref: c.ref } : {}) };
+  }).filter(Boolean);
+  const cpicks = contacts.map(c => {
+    const box = q(`[data-hopc-on="${cssKey(c.k)}"]`); if (!box) return null;
+    const n = q(`[data-hopc-note="${cssKey(c.k)}"]`);
+    return { k: c.k.slice(0, 160), t: str(c.t).slice(0, 200), s: str(c.s).slice(0, 240), on: !!box.checked, note: str(n && n.value).trim().slice(0, HOP_NOTE) };
+  }).filter(Boolean);
+  return { picks, cpicks };
+}
+// Keep the choices across live re-renders, and show / hide each item's next step as it's ticked.
+function hopRemember(form) {
+  if (!HO.edit) return;
+  const hop = HO.edit.hop || (HO.edit.hop = { p: {}, c: {} });
+  form.querySelectorAll('[data-hop-on]').forEach(b => {
+    const k = b.dataset.hopOn, r = form.querySelector(`[data-hop-next="${CSS.escape(k)}"]:checked`), n = form.querySelector(`[data-hop-note="${CSS.escape(k)}"]`);
+    hop.p[k] = { on: b.checked, next: r ? r.value : '', note: n ? n.value : '' };
+    const row = b.closest('.hop-item'); if (row) row.classList.toggle('on', b.checked);
+  });
+  form.querySelectorAll('[data-hopc-on]').forEach(b => {
+    const k = b.dataset.hopcOn, n = form.querySelector(`[data-hopc-note="${CSS.escape(k)}"]`);
+    hop.c[k] = { on: b.checked, note: n ? n.value : '' };
+    const row = b.closest('.hop-item'); if (row) row.classList.toggle('on', b.checked);
+  });
+  form.querySelectorAll('.hop-opt').forEach(l => { const r = l.querySelector('input'); l.classList.toggle('on', !!(r && r.checked)); });
+  const cnt = form.querySelector('[data-hop-count]');
+  if (cnt) { const all = form.querySelectorAll('[data-hop-on]'); cnt.textContent = `${[...all].filter(b => b.checked).length} of ${all.length} handed over`; }
+}
+
+/* ---------------- reading it ---------------- */
+// What the record says now, for the next holder: done, or still open (with its state).
+function hopNow(p) {
+  const [kind, a1, a2] = str(p.k).split(':');
+  const act = (id) => actById(id);
+  try {
+    if (kind === 'act') { const a = act(a1); return !a ? null : { done: ['closed', 'rejected', 'withdrawn'].includes(a.stage), text: (ACT_STAGES[a.stage] || { label: a.stage }).label }; }
+    if (kind === 'mt') { const m = meetingById(a1); if (!m) return null; const st = typeof moState === 'function' ? moState(m) : null; return m.status === 'cancelled' ? { done: true, text: 'Cancelled' } : st ? { done: false, text: st.text } : { done: m.status === 'held', text: m.status === 'held' ? 'Held and closed' : 'Planned' }; }
+    if (kind === 'pub') { const a = act(a1); return a ? { done: !!(a.publicity || {}).done, text: (a.publicity || {}).done ? 'Marked ready' : 'Not ready yet' } : null; }
+    if (kind === 'media') { const a = act(a1); const ok = a && (arr((a.media || {}).files).length || (a.media || {}).folderUrl); return a ? { done: !!ok, text: ok ? 'On Drive' : 'Nothing on Drive yet' } : null; }
+    if (kind === 'post') { const a = act(a1); return a ? { done: !!a.posting, text: a.posting ? 'Posted' : 'Not posted yet' } : null; }
+    if (kind === 'doc') { const a = act(a1); const c = a && typeof dstCell === 'function' ? dstCell(a, a2) : null; return c ? { done: c.st === 'ready', text: c.label } : null; }
+    if (kind === 'save') { const d = S.data.documents.find(x => x.id === a1); const n = d && typeof dsFiles === 'function' ? dsFiles(d).length : 0; return d ? { done: n > 0, text: n ? 'Copy kept' : 'No copy kept yet' } : null; }
+    if (kind === 'chk') { const a = act(a1); if (!a || typeof chkAllItems !== 'function' || !Array.isArray((S.data.chkAct || {})[a1])) return null; const n = hopChkOpen(a, p.role || '').length; return p.role ? { done: !n, text: n ? `${n} still open` : 'All ticked' } : null; }
+    if (kind === 'agm') { const m = meetingById(a1); const it = m && typeof agmpItems === 'function' ? agmpItems(m).find(x => x.id === a2) : null; return it ? { done: !!it.done, text: it.done ? 'Done' : 'Not done yet' } : null; }
+    if (kind === 'task') { const t = arr(S.data.tasks[a1]).find(x => x.id === a2); return t ? { done: !!t.done, text: t.done ? 'Done' : 'Not done yet' } : null; }
+  } catch (_) { /* record not readable */ }
+  return null;
+}
+function hopOpenBtn(p) {
+  const r = p.ref; if (!r || !r.id) return '';
+  if (r.v === 'activity' && actById(r.id)) return `<button class="btn btn-ghost btn-sm" data-act="open-activity" data-id="${esc(r.id)}"${r.tab ? ` data-tab="${esc(r.tab)}"` : ''}>Open</button>`;
+  if (r.v === 'meeting' && meetingById(r.id)) return `<button class="btn btn-ghost btn-sm" data-act="open-meeting" data-id="${esc(r.id)}">Open</button>`;
+  if (r.v === 'doc' && S.data.documents.some(d => d.id === r.id)) return `<button class="btn btn-ghost btn-sm" data-act="open-doc" data-id="${esc(r.id)}">Open</button>`;
+  if (r.v === 'agm') return '<button class="btn btn-ghost btn-sm" data-act="nav" data-view="agm">AGM page</button>';
+  if (r.v === 'view' && /^[a-z]+$/.test(r.id)) return `<button class="btn btn-ghost btn-sm" data-act="nav" data-view="${esc(r.id)}">Open</button>`;
+  return '';
+}
+// Done: say so. Changed since it was handed over: what it is now. Unchanged: only for what was to be finished first.
+function hopNowChip(p, now) {
+  if (!now) return '';
+  if (now.done) return `<span class="chip plain chip-approved">${ic('check', 12)} ${esc(now.text)}</span>`;
+  if (!str(p.s).includes(now.text)) return `<span class="chip plain chip-pending">Now: ${esc(now.text)}</span>`;
+  return p.next === 'finish' ? '<span class="chip plain chip-pending">Not finished yet</span>' : '';
+}
+function hopView(h) {
+  const picks = arr(h.picks).filter(p => p && p.next && p.next !== 'skip');
+  const cps = arr(h.cpicks).filter(c => c && c.on);
+  const who = callName(h.fromName || '') || 'The outgoing holder';
+  const heads = { continue: 'For you to continue', finish: `${who} said they’d finish these before handing over`, ref: 'For reference' };
+  const row = (p) => {
+    const now = hopNow({ ...p, role: h.role });
+    return `<div class="li hop-read"><div class="li-main"><div class="li-title" style="white-space:normal">${esc(p.t)}</div><div class="li-sub" style="white-space:normal">${esc(p.s)}</div>
+      ${p.note ? `<div class="chk-note">${esc(p.note)}</div>` : ''}</div>
+      <div class="li-side">${hopNowChip(p, now)}${hopOpenBtn(p)}</div></div>`;
+  };
+  const work = HOP_NEXT.map(([v]) => ({ v, list: picks.filter(p => p.next === v) })).filter(x => x.list.length)
+    .map(x => `<div class="hop-group"><div class="hop-gh">${esc(heads[x.v])} <span class="muted">${x.list.length}</span></div><div class="list">${x.list.map(row).join('')}</div></div>`).join('');
+  const contacts = cps.map(c => `<div class="li"><div class="li-main"><div class="li-title" style="white-space:normal">${esc(c.t)}</div><div class="li-sub" style="white-space:normal">${esc(c.s)}</div>${c.note ? `<div class="chk-note">${esc(c.note)}</div>` : ''}</div></div>`).join('');
+  return { work, contacts, has: Array.isArray(h.picks) || Array.isArray(h.cpicks) };
+}
 
 /* Start the app last, after every module has registered its actions. */
 boot();
