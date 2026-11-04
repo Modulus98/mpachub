@@ -574,6 +574,38 @@ a.btn{text-decoration:none}
   .ev-slot{justify-content:flex-start}
   .ev-btn-gap{display:none}
 }
+/* tabs: one per Advisor */
+.ev-tabs{margin-bottom:14px}
+.ev-dot{width:8px;height:8px;border-radius:50%;background:var(--line-2);flex:0 0 auto}
+.ev-dot.pub{background:var(--approved,#2f9e5b)}
+.ev-dot.fin{background:var(--accent)}
+.ev-dot.dft{background:var(--pending,#c98a12)}
+.ev-tab-score{font:500 12px 'JetBrains Mono',monospace;padding:1px 6px;border-radius:6px;background:var(--accent-soft);color:var(--accent)}
+.ev-tab-t{min-width:0}
+@media (max-width:560px){
+  .ev-tabs{overflow-x:visible}
+  .ev-tabs .tab{flex:1 1 0;min-width:0;height:auto;min-height:44px;padding:6px 8px;align-items:flex-start;white-space:normal}
+  .ev-tabs .tab .ev-dot{margin-top:5px}
+  .ev-tab-t{display:flex;flex-direction:column;line-height:1.25;overflow:hidden}
+  .ev-tab-k{font-size:11px;text-transform:uppercase;letter-spacing:.03em}
+  .ev-tab-c{display:none}
+  .ev-tab-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+  .ev-tab-score{display:none}
+}
+/* blind: the other Advisor's marks while mine isn't final */
+.ev-hidden{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--muted)}
+.ev-tab-lock{color:var(--muted);display:inline-flex}
+/* the member's results: averages and word clouds */
+.ev-avg{display:flex;align-items:center;gap:10px;flex:0 0 300px}
+.ev-avg b{font-family:'JetBrains Mono',monospace;font-weight:500;color:var(--accent);min-width:28px}
+.ev-bar{position:relative;flex:1 1 auto;min-width:80px;height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}
+.ev-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--accent)}
+.ev-clouds{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+.ev-cloud-box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2)}
+.ev-cloud-box .label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-bottom:6px}
+.ev-cloud{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;justify-content:center}
+.ev-cw{color:var(--accent);line-height:1.2}
+@media (max-width:560px){ .ev-avg{flex:1 1 100%;width:100%} }
 
 /* ---- Hub v2: shell bits ---- */
 .preview-banner{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 16px;background:var(--pending);color:#fff;font-size:13px}
@@ -1142,6 +1174,60 @@ select.input.member-prog{width:auto;min-width:0;max-width:170px;height:32px;font
   .vmap-info{padding:12px 14px}
 }
 
+/* ---- campus map (n3-campusmap.js): the college's own map picture with venue pins ---- */
+.cmap{position:relative;--mh:460px;background:var(--surface-2);min-width:0}
+.cmap-scroll{overflow:auto;max-height:var(--mh);overscroll-behavior:contain}
+.cmap-in{position:relative;width:calc(min(100%, calc(var(--mh) * var(--ar))) * var(--z, 1));aspect-ratio:var(--ar);margin:0 auto}
+.cmap-in > img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+.cmap-wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:var(--muted);
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:28px 28px}
+.cmap-tools{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:6}
+.cmap-tools .btn{background:var(--surface);box-shadow:var(--shadow-sm);border:1px solid var(--line)}
+.cmap-tools .btn:disabled{opacity:.45}
+.cmap .vmap-note{z-index:5}
+.cmap-club{border-top:1px solid var(--line)}
+.cmap-box{--mh:240px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cmap-box .cmap-in{cursor:zoom-in}
+.cmap-pick{--mh:340px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cmap-pick .cmap-in{cursor:crosshair}
+.cmap-lb{--mh:min(68vh,760px);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cmap-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px 20px;border-top:1px solid var(--line)}
+.cmap-pick + .cmap-tabs,.field .cmap-tabs,.cmap-lb-body .cmap-tabs{padding:0 0 10px;border-top:0}
+.cmap-tab{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;max-width:100%}
+.cmap-tab span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cmap-tab.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.cmap-tab-n{font-size:11px;padding:0 6px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
+.cmap-tab.on .cmap-tab-n{background:var(--surface);color:var(--accent)}
+.cmap-miss{display:flex;gap:6px;align-items:flex-start;padding:10px 20px 14px;color:var(--ink-2);border-top:1px solid var(--line)}
+.cmap-miss svg{margin-top:2px;flex-shrink:0;color:var(--muted)}
+.cmap-pstatus{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:var(--ink-2)}
+.cmap-pstatus svg{color:var(--approved)}
+.cmap-lb-info{margin-top:10px;color:var(--ink-2);min-height:20px}
+.cmap-lb-info .ven-tips{margin-top:4px}
+.cmap-li{flex-wrap:wrap}
+.cmap-li .li-title{white-space:normal;overflow-wrap:anywhere}
+.cmap-thumb{width:64px;height:44px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--surface-2);display:grid;place-items:center;flex-shrink:0;color:var(--muted)}
+.cmap-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.cmap-manage .card-head{flex-wrap:wrap;gap:10px}
+.cmap-foot{margin:0;padding:10px 20px 14px;border-top:1px solid var(--line)}
+.cmap-prev{margin-bottom:8px}
+.cmap-prev-img{display:block;max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2)}
+.cmap-prev p{margin:6px 0 0}
+.cmap-busy{display:flex;align-items:center;gap:8px}
+.cmap-file{align-self:flex-start;cursor:pointer}
+@media (max-width:560px){
+  /* a phone at fit size: only the chosen pin is labelled, so labels don't pile up (zoom in to see them all) */
+  .cmap-fit.cmap-club .cmap-pin:not(.on) .vmap-lbl,.cmap-fit.cmap-pick .cmap-pin:not(.drop) .vmap-lbl{display:none}
+  .cmap-li .li-sub{white-space:normal}
+  .cmap-club{--mh:340px}
+  .cmap-box{--mh:200px}
+  .cmap-pick{--mh:280px}
+  .cmap-tabs{padding:10px 14px}
+  .cmap-miss{padding:10px 14px 12px}
+  .cmap-li .li-side{width:100%;justify-content:flex-start;padding-left:76px}
+  .cmap-foot{padding:10px 14px 12px}
+}
+
 /* ---------- new term: carry over, handover (p-term.js); finished documents (q-docshare.js) ---------- */
 .sec-h{font-size:15px;font-weight:700;margin:22px 0 10px;color:var(--ink-2)}
 .carry-row{align-items:flex-start}
@@ -1301,7 +1387,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '30 Oct 2026 · 5';
+const HUB_VERSION = '4 Nov 2026 · 1';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -1755,7 +1841,7 @@ let watchers = [];
 let taskWatchers = {};
 let resolveSeq = 0;
 const hookData = () => (typeof HOOKS === 'undefined' ? {} : Object.fromEntries(Object.entries(HOOKS.data).map(([k, v]) => [k, typeof v === 'function' ? v() : v])));
-const emptyData = () => ({ members: [], pending: [], admins: [], activities: [], tasks: {}, meetings: [], documents: [], journal: [], evaluations: [], evalPrivate: [], memberLog: [], notifications: [], adminNotes: [], settings: null, accounts: null, evalItems: null, drive: null, google: null, adminSettings: null, ...hookData() });
+const emptyData = () => ({ members: [], pending: [], admins: [], activities: [], tasks: {}, meetings: [], documents: [], journal: [], evaluations: [], evalSummaries: [], evalPrivate: [], memberLog: [], notifications: [], adminNotes: [], settings: null, accounts: null, evalItems: null, drive: null, google: null, adminSettings: null, ...hookData() });
 S.data = emptyData();
 
 const isAdmin = () => !!S.me && S.me.type === 'admin';
@@ -1883,13 +1969,14 @@ function startWatchers() {
   wd('google', 'settings', 'google', { quiet: true });   // Drive keys from Club settings
   w('notifications', 'notifications', [['to', '==', me.uid]], { quiet: true });
   if (me.type === 'admin') {
-    w('pending', 'pendingMembers'); w('admins', 'admins'); w('evaluations', 'evaluations'); w('evalPrivate', 'evalPrivate', null, { quiet: true }); w('memberLog', 'memberLog');
+    w('pending', 'pendingMembers'); w('admins', 'admins'); w('evaluations', 'evaluations'); w('evalSummaries', 'evalSummary', null, { quiet: true }); w('evalPrivate', 'evalPrivate', null, { quiet: true }); w('memberLog', 'memberLog');
     w('adminNotes', 'notifications', [['to', '==', 'admins']], { quiet: true });
     wd('evalItems', 'settings', 'evalItems', { quiet: true });
     wd('adminSettings', 'settings', 'admin', { quiet: true });
     watchers.push(Backend.watchDoc('admins', me.uid, (d) => { if (!d && S.boot === 'app' && !S.viewAs) revoke(); else if (d && d.name && d.name !== (S.realMe || S.me).name) { (S.realMe || S.me).name = d.name; scheduleRender(); } }));
   } else {
-    w('evaluations', 'evaluations', [['memberUid', '==', me.uid], ['status', '==', 'published']], { quiet: true });
+    // Members never read the evaluations themselves: only their averaged results (evalSummary).
+    w('evalSummaries', 'evalSummary', [['memberUid', '==', me.uid]], { quiet: true });
     watchers.push(Backend.watchDoc('members', me.uid, (d) => {
       if (!d) { if (S.boot === 'app') revoke(); return; }
       if (d.role !== S.me.role || d.name !== S.me.name) { S.me.role = d.role; S.me.name = d.name; toast('Your committee position is now ' + d.role); scheduleRender(); }
@@ -4245,8 +4332,11 @@ function downloadJSON(obj, filename) {
    write it, publish it when it's ready and the member sees it then, so the two
    can reach the member at different times. Private to the Advisors until
    published; the member's copy leaves out the recommendation.
-     evaluations/{id}    the member-visible part (the member reads it once published);
-                         by = the Advisor who writes it (older ones without it are shared)
+     evaluations/{id}    one Advisor's evaluation (Advisors only); by = the Advisor who writes it
+                         (older ones without it are shared). Each Advisor sees the other's marks
+                         only once their own evaluation of that person is final (unbiased).
+     evalSummary/{term__uid}  what the member reads: the average of the published evaluations and
+                         their feedback as word counts (a word cloud), never which Advisor wrote what
      evalPrivate/{id}    recommendation + note, same id (Advisors only)
      settings/evalItems  the evaluation items (Advisors only)
    ===================================================================== */
@@ -4282,7 +4372,13 @@ const EV_MAX_ITEMS = 60;
 const EV_STATUS = { draft: ['chip-pending', 'Draft'], final: ['chip-accent', 'Final'], published: ['chip-published', 'Published'] };
 // Whose evaluation it is: its Advisor (by), or for one from before per-Advisor evaluations, the Advisor named
 // under Evaluated by. Without either it's shared: any Advisor may work on it, as before.
-const evAdvisors = () => arr(S.data.admins).map(a => ({ uid: a.id || a.uid, name: str(a.name) || str(a.email) })).filter(a => a.uid);
+const evAdvisors = () => arr(S.data.admins).map(a => ({ uid: a.id || a.uid, name: str(a.name) || str(a.email), email: str(a.email).toLowerCase() })).filter(a => a.uid);
+// Advisor 1 and Advisor 2: as named in Club settings, else in the order of the Advisors' emails in the setup.
+function evAdvisorOrder() {
+  const s = S.data.settings || {}, emails = typeof ADMIN_EMAILS !== 'undefined' ? ADMIN_EMAILS.map(e => str(e).toLowerCase()) : [];
+  const rank = (a) => { const k = nameKey(a.name); if (k && k === nameKey(s.advisorName)) return 0; if (k && k === nameKey(s.advisor2Name)) return 1; const i = emails.indexOf(a.email); return i >= 0 ? 2 + i : 50; };
+  return evAdvisors().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
 function evOwner(e) {
   if (!e) return '';
   if (str(e.by)) return e.by;
@@ -4292,6 +4388,14 @@ function evOwner(e) {
 }
 const evOwnerName = (e) => !e ? '' : str(e.byName) || str(e.evaluator) || ((evAdvisors().find(a => a.uid === evOwner(e)) || {}).name || 'An Advisor');
 const evMine = (e) => !!e && !!S.me && (!evOwner(e) || evOwner(e) === S.me.uid);
+// Unbiased: another Advisor's marks and comments stay hidden from me until my own evaluation of that person is final.
+function evBlind(e) {
+  if (!e || !S.me || evMine(e)) return false;
+  const mine = S.data.evaluations.find(x => x.term === e.term && evOwner(x) === S.me.uid
+    && (e.memberUid ? x.memberUid === e.memberUid : !x.memberUid && nameKey(x.memberName) === nameKey(e.memberName)));
+  return !(mine && evLocked(mine));
+}
+const evShowScore = (e) => !!e && typeof e.overall === 'number' && !evBlind(e) && (evMine(e) || evLocked(e));
 const evStatusChip = (e) => { const s = e ? EV_STATUS[e.status] || EV_STATUS.draft : ['chip-draft', 'Not started']; return `<span class="chip ${s[0]}">${s[1]}</span>`; };
 // Final and published evaluations are locked: they keep the items and attendance they were finished with.
 const evLocked = (e) => !!e && (e.status === 'final' || e.status === 'published');
@@ -4413,7 +4517,7 @@ function renderEvalList() {
   const done = mine.filter(evLocked);
   const scored = done.filter(e => typeof e.overall === 'number');
   const avg = scored.length ? Math.round(scored.reduce((a, e) => a + e.overall, 0) / scored.length * 10) / 10 : null;
-  const slot = (e, label, btn) => `<div class="ev-slot"><span class="ev-who">${esc(label)}</span>${e && typeof e.overall === 'number' ? `<span class="ev-score" title="${esc(evalBand(e.overall))}">${e.overall.toFixed(1)}</span>` : ''}${evStatusChip(e)}${btn}</div>`;
+  const slot = (e, label, btn) => `<div class="ev-slot"><span class="ev-who">${esc(label)}</span>${evShowScore(e) ? `<span class="ev-score" title="${esc(evalBand(e.overall))}">${e.overall.toFixed(1)}</span>` : e && evBlind(e) ? `<span class="ev-hidden" title="Hidden until your own evaluation is final">${ic('lock', 12)} hidden</span>` : ''}${evStatusChip(e)}${btn}</div>`;
   const row = (p) => {
     const e = mineOf(p), first = e || p.list[0];
     const att = first ? evalAtt(first) : evAttendance(p.uid, p.name, term), flags = evAttFlags(att);
@@ -4434,7 +4538,7 @@ function renderEvalList() {
   const pastBar = term && !isCur ? `<div class="notice info" style="margin-bottom:16px">${ic('clock', 17)}<div><b>Earlier term (past record).</b> Add the people to record for ${esc(term)}. Someone on the committee now can see your evaluation once you publish it; a name-only record, for someone who has left, stays with the Advisors and is never published.
       <div class="row row-wrap" style="margin-top:10px"><button class="btn btn-primary btn-sm" data-act="ev-past-member">${ic('userPlus', 14)} Someone on the committee now</button><button class="btn btn-ghost btn-sm" data-act="ev-past-name">${ic('user', 14)} Someone who has left</button></div></div></div>` : '';
   const theirStats = others.map(a => { const l = evs.filter(e => evOwner(e) === a.uid); return `<div><div class="label">${esc(a.name)}</div><div class="ev-big" style="font-size:22px">${l.filter(evLocked).length} <span class="muted" style="font-size:15px">finished · ${l.filter(e => e.status === 'published').length} published</span></div></div>`; }).join('');
-  return pageHead('Evaluations', 'Each Advisor rates each committee member for the term, 1 to 5 on each item, and publishes their own evaluation when it’s ready. The member sees each one once it’s published, so the two can arrive at different times; never your recommendation.',
+  return pageHead('Evaluations', 'Each Advisor rates each committee member for the term, 1 to 5 on each item, and publishes their own evaluation when it’s ready. You see the other Advisor’s marks once your own is final. The member sees the average of the published evaluations and the comments as word clouds, never which Advisor wrote what or your recommendation.',
     `<button class="btn btn-ghost" data-act="nav" data-view="evalitems">${ic('list', 16)} Evaluation items</button><button class="btn btn-ghost" data-act="ev-summary" ${evs.length ? '' : 'disabled'}>${ic('printer', 16)} Term summary</button>`) + `
     ${!term ? `<div class="notice" style="margin-bottom:16px">${ic('alert', 17)}<div><b>No term set yet.</b> The term is set when you import the committee sheet. <button class="link-btn" data-act="nav" data-view="members">Go to Manage members</button></div></div>` : ''}
     ${isCur && !S.data.members.length ? `<div class="notice info" style="margin-bottom:16px">${ic('users', 17)}<div><b>No one on the committee yet.</b> People appear here once they’ve joined the Hub. <button class="link-btn" data-act="nav" data-view="members">Go to Manage members</button></div></div>` : ''}
@@ -4467,9 +4571,55 @@ function evDirty() {
   if (b) { b.classList.remove('btn-ghost'); b.classList.add('btn-primary'); b.innerHTML = `${ic('check', 16)} ${esc(b.dataset.evSave || 'Save changes')}`; }
 }
 
+// The same person's evaluations for the same term (one per Advisor).
+const evSiblings = (e) => S.data.evaluations.filter(x => x.term === e.term && (e.memberUid ? x.memberUid === e.memberUid : !x.memberUid && nameKey(x.memberName) === nameKey(e.memberName)));
+// One tab per Advisor (Advisor 1, Advisor 2), each with that Advisor's evaluation or none yet; an older shared one gets its own tab.
+function evTabs(e) {
+  const sib = evSiblings(e), used = new Set();
+  const tabs = evAdvisorOrder().map((a, i) => { const x = sib.find(y => !used.has(y.id) && evOwner(y) === a.uid) || null; if (x) used.add(x.id); return { key: a.uid, n: i + 1, name: a.name, ev: x, me: !!S.me && a.uid === S.me.uid }; });
+  sib.filter(x => !used.has(x.id)).forEach(x => tabs.push({ key: 'x:' + x.id, n: 0, name: evOwnerName(x) || 'Shared', ev: x, me: evMine(x) }));
+  return tabs;
+}
+// "Advisor 1: Dr. Aminah Yusof" on one line; on a phone two short lines.
+const evTabLabel = (t, dot) => `<span class="ev-dot ${dot}" aria-hidden="true"></span><span class="ev-tab-t">${t.n ? `<span class="ev-tab-k">Advisor ${t.n}<span class="ev-tab-c">:</span></span> ` : ''}<span class="ev-tab-n">${esc(t.name)}${t.me ? ' (you)' : ''}</span></span>`;
+const evDot = (x) => !x ? 'none' : x.status === 'published' ? 'pub' : x.status === 'final' ? 'fin' : 'dft';
+function evTabsHtml(tabs, cur) {
+  return `<div class="tabs ev-tabs" role="tablist" aria-label="Evaluations by Advisor">${tabs.map(t => `<button class="tab ${t.key === cur ? 'on' : ''}" role="tab" aria-selected="${t.key === cur}" data-act="ev-tab" data-key="${esc(t.key)}">${evTabLabel(t, evDot(t.ev))}${t.ev && evLocked(t.ev) && evShowScore(t.ev) ? ` <span class="ev-tab-score">${t.ev.overall.toFixed(1)}</span>` : t.ev && evBlind(t.ev) ? ` <span class="ev-tab-lock">${ic('lock', 12)}</span>` : ''}</button>`).join('')}</div>`;
+}
+// Another Advisor's evaluation while mine isn't final: its status only, so mine stays my own view.
+function renderEvalBlind(e) {
+  const m = memberByUid(e.memberUid), tabs = evTabs(e), mine = tabs.find(t => t.me);
+  return `
+  <div class="doc-top"><button class="link-btn small" data-act="nav" data-view="evaluations">${ic('chevL', 14)} Evaluations</button></div>
+  <div class="page-head" style="margin-bottom:14px"><div style="min-width:0">
+    <div class="row row-wrap" style="gap:8px;margin-bottom:6px"><span class="kind-tag">Term ${esc(e.term)}</span><span class="kind-tag">${esc(evOwnerName(e))}</span>${evStatusChip(e)}</div>
+    <h1>${esc(e.memberName)}</h1>
+    <p style="overflow-wrap:anywhere">${esc(e.memberRole)}${evNameOnly(e) ? ' · name only' : m ? '' : ' · not on the committee now'}</p>
+  </div></div>
+  ${evTabsHtml(tabs, (tabs.find(t => t.ev && t.ev.id === e.id) || {}).key)}
+  <div class="card ev-blind">${emptyState('lock', `${esc(evOwnerName(e))}’s marks are hidden for now`, `So each evaluation is your own, you see ${esc(callName(evOwnerName(e)))}’s ratings and comments once your own evaluation of ${esc(e.memberName)} is marked final.`)}
+    ${mine ? `<div class="card-body" style="text-align:center;padding-top:0"><button class="btn btn-primary" data-act="ev-tab" data-key="${esc(mine.key)}">${mine.ev ? 'Go to my evaluation' : ic('plus', 16) + ' Start my evaluation'}</button></div>` : ''}</div>`;
+}
+// A tab with no evaluation from that Advisor yet: who it is, and (for me) a way to start.
+function renderEvalEmptyTab(anchor, tab) {
+  const m = memberByUid(anchor.memberUid);
+  return `
+  <div class="doc-top"><button class="link-btn small" data-act="nav" data-view="evaluations">${ic('chevL', 14)} Evaluations</button></div>
+  <div class="page-head" style="margin-bottom:14px"><div style="min-width:0">
+    <div class="row row-wrap" style="gap:8px;margin-bottom:6px"><span class="kind-tag">Term ${esc(anchor.term)}</span>${evStatusChip(null)}</div>
+    <h1>${esc(anchor.memberName)}</h1>
+    <p style="overflow-wrap:anywhere">${esc(anchor.memberRole)}${evNameOnly(anchor) ? ' · name only' : m ? '' : ' · not on the committee now'}</p>
+  </div></div>
+  ${evTabsHtml(evTabs(anchor), tab.key)}
+  <div class="card">${emptyState('star', tab.me ? 'You haven’t started your evaluation yet' : `${esc(tab.name)} hasn’t started an evaluation yet`,
+    tab.me ? `Your evaluation of ${esc(anchor.memberName)} for ${esc(anchor.term)} is your own: you publish it when it’s ready.` : `Each Advisor writes and publishes their own. ${esc(anchor.memberName)} sees the average of the published ones, never who gave which marks.`)}
+    ${tab.me ? `<div class="card-body" style="text-align:center;padding-top:0"><button class="btn btn-primary" data-act="ev-tab-start">${ic('plus', 16)} Start my evaluation</button></div>` : ''}</div>`;
+}
 function renderEvalPage() {
   const e = S.ev && evalById(S.ev.id);
   if (!e) { S.ev = null; S.view = 'evaluations'; return renderEvalList(); }
+  if (S.ev.empty) { const t = evTabs(e).find(x => x.key === S.ev.empty && !x.ev); if (t) return renderEvalEmptyTab(e, t); S.ev.empty = null; }
+  if (evBlind(e)) return renderEvalBlind(e);
   if (!S.ev.dirty) { S.ev.draft = clone(e); S.ev.privDraft = evPrivDraft(e.id); S.ev.base = e.updatedAt || 0; }
   const own = evMine(e);
   const locked = evLocked(e) || !own, ed = !locked;
@@ -4491,8 +4641,7 @@ function renderEvalPage() {
     acts.push(`<button class="btn btn-ghost" data-act="ev-draft">${ic('edit', 16)} Edit again</button>`);
     if (!nameOnly) acts.push(`<button class="btn btn-approve" data-act="ev-publish">${ic('send', 16)} Publish to member</button>`);
   } else acts.push(`<button class="btn btn-ghost" data-act="ev-unpublish">${ic('undo', 16)} Unpublish</button>`);
-  // The same member's evaluation by the other Advisor (or mine, when viewing theirs).
-  const twins = evalsFor(e.term, e.memberUid).filter(x => x.id !== e.id && (e.memberUid || nameKey(x.memberName) === nameKey(e.memberName)));
+  const tabs = evTabs(e), curTab = (tabs.find(t => t.ev && t.ev.id === e.id) || {}).key;
   const area = (k, label, o = {}) => ed
     ? `<div class="field full"><label for="ev_${k}">${label}</label><textarea class="input" id="ev_${k}" data-evbind="${k}" rows="${o.rows || 3}" maxlength="${o.max || 3000}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}>${esc(str(D[k]))}</textarea></div>`
     : `<div class="field full"><span class="label">${label}</span><div class="ro-val prose-ro">${str(D[k]) ? esc(D[k]) : '<span class="muted">—</span>'}</div></div>`;
@@ -4503,20 +4652,20 @@ function renderEvalPage() {
   const statusNote = !own ? ownerNote : nameOnly
     ? `<div class="notice info" style="margin-bottom:14px">${ic('lock', 17)}<div><b>Name-only record</b> for someone no longer on the committee (term ${esc(e.term)}). It stays with the Advisors and can’t be published.${e.status === 'final' ? ' Final: locked, and prints without the DRAFT watermark.' : ''}</div></div>`
     : e.status === 'final'
-    ? `<div class="notice info" style="margin-bottom:14px">${ic('lock', 17)}<div><b>Final.</b> Locked, and prints without the DRAFT watermark. Press <b>Publish to member</b> when you’re ready for ${esc(e.memberName)} to see your evaluation in the Hub; it doesn’t wait for the other Advisor’s. Or <b>Edit again</b> to change it.</div></div>`
+    ? `<div class="notice info" style="margin-bottom:14px">${ic('lock', 17)}<div><b>Final.</b> Locked, and prints without the DRAFT watermark. Press <b>Publish to member</b> when you’re ready; it doesn’t wait for the other Advisor’s. ${esc(e.memberName)} sees the <b>average</b> of the published evaluations and the comments as a word cloud, never which Advisor wrote what. Or <b>Edit again</b> to change it.</div></div>`
     : e.status === 'published'
-      ? `<div class="notice info" style="margin-bottom:14px">${ic('check', 17)}<div><b>Published to ${esc(e.memberName)}${e.publishedAt ? ` on ${esc(fmtStamp(e.publishedAt))}` : ''}.</b> They see your evaluation in the Hub: the ratings and comments, but not your recommendation. Unpublish it first to make changes.</div></div>`
+      ? `<div class="notice info" style="margin-bottom:14px">${ic('check', 17)}<div><b>Published to ${esc(e.memberName)}${e.publishedAt ? ` on ${esc(fmtStamp(e.publishedAt))}` : ''}.</b> It counts in the average they see (with the comments as a word cloud, without your name or recommendation). Unpublish it first to make changes.</div></div>`
       : '';
-  const twinNote = twins.length ? `<div class="notice info ev-twins" style="margin-bottom:14px">${ic('users', 17)}<div>${twins.map(x => `<div class="row row-wrap" style="gap:8px;align-items:center"><span>${evMine(x) ? 'Your evaluation' : esc(evOwnerName(x)) + '’s evaluation'} of ${esc(x.memberName)}:</span>${evStatusChip(x)}${typeof x.overall === 'number' ? `<span class="ev-score">${x.overall.toFixed(1)}</span>` : ''}<button class="btn btn-ghost btn-sm" data-act="ev-open" data-id="${esc(x.id)}">${evMine(x) ? 'Open' : 'View'}</button></div>`).join('')}</div></div>` : '';
   const privBtn = locked && own ? `<div style="margin-top:12px"><button class="btn ${S.ev.dirty ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="ev-save" data-ev-save="Save recommendation">${ic('check', 14)} ${S.ev.dirty ? 'Save recommendation' : 'Saved'}</button></div>` : '';
   return `
   <div class="doc-top"><button class="link-btn small" data-act="nav" data-view="evaluations">${ic('chevL', 14)} Evaluations</button></div>
   <div class="page-head" style="margin-bottom:14px"><div style="min-width:0">
-    <div class="row row-wrap" style="gap:8px;margin-bottom:6px"><span class="kind-tag">Term ${esc(e.term)}</span>${evStatusChip(e)}</div>
+    <div class="row row-wrap" style="gap:8px;margin-bottom:6px"><span class="kind-tag">Term ${esc(e.term)}</span>${own ? '' : `<span class="kind-tag">${esc(evOwnerName(e))}</span>`}${evStatusChip(e)}</div>
     <h1>${esc(D.memberName)}</h1>
     <p style="overflow-wrap:anywhere">${esc(D.memberRole)}${D.memberEmail ? ' · ' + esc(D.memberEmail) : ''}${nameOnly ? ' · name only' : m ? '' : ' · not on the committee now'}${past ? ' · earlier term' : ''} · last saved ${esc(fmtStamp(e.updatedAt))}</p>
   </div><div class="page-actions">${acts.join('')}</div></div>
-  ${statusNote}${twinNote}
+  ${tabs.length > 1 ? evTabsHtml(tabs, curTab) : ''}
+  ${statusNote}
   ${moved ? `<div class="notice" style="margin-bottom:14px">${ic('alert', 17)}<div>The committee list now has <b>${esc(m.name)}</b> as <b>${esc(m.role)}</b>. This evaluation uses ${esc(D.memberName)}, ${esc(D.memberRole)}. <button class="link-btn" data-act="ev-sync">Use the committee list</button></div></div>` : ''}
   <div class="stack doc-form">
   <section class="card doc-sec"><div class="card-head"><div><h3>Attendance</h3><div class="sub">${att.saved ? 'As it was when marked final. ' : ''}Committee meetings in the Hub’s minutes${att.since ? ` from ${esc(longDate(att.since))}` : ''}${att.until ? ` to before ${esc(longDate(att.until))}` : ''}</div></div></div>
@@ -4645,7 +4794,8 @@ function evalSummaryHTML(term) {
   const sheet = `<div class="ev-head"><div class="b">${esc(CLUB_FULL.toUpperCase())}</div><div>${esc(COLLEGE_NAME)}</div></div>
     <h1 class="t" style="text-align:center;margin:4mm 0 5mm">COMMITTEE EVALUATION SUMMARY, TERM ${esc(term)}</h1>
     <table class="sum"><thead><tr><th class="c">No.</th><th style="width:30mm">Name</th><th style="width:25mm">Position</th><th style="width:26mm">Advisor</th>${common.map(i => `<th class="c">${esc(i.label)}</th>`).join('')}<th class="c">Position duties</th><th class="c">Overall</th><th style="width:25mm">Rating</th><th>Attendance</th><th style="width:38mm">Recommendation</th><th class="c">Status</th></tr></thead>
-    <tbody>${evs.map((e, n) => { const a = evalAtt(e); return `<tr><td class="c">${n + 1}</td><td><b>${esc(e.memberName)}</b></td><td>${esc(e.memberRole)}</td><td>${esc(evOwnerName(e))}</td>${common.map(i => `<td class="c">${sc(e, i.id)}</td>`).join('')}<td class="c">${posAvg(e)}</td><td class="c"><b>${typeof e.overall === 'number' ? e.overall.toFixed(1) : '–'}</b></td><td>${esc(evalBand(e.overall))}</td><td>${a.total ? `${a.present}/${a.total}` : '–'}${a.maxRun >= 3 ? ' *' : ''}</td><td>${esc(evRecLabel(evalPrivOf(e.id)))}</td><td class="c">${(EV_STATUS[e.status] || EV_STATUS.draft)[1]}</td></tr>`; }).join('')}</tbody></table>
+    <tbody>${evs.map((e, n) => { const a = evalAtt(e); if (evBlind(e)) return `<tr><td class="c">${n + 1}</td><td><b>${esc(e.memberName)}</b></td><td>${esc(e.memberRole)}</td><td>${esc(evOwnerName(e))}</td><td colspan="${common.length + 3}" class="c"><i>Hidden until your own evaluation of ${esc(e.memberName)} is final</i></td><td>${a.total ? `${a.present}/${a.total}` : '–'}${a.maxRun >= 3 ? ' *' : ''}</td><td>–</td><td class="c">${(EV_STATUS[e.status] || EV_STATUS.draft)[1]}</td></tr>`;
+      return `<tr><td class="c">${n + 1}</td><td><b>${esc(e.memberName)}</b></td><td>${esc(e.memberRole)}</td><td>${esc(evOwnerName(e))}</td>${common.map(i => `<td class="c">${sc(e, i.id)}</td>`).join('')}<td class="c">${posAvg(e)}</td><td class="c"><b>${typeof e.overall === 'number' ? e.overall.toFixed(1) : '–'}</b></td><td>${esc(evalBand(e.overall))}</td><td>${a.total ? `${a.present}/${a.total}` : '–'}${a.maxRun >= 3 ? ' *' : ''}</td><td>${esc(evRecLabel(evalPrivOf(e.id)))}</td><td class="c">${(EV_STATUS[e.status] || EV_STATUS.draft)[1]}</td></tr>`; }).join('')}</tbody></table>
     <p class="scale" style="margin-top:3mm">Ratings 1 to 5: 1 = ${EVAL_SCALE[1]}, 3 = ${EVAL_SCALE[3]}, 5 = ${EVAL_SCALE[5]}. Attendance = committee meetings present / recorded in minutes${evs.some(e => evalAtt(e).maxRun >= 3) ? '; * = 3 in a row absent without apology (Art. 7.3.3)' : ''}.${drafts ? ` ${drafts} evaluation${drafts === 1 ? ' is' : 's are'} still a draft.` : ''} Confidential.</p>
     <div class="signs" style="grid-template-columns:1fr;margin-top:8mm"><div><b>Prepared by:</b><div class="line"></div>${esc(S.me.name || str((S.data.settings || {}).advisorName) || '(Name)')}<br>Advisor of ${esc(CLUB_FULL)}<br>Date: ${esc(longDate(todayStr()))}</div></div>`;
   return printShell(`Evaluation summary - ${term}`, [sheet], { landscape: true, css: EV_CSS });
@@ -4654,10 +4804,15 @@ function evalSummaryHTML(term) {
 const evViewOf = (e) => evLocked(e) || !S.ev || S.ev.id !== e.id ? e : { ...e, ...S.ev.draft, id: e.id, status: e.status, items: [] };
 function openEvalPreview(copy = 'member') {
   const e = evalById(S.ev && S.ev.id); if (!e) return;
-  openPrintPreview(evalPrintHTML(evViewOf(e), copy === 'advisor' ? { advisor: true, priv: S.ev.privDraft } : {}), {
+  // The member's copy: what the member sees once this one is published, the average with the other published ones
+  // (theirs only once mine is final) and the comments as word clouds, without any Advisor's name.
+  const view = evViewOf(e);
+  const others = evSiblings(e).filter(x => x.id !== e.id && x.status === 'published' && !evBlind(x));
+  const sum = evBuildSummary([view, ...others], e);
+  openPrintPreview(copy === 'advisor' ? evalPrintHTML(view, { advisor: true, priv: S.ev.privDraft }) : evSummaryPrintHTML(sum, { watermark: !evLocked(e) }), {
     title: 'Preview',
-    top: `<div class="seg" role="tablist" style="margin-bottom:10px">${[['member', 'Member’s copy'], ['advisor', 'Advisor copy']].map(([k, l]) => `<button class="${copy === k ? 'on' : ''}" data-act="ev-copy" data-copy="${k}">${l}</button>`).join('')}</div>`,
-    note: copy === 'member' ? 'The member’s copy leaves out the attendance and your recommendation.' : 'The Advisor copy adds the attendance and your recommendation. Keep it private.',
+    top: `<div class="seg" role="tablist" style="margin-bottom:10px">${[['member', 'Member’s copy'], ['advisor', 'Your Advisor copy']].map(([k, l]) => `<button class="${copy === k ? 'on' : ''}" data-act="ev-copy" data-copy="${k}">${l}</button>`).join('')}</div>`,
+    note: copy === 'member' ? `What the member sees: the average of ${sum.n === 1 ? 'this evaluation' : `the ${sum.n} evaluations`} and the comments as word clouds, with no Advisor’s name, attendance or recommendation.` : 'Your own evaluation with the attendance and your recommendation. Keep it private.',
   });
 }
 const evLockedOfTerm = (term) => evSorted(S.data.evaluations.filter(e => e.term === term && evLocked(e)));
@@ -4666,57 +4821,147 @@ function openEvalSummary() {
   const n = evLockedOfTerm(term).length;
   openPrintPreview(evalSummaryHTML(term), {
     title: `Term summary, ${esc(term)}`,
-    top: n ? `<div class="row row-wrap" style="margin-bottom:10px"><button class="btn btn-subtle btn-sm" data-act="ev-all-copies">${ic('docs', 14)} All member copies instead (${n})</button></div>` : '',
+    top: n ? `<div class="row row-wrap" style="margin-bottom:10px"><button class="btn btn-subtle btn-sm" data-act="ev-all-copies">${ic('docs', 14)} Members’ copies instead</button></div>` : '',
     note: 'The summary includes your recommendations. Keep it private.',
   });
 }
 function openEvalAllCopies() {
   const term = evalTerm();
-  const list = evLockedOfTerm(term);
-  if (!list.length) return toast('Mark evaluations as final first.', true);
-  openPrintPreview(printShell(`Evaluations - ${term}`, list.map(e => evalSheet(e)), { css: EV_CSS }), {
+  // What each member sees: their published results. Left out while one of them is hidden from me (mine not final).
+  const groups = new Map();
+  S.data.evaluations.filter(e => e.term === term && e.status === 'published' && e.memberUid).forEach(e => { if (!groups.has(e.memberUid)) groups.set(e.memberUid, []); groups.get(e.memberUid).push(e); });
+  const all = [...groups.values()], ok = all.filter(l => !l.some(evBlind));
+  if (!ok.length) return toast(all.length ? 'Finish your own evaluations first: the other Advisor’s are hidden until then.' : 'Nothing published for this term yet.', true);
+  const sums = evSorted(ok.map(l => l[0])).map(e => evBuildSummary(groups.get(e.memberUid), e));
+  openPrintPreview(printShell(`Evaluations - ${term}`, sums.map(x => evSummarySheet(x)), { css: EV_CSS + EV_CLOUD_CSS }), {
     title: `Member copies, ${esc(term)}`,
     top: `<div class="row row-wrap" style="margin-bottom:10px"><button class="btn btn-subtle btn-sm" data-act="ev-summary">${ic('printer', 14)} Term summary instead</button></div>`,
-    note: `One page per member (${list.length}), final and published evaluations only. Print and hand each person their page.`,
+    note: `One page per member (${sums.length}): what they see in the Hub, the average of the published evaluations and the comments as word clouds.${all.length > ok.length ? ` ${all.length - ok.length} left out until your own evaluation of them is final.` : ''}`,
   });
 }
 
-/* ---------------- member: my evaluations ---------------- */
-// The signed-in member's published evaluations, newest first. (During an Advisor's preview,
-// the previewed person's.)
+/* ---------------- what the member sees: the average, and the comments as word clouds ---------------- */
+// evalSummary/{term__uid}: written by the Advisor who publishes or unpublishes, from all the published evaluations
+// of that member for that term. Members read only these, never the evaluations themselves.
+const EV_STOP = new Set(('a about above after again all also am an and any are as at be been before being below between both but by can could did do does doing done down during each even ever few for from further get gets getting give given go going got had has have having he her here hers him his how however i if in into is it its itself just keep keeps kept let lets like make makes making many may me might more most much must my need needs no nor not now of off often on once one only or other our out over own please quite rather really same she should so some still such than that the their them then there these they this those though through to too under until up upon us very was way we well were what when where which while who whom why will with within without would yet you your yours term club committee member members time times always sometimes things thing able will next also gave made did got lot lots bit try tried every everyone else ones two three').split(' '));
+function evWords(texts, skip) {
+  const n = new Map();
+  texts.forEach(t => (str(t).toLowerCase().replace(/[\u2018\u2019]/g, "'").match(/[a-z][a-z'-]*[a-z]/g) || []).forEach(w => {
+    if (/n't$/.test(w)) return;              // isn't, don't: not a word to show on its own
+    w = w.replace(/'.*$/, '');
+    if (w.length < 3 || EV_STOP.has(w) || skip.has(w)) return;
+    n.set(w, (n.get(w) || 0) + 1);
+  }));
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 40).map(([w, c]) => ({ w, n: c }));
+}
+const evSummaryId = (term, uid) => evalDocId(term, uid);
+const evHash = (t) => { let a = 0x811c9dc5, b = 0x01000193; for (const c of str(t)) { a = Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0; b = Math.imul(b ^ c.charCodeAt(0), 2246822519) >>> 0; } return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0'); };
+const evRound1 = (x) => Math.round(x * 10) / 10;
+// The member's results from some evaluations (published ones, or for a preview the open one too).
+function evBuildSummary(list, base) {
+  const items = new Map();
+  list.forEach(e => evItemsOf(e).forEach(it => {
+    if (!items.has(it.id)) items.set(it.id, { id: it.id, label: str(it.label).slice(0, 80), hint: str(it.hint).slice(0, 300), vals: [] });
+    const v = (e.scores || {})[it.id]; if (evIsRating(v)) items.get(it.id).vals.push(v);
+  }));
+  const ovs = list.map(e => typeof e.overall === 'number' ? e.overall : evalOverall(e.scores, evItemsOf(e)).avg).filter(x => typeof x === 'number');
+  const skip = new Set((str(base.memberName).toLowerCase().match(/[a-z]+/g) || []));
+  const latest = list.slice().sort((a, b) => num(b.publishedAt || b.updatedAt) - num(a.publishedAt || a.updatedAt))[0] || base;
+  return {
+    memberUid: str(base.memberUid), memberName: str(latest.memberName).slice(0, 80), memberRole: str(latest.memberRole).slice(0, 60), term: str(base.term).slice(0, 40), n: list.length,
+    items: [...items.values()].slice(0, EV_MAX_ITEMS).map(x => ({ id: x.id, label: x.label, hint: x.hint, avg: x.vals.length ? evRound1(x.vals.reduce((a, b) => a + b, 0) / x.vals.length) : null })),
+    overall: ovs.length ? evRound1(ovs.reduce((a, b) => a + b, 0) / ovs.length) : null,
+    clouds: { strengths: evWords(list.map(e => e.strengths), skip), improve: evWords(list.map(e => e.improvements), skip), comments: evWords(list.map(e => e.comments), skip) },
+    publishedAt: Math.min(...list.map(e => num(e.publishedAt) || now())), updatedAt: now(),
+    sig: evHash(list.map(e => `${e.id}:${num(e.publishedAt)}:${num(e.updatedAt)}`).sort().join('|')),   // which ones, as a hash: no Advisor ids
+  };
+}
+// The batch op that keeps a member's summary right after `e` is published, unpublished or deleted.
+function evSummaryOps(e, change, t) {
+  if (!e.memberUid || evNameOnly(e)) return [];
+  const list = evSiblings(e).filter(x => (x.id === e.id ? change === 'publish' : x.status === 'published'))
+    .map(x => (x.id === e.id ? { ...x, status: 'published', publishedAt: t, updatedAt: t } : x));
+  const id = evSummaryId(e.term, e.memberUid);
+  return list.length ? [{ op: 'set', col: 'evalSummary', id, data: evBuildSummary(list, e) }] : [{ op: 'delete', col: 'evalSummary', id }];
+}
+// Keep every member's summary in step with the published evaluations (also creates them for evaluations
+// published before summaries existed). Advisors, once per sign-in, when both lists have loaded.
+let evSyncAt = 0;
+HOOKS.afterRender.push(() => {
+  if (!S.me || !isAdmin() || S.viewAs || evSyncAt || !(S.loaded || {}).evaluations || !(S.loaded || {}).evalSummaries) return;
+  evSyncAt = Date.now();
+  const want = new Map();
+  S.data.evaluations.filter(e => e.status === 'published' && e.memberUid && !evNameOnly(e)).forEach(e => { const id = evSummaryId(e.term, e.memberUid); if (!want.has(id)) want.set(id, []); want.get(id).push(e); });
+  const have = new Map(arr(S.data.evalSummaries).map(x => [x.id, x]));
+  const ops = [];
+  want.forEach((list, id) => { const sum = evBuildSummary(list, list[0]); const cur = have.get(id); if (!cur || cur.sig !== sum.sig) ops.push({ op: 'set', col: 'evalSummary', id, data: cur && cur.publishedAt ? { ...sum, publishedAt: Math.min(cur.publishedAt, sum.publishedAt) } : sum }); });
+  have.forEach((x, id) => { if (!want.has(id)) ops.push({ op: 'delete', col: 'evalSummary', id }); });
+  if (ops.length) Backend.batch(ops.slice(0, 400)).catch(err => console.warn('evaluation summaries', err));
+});
+HOOKS.watch.push(() => { evSyncAt = 0; });
+
+// The signed-in member's results, newest term first. (During an Advisor's preview, the previewed person's.)
 function myEvals() {
   if (!S.me || isAdmin() || isCrew()) return [];
-  return S.data.evaluations.filter(e => e.memberUid === S.me.uid && e.status === 'published')
-    .sort((a, b) => str(b.term).localeCompare(str(a.term)) || (b.publishedAt || 0) - (a.publishedAt || 0));
+  return arr(S.data.evalSummaries).filter(x => x.memberUid === S.me.uid).sort((a, b) => str(b.term).localeCompare(str(a.term)));
 }
-function evMemberCard(e) {
-  const items = evItemsOf(e), sc = e.scores || {}, ov = evalOverall(sc, items);
-  const overall = typeof e.overall === 'number' ? e.overall : ov.avg;
-  const ro = (k, label) => `<div class="field full"><span class="label">${label}</span><div class="ro-val prose-ro">${str(e[k]).trim() ? esc(e[k]) : '<span class="muted">—</span>'}</div></div>`;
-  return `<div class="card">
-    <div class="card-head"><div style="min-width:0"><h3>Term ${esc(e.term)} · ${esc(evOwnerName(e))}</h3><div class="sub">${esc(e.memberRole)} · evaluated by ${esc(e.evaluator || evOwnerName(e))}${e.evalDate ? ' on ' + esc(longDate(e.evalDate)) : ''}${e.publishedAt ? ' · published ' + esc(fmtStamp(e.publishedAt)) : ''}</div></div>
-      <button class="btn btn-ghost btn-sm" data-act="ev-my-pdf" data-id="${esc(e.id)}">${ic('printer', 14)} PDF</button></div>
+const evItemAvgs = (x) => arr(x.items).filter(i => typeof i.avg === 'number');
+// A word cloud: bigger and darker the more often a word was used. Words only, in a fixed shuffled order.
+function evCloudHtml(words, o = {}) {
+  const list = arr(words).filter(x => x && str(x.w)); if (!list.length) return `<p class="small muted" style="margin:0">${esc(o.empty || 'No comments yet.')}</p>`;
+  const max = Math.max(...list.map(x => num(x.n))), min = Math.min(...list.map(x => num(x.n)));
+  const hash = (w) => [...w].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return `<div class="ev-cloud">${list.slice().sort((a, b) => hash(a.w) - hash(b.w)).map(x => {
+    const k = max === min ? 0.5 : (num(x.n) - min) / (max - min);
+    return `<span class="ev-cw" style="font-size:${(o.print ? 9 : 13) + k * (o.print ? 10 : 15)}${o.print ? 'pt' : 'px'};opacity:${(0.62 + k * 0.38).toFixed(2)};font-weight:${k > 0.55 ? 700 : k > 0.2 ? 600 : 500}" title="${esc(x.w)}${num(x.n) > 1 ? ` (${num(x.n)})` : ''}">${esc(x.w)}</span>`;
+  }).join('')}</div>`;
+}
+const EV_CLOUDS = [['strengths', 'What went well'], ['improve', 'What to work on'], ['comments', 'Advice and comments']];
+function evMemberCard(x) {
+  const items = arr(x.items), n = num(x.n);
+  return `<div class="card" data-my-ev="${esc(x.id || '')}">
+    <div class="card-head"><div style="min-width:0"><h3>Term ${esc(x.term)}</h3><div class="sub">${esc(x.memberRole)} · ${n > 1 ? `the average of ${n} Advisors’ evaluations` : 'from the Advisors'}${x.updatedAt ? ' · updated ' + esc(fmtStamp(x.updatedAt)) : ''}</div></div>
+      <button class="btn btn-ghost btn-sm" data-act="ev-my-pdf" data-id="${esc(x.id || '')}">${ic('printer', 14)} PDF</button></div>
     <div class="card-body">
-      <div class="ev-overall" style="margin-bottom:6px"><b>${evScore(overall)}</b><span>${esc(evalBand(overall)) || 'Overall'}<br><span class="muted">Overall, the average of ${items.length} items</span></span></div>
-      ${items.map((it, i) => { const v = sc[it.id]; return `<div class="ev-item"><div class="ev-q"><b>${i + 1}. ${esc(it.label)}</b>${it.hint ? `<div class="small muted">${esc(it.hint)}</div>` : ''}</div>
-        <div class="ev-rate" aria-label="${esc(it.label)}: ${evIsRating(v) ? v + ', ' + esc(EVAL_SCALE[v]) : 'not rated'}">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="ev-pill ${v === n ? 'on' : ''}" disabled aria-hidden="true">${n}</button>`).join('')}<span class="ev-word">${evIsRating(v) ? esc(EVAL_SCALE[v]) : 'Not rated'}</span></div></div>`; }).join('')}
-      <div class="form-grid" style="margin-top:14px">${ro('strengths', 'Strengths')}${ro('improvements', 'Areas to improve')}${ro('comments', 'Advisor’s comments')}</div>
+      <div class="ev-overall" style="margin-bottom:6px"><b>${evScore(x.overall)}</b><span>${esc(evalBand(x.overall)) || 'Overall'}<br><span class="muted">Overall, out of 5</span></span></div>
+      ${items.map((it, i) => `<div class="ev-item"><div class="ev-q"><b>${i + 1}. ${esc(it.label)}</b>${it.hint ? `<div class="small muted">${esc(it.hint)}</div>` : ''}</div>
+        <div class="ev-avg" aria-label="${esc(it.label)}: ${typeof it.avg === 'number' ? it.avg.toFixed(1) + ' out of 5' : 'not rated'}"><span class="ev-bar"><i style="width:${typeof it.avg === 'number' ? (it.avg / 5) * 100 : 0}%"></i></span><b>${typeof it.avg === 'number' ? it.avg.toFixed(1) : '–'}</b><span class="ev-word">${typeof it.avg === 'number' ? esc(evalBand(it.avg)) : 'Not rated'}</span></div></div>`).join('')}
+      <div class="ev-clouds">${EV_CLOUDS.map(([k, l]) => `<div class="ev-cloud-box"><div class="label">${l}</div>${evCloudHtml((x.clouds || {})[k], { empty: '—' })}</div>`).join('')}</div>
+      <p class="small muted" style="margin:12px 0 0">The Advisors’ comments, shown as the words they used most (bigger = used more often).</p>
     </div></div>`;
 }
 function renderMyEvals() {
   const list = myEvals();
-  return pageHead('My evaluations', 'Each Advisor’s evaluation of your work on the committee, per term. Each one shows up here when that Advisor publishes it. Only you and the Advisors can see them.') +
+  return pageHead('My evaluations', 'How the Advisors rated your work on the committee, per term: the average of their marks, and their comments as word clouds. Only you and the Advisors can see it.') +
     (list.length ? `<div class="stack">${list.map(evMemberCard).join('')}</div>`
-      : `<div class="card">${emptyState('star', 'No evaluations yet', 'When an Advisor publishes their evaluation of you for a term, it shows up here.')}</div>`);
+      : `<div class="card">${emptyState('star', 'No evaluations yet', 'Your evaluation for a term shows up here once the Advisors publish it.')}</div>`);
 }
-// Member dashboard, side column: the latest term's published evaluations (one per Advisor).
+// Member dashboard, side column: the latest term's overall average.
 function latestEvalCard() {
-  const list = myEvals(); if (!list.length) return '';
-  const term = list[0].term, now_ = list.filter(e => e.term === term);
-  const ov = (e) => typeof e.overall === 'number' ? e.overall : evalOverall(e.scores, evItemsOf(e)).avg;
-  return `<div class="card"><div class="card-head"><div><h3>Your evaluation${now_.length > 1 ? 's' : ''}</h3><div class="sub">Term ${esc(term)}</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="myevals">Open</button></div>
-    <div class="card-body stack" style="gap:10px">${now_.map(e => `<div class="ev-overall"><b>${evScore(ov(e))}</b><span>${esc(evalBand(ov(e))) || 'Overall'}<br><span class="muted">From ${esc(evOwnerName(e))}</span></span></div>`).join('')}</div></div>`;
+  const x = myEvals()[0]; if (!x) return '';
+  return `<div class="card"><div class="card-head"><div><h3>Your evaluation</h3><div class="sub">Term ${esc(x.term)}</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="myevals">Open</button></div>
+    <div class="card-body"><div class="ev-overall"><b>${evScore(x.overall)}</b><span>${esc(evalBand(x.overall)) || 'Overall'}<br><span class="muted">Overall, out of 5</span></span></div></div></div>`;
 }
+// The member's copy as a printed page: the averages and the word clouds, no Advisor names.
+const EV_CLOUD_CSS = `.ev-cloud { display: flex; flex-wrap: wrap; gap: 2pt 8pt; align-items: baseline; justify-content: center; padding: 3pt 0; }
+.ev-cw { line-height: 1.15; color: #222; } td.cl { padding: 5pt 6pt !important; }`;
+function evSummarySheet(x) {
+  const items = arr(x.items);
+  return `<div><div class="ev-head"><div class="b">${esc(CLUB_FULL.toUpperCase())}</div><div>${esc(COLLEGE_NAME)}</div></div>
+    <h1 class="t ev">COMMITTEE MEMBER EVALUATION</h1>
+    <table class="f ev"><colgroup><col style="width:16%"><col style="width:36%"><col style="width:13%"><col></colgroup>
+      <tr><td class="b">Name</td><td>${esc(x.memberName)}</td><td class="b">Term</td><td>${esc(x.term)}</td></tr>
+      <tr><td class="b">Position</td><td>${esc(x.memberRole)}</td><td class="b">Based on</td><td>${num(x.n) > 1 ? `${num(x.n)} Advisors’ evaluations (average)` : 'the Advisors’ evaluation'}</td></tr></table>
+    <p class="scale">Average rating: 1 = ${EVAL_SCALE[1]} · 2 = ${EVAL_SCALE[2]} · 3 = ${EVAL_SCALE[3]} · 4 = ${EVAL_SCALE[4]} · 5 = ${EVAL_SCALE[5]}</p>
+    <table class="f ev"><tr><th class="b c" style="width:9mm">No.</th><th class="b">Item</th><th class="b c" style="width:20mm">Average</th></tr>
+      ${items.map((it, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(it.label)}</b>${it.hint ? `<div class="hint">${esc(it.hint)}</div>` : ''}</td><td class="c big" style="vertical-align:middle">${typeof it.avg === 'number' ? it.avg.toFixed(1) : ''}</td></tr>`).join('')}
+      <tr><td colspan="2" class="r"><b>Overall</b>${typeof x.overall === 'number' ? `: ${esc(evalBand(x.overall))}` : ''}</td><td class="c big">${typeof x.overall === 'number' ? x.overall.toFixed(1) : ''}</td></tr></table>
+    <table class="f ev cm">${EV_CLOUDS.map(([k, l]) => `<tr><td class="lb">${l}</td><td class="cl">${evCloudHtml((x.clouds || {})[k], { print: true, empty: '—' })}</td></tr>`).join('')}</table>
+    <p class="scale" style="margin-top:2mm">The Advisors’ comments, shown as the words they used most (bigger = used more often).</p>
+    <div class="signs" style="margin-top:5mm"><div><b>Evaluated by:</b><div class="line"></div>The Advisors of ${esc(CLUB_FULL)}<br>Date: ${x.updatedAt ? esc(longDate(toDateStr(new Date(x.updatedAt)))) : '______________'}</div>
+      <div><b>Acknowledged by:</b><div class="line"></div>${esc(x.memberName)}<br>${esc(x.memberRole)}<br>Date: ______________</div></div></div>`;
+}
+const evSummaryPrintHTML = (x, o = {}) => printShell(`Evaluation - ${x.memberName} - ${x.term}`, [evSummarySheet(x)], { watermark: !!o.watermark, css: EV_CSS + EV_CLOUD_CSS });
 
 /* ---------------- evaluation items (criteria) ---------------- */
 function evItemsState() {
@@ -4760,6 +5005,24 @@ function renderEvalItems() {
 /* ---------------- wiring ---------------- */
 Object.assign(ACTS, {
   'ev-open': (dd) => openEval(dd.id),
+  // Switch between the Advisors' evaluations of the same person (unsaved changes are asked about first).
+  async 'ev-tab'(dd) {
+    const e = S.ev && evalById(S.ev.id); if (!e) return;
+    const t = evTabs(e).find(x => x.key === dd.key); if (!t) return;
+    if ((t.ev && t.ev.id === e.id && !S.ev.empty) || (!t.ev && S.ev.empty === t.key)) return;
+    if (S.ev.dirty && !(await confirmDialog({ title: 'Leave without saving?', body: 'Your changes to this evaluation aren’t saved yet.', confirm: 'Leave', danger: true }))) return;
+    const y = window.scrollY;
+    if (t.ev) { openEval(t.ev.id); window.scrollTo(0, Math.min(y, 120)); return; }
+    S.ev = { ...S.ev, dirty: false, empty: t.key }; render();
+  },
+  async 'ev-tab-start'(dd, el) {
+    const e = S.ev && evalById(S.ev.id); if (!e) return;
+    if (evSiblings(e).some(x => evOwner(x) === S.me.uid)) return openEval(evSiblings(e).find(x => evOwner(x) === S.me.uid).id);
+    S.evTerm = e.term;
+    const m = e.memberUid ? memberByUid(e.memberUid) : null;
+    if (m && e.term === evCurrentTerm()) return ACTS['ev-start']({ uid: m.id }, el);
+    return ACTS['ev-start-past']({ uid: e.memberUid, name: e.memberName, role: e.memberRole }, el);
+  },
   async 'ev-start'(dd, el) {
     const m = memberByUid(dd.uid), term = evalTerm();
     if (!m || !term) return toast('That person is no longer on the committee list.', true);
@@ -4817,30 +5080,32 @@ Object.assign(ACTS, {
     if (!evMine(e)) return toast('Only its Advisor can publish it.', true);
     if (evNameOnly(e)) return toast('A name-only record can’t be published.', true);
     const onList = !!memberByUid(e.memberUid);
-    const other = evalsFor(e.term, e.memberUid).find(x => x.id !== e.id && !evMine(x));
-    const ok = await confirmDialog({ title: 'Publish to the member?', body: `<b>${esc(e.memberName)}</b> gets a notification and can then see your evaluation in the Hub: the ratings and comments, not your recommendation.${other ? ` ${esc(evOwnerName(other))}’s evaluation ${other.status === 'published' ? 'is already published' : 'reaches them when they publish it'}.` : ''}${onList ? '' : ' They’re not on the committee list now, so they may not be able to sign in to see it.'}`, confirm: 'Publish' });
+    const others = evSiblings(e).filter(x => x.id !== e.id && x.status === 'published');
+    const ok = await confirmDialog({ title: 'Publish to the member?', body: `<b>${esc(e.memberName)}</b> gets a notification. They see the <b>average</b> of the published evaluations${others.length ? ` (yours and ${others.length === 1 ? 'the other one already published' : `${others.length} others`})` : ' (only yours so far; it updates when the other Advisor publishes)'} and the comments as word clouds, never which Advisor wrote what, and never your recommendation.${onList ? '' : ' They’re not on the committee list now, so they may not be able to sign in to see it.'}`, confirm: 'Publish' });
     if (!ok) return;
     const t = now();
+    // The notification doesn't say which Advisor published it.
+    const tell = noteOps(e.memberUid, others.length ? `Your evaluation for ${e.term} has been updated` : `Your evaluation for ${e.term} is ready`, '', { view: 'myevals' }).map(o => ({ ...o, data: { ...o.data, from: { ...o.data.from, name: 'The Advisors' } } }));
     const ops = [{ op: 'update', col: 'evaluations', id: e.id, data: { status: 'published', publishedAt: t, updatedAt: t } },
-      ...(S.ev && S.ev.dirty ? [evPrivOp(e.id)] : []),
-      ...noteOps(e.memberUid, `${evOwnerName(e)}’s evaluation for ${e.term} is ready`, '', { view: 'myevals' })];
+      ...evSummaryOps(e, 'publish', t), ...(S.ev && S.ev.dirty ? [evPrivOp(e.id)] : []), ...tell];
     await withBusy(el, async () => { try { await Backend.batch(ops); if (S.ev) S.ev.dirty = false; toast(`Published to ${e.memberName}`); render(); } catch (err) { toast(friendlyError(err), true); } });
   },
   async 'ev-unpublish'(dd, el) {
     const e = evalById(S.ev && S.ev.id); if (!e || e.status !== 'published') return;
     if (!evMine(e)) return toast('Only its Advisor can unpublish it.', true);
-    const ok = await confirmDialog({ title: 'Unpublish this evaluation?', body: `${esc(e.memberName)} will no longer see your evaluation in the Hub. A PDF they’ve already saved isn’t affected. It goes back to final, so you can edit it again.`, confirm: 'Unpublish' });
+    const ok = await confirmDialog({ title: 'Unpublish this evaluation?', body: `Your marks and comments come out of what ${esc(e.memberName)} sees (the average of the rest, if another is published). A PDF they’ve already saved isn’t affected. It goes back to final, so you can edit it again.`, confirm: 'Unpublish' });
     if (!ok) return;
-    const ops = [{ op: 'update', col: 'evaluations', id: e.id, data: { status: 'final', publishedAt: null, updatedAt: now() } }, ...(S.ev && S.ev.dirty ? [evPrivOp(e.id)] : [])];
+    const t = now();
+    const ops = [{ op: 'update', col: 'evaluations', id: e.id, data: { status: 'final', publishedAt: null, updatedAt: t } }, ...evSummaryOps(e, 'unpublish', t), ...(S.ev && S.ev.dirty ? [evPrivOp(e.id)] : [])];
     await withBusy(el, async () => { try { await Backend.batch(ops); if (S.ev) S.ev.dirty = false; toast('Unpublished'); render(); } catch (err) { toast(friendlyError(err), true); } });
   },
   async 'ev-delete'() {
     const e = evalById(S.ev && S.ev.id); if (!e) return;
     if (!evMine(e)) return toast('Only its Advisor can delete it.', true);
-    const ok = await confirmDialog({ title: 'Delete this evaluation?', body: `Your evaluation of ${esc(e.memberName)} for ${esc(e.term)} is deleted, with your recommendation${e.status === 'published' ? `, and ${esc(e.memberName)} can no longer see it` : ''}. The other Advisor’s evaluation isn’t affected. This can’t be undone.`, confirm: 'Delete', danger: true });
+    const ok = await confirmDialog({ title: 'Delete this evaluation?', body: `Your evaluation of ${esc(e.memberName)} for ${esc(e.term)} is deleted, with your recommendation${e.status === 'published' ? `, and it comes out of what ${esc(e.memberName)} sees` : ''}. The other Advisor’s evaluation isn’t affected. This can’t be undone.`, confirm: 'Delete', danger: true });
     if (!ok) return;
     try {
-      await Backend.batch([{ op: 'delete', col: 'evaluations', id: e.id }, { op: 'delete', col: 'evalPrivate', id: e.id }]);
+      await Backend.batch([{ op: 'delete', col: 'evaluations', id: e.id }, { op: 'delete', col: 'evalPrivate', id: e.id }, ...(e.status === 'published' ? evSummaryOps(e, 'delete', now()) : [])]);
       S.ev = null; S.view = 'evaluations'; toast('Evaluation deleted'); render(); window.scrollTo(0, 0);
     } catch (err) { toast(friendlyError(err), true); }
   },
@@ -4850,8 +5115,8 @@ Object.assign(ACTS, {
   'ev-summary'() { openEvalSummary(); },
   'ev-all-copies'() { openEvalAllCopies(); },
   'ev-my-pdf'(dd) {
-    const e = myEvals().find(x => x.id === dd.id); if (!e) return toast('That evaluation is no longer available.', true);
-    openPrintPreview(evalPrintHTML(e), { title: `Your evaluation, ${esc(e.term)}` });
+    const x = myEvals().find(y => y.id === dd.id); if (!x) return toast('That evaluation is no longer available.', true);
+    openPrintPreview(evSummaryPrintHTML(x), { title: `Your evaluation, ${esc(x.term)}` });
   },
   'evi-add'() {
     const E = evItemsState(); if (E.items.length >= EV_MAX_ITEMS) return toast(`Up to ${EV_MAX_ITEMS} items.`, true);
@@ -5024,6 +5289,9 @@ function seedEvaluations(ctx) {
     improvements: 'Start the activity proposals earlier so the Secretary isn’t rushed.',
     comments: 'Well done this term.' });
   mk(a2, 'demo-sec', { status: 'draft', at: t - 1 * D, scores: { commitment: 4, reliability: 4 } });
+  // What the President sees: the average of both published evaluations.
+  const pub = all('evaluations').map(([id, d]) => ({ id, ...d })).filter(e => e.status === 'published' && e.term === term);
+  [...new Set(pub.map(e => e.memberUid))].forEach(uid => { const l = pub.filter(e => e.memberUid === uid); put('evalSummary', evSummaryId(term, uid), evBuildSummary(l, l[0])); });
 }
 
 /* =====================================================================
@@ -11994,7 +12262,7 @@ function agmNextStepsHtml(m) {
 const EXP_SKIP = /^(notifications|adminNotes|tasks|agm|loaded)$|notif|timetable|personal|^my[A-Z]|draft/i;
 const EXP_SETTINGS = [['links', 'settings'], ['accounts', 'accounts'], ['evalItems', 'evalItems'], ['drive', 'drive'], ['google', 'google'], ['admin', 'adminSettings']];
 const EXP_COLS = [['members', 'members'], ['pendingMembers', 'pending'], ['admins', 'admins'], ['memberLog', 'memberLog'], ['activities', 'activities'], ['meetings', 'meetings'],
-  ['documents', 'documents'], ['journal', 'journal'], ['evaluations', 'evaluations'], ['evalPrivate', 'evalPrivate']];
+  ['documents', 'documents'], ['journal', 'journal'], ['evaluations', 'evaluations'], ['evalSummaries', 'evalSummary'], ['evalPrivate', 'evalPrivate']];
 const expStamp = () => todayStr();
 const expDay = (ms) => (ms ? toDateStr(new Date(ms)) : '');
 
@@ -12133,9 +12401,10 @@ Object.assign(ACTS, {
    The Advisor keeps a list of venues (campus rooms and outside places) with
    map pins. Planners pick a venue in the idea, event-details and meeting
    forms; event and meeting pages then show the map with Google Maps buttons.
-   Data: settings/venues = { venues: [{ id, name, kind, place, address, lat?, lng?, tips, capacity? }],
+   Data: settings/venues = { venues: [{ id, name, kind, place, address, lat?, lng?, tips, capacity?, cm?, cx?, cy? }],
                              updatedAt, updatedBy, updatedByName }   (staff read, Advisors write)
          settings/maps   = { key, updatedAt, updatedBy, updatedByName } (Maps Embed API key)
+         cm, cx, cy: the venue's place on a campus map picture (n3-campusmap.js), 0–1 across and down.
    Rules: src/rules/68-venues.rules.
    ===================================================================== */
 const VEN_MAX = 150;
@@ -12161,6 +12430,9 @@ const venNorm = (s) => str(s).trim().replace(/\s+/g, ' ').toLowerCase();
 const venSort = (a, b) => (a.kind === 'outside') - (b.kind === 'outside') || str(a.name).localeCompare(str(b.name));
 function venFind(text) { const k = venNorm(text); return k ? venList().find(v => venNorm(v.name) === k) || null : null; }
 const venHasPin = (v) => typeof v.lat === 'number' && typeof v.lng === 'number' && Number.isFinite(v.lat) && Number.isFinite(v.lng);
+const venCampusPin = (v) => (typeof cmapPinOf === 'function' ? cmapPinOf(v) : null);
+// Google Maps buttons only when Google can find the place: a pin or an address (or no campus place either, as before).
+const venGoogleOk = (v) => venHasPin(v) || !!str(v.address).trim() || !venCampusPin(v);
 const venQuery = (v) => venHasPin(v) ? `${v.lat},${v.lng}` : (str(v.address).trim() || str(v.name).trim());
 const venSearchUrl = (q) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 const venDirUrl = (q) => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q);
@@ -12283,18 +12555,22 @@ function venMapBox(v) {
 function venPlaceCard(v, label) {
   const q = venQuery(v);
   const map = venMapBox(v);
-  const keyHint = venLive() && !venMapsKey() && isAdmin()
+  const cp = venCampusPin(v), google = venGoogleOk(v);
+  const keyHint = !cp && venLive() && !venMapsKey() && isAdmin()
     ? `<p class="small muted">Add a Google Maps key in <button class="link-btn" data-act="nav" data-view="settings">Club settings</button> to show the map here.</p>` : '';
   const meta = [
     v.place ? `<dt>${ic('pin', 15)} Where</dt><dd>${esc(v.place)}</dd>` : '',
     v.address ? `<dt>${ic('ven-map', 15)} Address</dt><dd>${esc(v.address)}</dd>` : '',
     v.capacity ? `<dt>${ic('users', 15)} Capacity</dt><dd>Up to ${esc(v.capacity)} people</dd>` : '',
   ].join('');
-  return `<div class="card ven-card" data-ven-card="${esc(v.id)}"><div class="card-head"><div><h3>${esc(label)}: ${esc(v.name)}</h3><div class="sub">${esc(VEN_KINDS[v.kind] || VEN_KINDS.campus)}${venHasPin(v) ? '' : ' · map found by address'}</div></div></div>
+  const where = cp ? ` · on ${esc(cmapMapLabel(cp.m))}` : venHasPin(v) ? '' : ' · map found by address';
+  const btns = (google ? venExtBtn(venSearchUrl(q), 'Open in Google Maps', 'external') + venExtBtn(venDirUrl(q), 'Directions', 'ven-dir', 'btn-primary') : '')
+    + (cp ? `<button class="btn ${google ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="cmap-full" data-id="${esc(cp.m.id)}" data-v="${esc(v.id)}">${ic('cmap-full', 14)} Campus map full size</button>` : '');
+  return `<div class="card ven-card" data-ven-card="${esc(v.id)}"><div class="card-head"><div><h3>${esc(label)}: ${esc(v.name)}</h3><div class="sub">${esc(VEN_KINDS[v.kind] || VEN_KINDS.campus)}${where}</div></div></div>
     <div class="card-body ${map ? 'ven-body' : ''}">${map}<div class="ven-info">
       ${meta ? `<dl class="detail-meta">${meta}</dl>` : ''}
       ${v.tips ? `<div class="notice">${ic('info', 17)}<div><b>Tip:</b> ${esc(v.tips)}</div></div>` : ''}
-      <div class="ven-btns">${venExtBtn(venSearchUrl(q), 'Open in Google Maps', 'external')}${venExtBtn(venDirUrl(q), 'Directions', 'ven-dir', 'btn-primary')}</div>
+      <div class="ven-btns">${btns}</div>
       ${keyHint}
     </div></div></div>`;
 }
@@ -12371,12 +12647,14 @@ render = function venRender(...args) {
 /* ---------------- Venues page ---------------- */
 function venRow(v, admin) {
   const uses = venUses(v.name);
-  const sub = [v.place, v.address && v.address !== v.place ? v.address : '', v.capacity ? `up to ${v.capacity} people` : '', venHasPin(v) ? '' : 'no pin, the map uses the address'].filter(Boolean).join(' · ');
+  const cp = venCampusPin(v);
+  const sub = [v.place, v.address && v.address !== v.place ? v.address : '', v.capacity ? `up to ${v.capacity} people` : '',
+    cp ? 'on ' + cmapMapLabel(cp.m) : venHasPin(v) ? '' : 'no pin, the map uses the address'].filter(Boolean).join(' · ');
   return `<div class="li ven-li" data-ven-id="${esc(v.id)}"><span class="role-ic">${ic(v.kind === 'outside' ? 'ven-map' : 'pin', 16)}</span>
     <div class="li-main"><div class="li-title">${esc(v.name)}</div>${sub ? `<div class="li-sub">${esc(sub)}</div>` : ''}${v.tips ? `<div class="ven-tips small">${ic('info', 13)}<span>${esc(v.tips)}</span></div>` : ''}</div>
     <div class="li-side">${uses ? `<span class="chip plain" title="Activities and meetings with this venue">Used by ${uses}</span>` : ''}
-      ${venHasPin(v) ? `<button class="btn btn-ghost btn-sm" data-act="vmap-focus" data-id="${esc(v.id)}" aria-label="${esc('Show ' + v.name + ' on the club map')}">${ic('pin', 14)} Show</button>` : ''}
-      <a class="btn btn-ghost btn-sm" href="${esc(venSearchUrl(venQuery(v)))}" target="_blank" rel="noopener noreferrer" aria-label="${esc('Open ' + v.name + ' in Google Maps')}">${ic('external', 14)} Google Maps</a>
+      ${cp || (venHasPin(v) && !(v.kind !== 'outside' && typeof cmapActive === 'function' && cmapActive())) ? `<button class="btn btn-ghost btn-sm" data-act="vmap-focus" data-id="${esc(v.id)}" aria-label="${esc('Show ' + v.name + ' on the club map')}">${ic('pin', 14)} Show</button>` : ''}
+      ${venGoogleOk(v) ? `<a class="btn btn-ghost btn-sm" href="${esc(venSearchUrl(venQuery(v)))}" target="_blank" rel="noopener noreferrer" aria-label="${esc('Open ' + v.name + ' in Google Maps')}">${ic('external', 14)} Google Maps</a>` : ''}
       ${admin ? `<span class="row-btns"><button class="btn btn-ghost btn-icon btn-sm" data-act="ven-edit" data-id="${esc(v.id)}" aria-label="${esc('Edit ' + v.name)}">${ic('edit', 15)}</button><button class="btn btn-ghost btn-icon btn-sm" data-act="ven-del" data-id="${esc(v.id)}" aria-label="${esc('Remove ' + v.name)}">${ic('trash', 15)}</button></span>` : ''}</div></div>`;
 }
 function renderVenues() {
@@ -12388,7 +12666,7 @@ function renderVenues() {
     : 'Places the club uses. Pick one when you set a venue, and the event or meeting page shows the map and directions.',
     admin ? `<button class="btn btn-primary" data-act="ven-add">${ic('plus', 16)} Add venue</button>` : '');
   let status = '';
-  if (admin && !venLive()) status = `<div class="notice info">${ic('info', 17)}<div>Demo mode: the club map is a sketch of the same pins, and nothing is loaded from Google.</div></div>`;
+  if (admin && !venLive()) status = `<div class="notice info">${ic('info', 17)}<div>Demo mode: ${typeof cmapActive === 'function' && cmapActive() ? 'the campus maps are made-up pictures, the Google map is a sketch' : 'the club map is a sketch of the same pins'}, and nothing is loaded from Google.</div></div>`;
   else if (admin && !venMapsKey()) status = `<div class="notice">${ic('info', 17)}<div><b>Maps aren’t shown yet.</b> Add a Google Maps key in <button class="link-btn" data-act="nav" data-view="settings">Club settings</button>. Until then, events show the Google Maps buttons only.</div></div>`;
   if (!S.loaded.venues) return head + `<div class="card">${emptyState('pin', 'Loading venues…')}</div>`;
   const section = (kind, title) => {
@@ -12397,7 +12675,8 @@ function renderVenues() {
   };
   const body = list.length ? section('campus', 'On campus') + section('outside', 'Outside places')
     : `<div class="card">${emptyState('pin', 'No venues yet', admin ? 'Press Add venue and paste a Google Maps link for each room or place the club uses.' : 'The Advisor hasn’t added any venues yet.')}</div>`;
-  return head + `${status ? `<div style="margin-bottom:16px">${status}</div>` : ''}${list.length && typeof vmapClubCard === 'function' ? `<div style="margin-bottom:6px">${vmapClubCard()}</div>` : ''}${body}
+  const cmaps = typeof cmapManageCard === 'function' ? cmapManageCard() : '';
+  return head + `${status ? `<div style="margin-bottom:16px">${status}</div>` : ''}${list.length && typeof vmapClubCard === 'function' ? `<div style="margin-bottom:6px">${vmapClubCard()}</div>` : ''}${cmaps ? `<div style="margin:16px 0 6px">${cmaps}</div>` : ''}${body}
     ${doc.updatedByName ? `<p class="small muted" style="margin-top:12px">Last changed by ${esc(doc.updatedByName)}, ${esc(fmtStamp(doc.updatedAt))}. ${list.length} of ${VEN_MAX} venues.</p>` : ''}`;
 }
 HOOKS.views.venues = { title: 'Venues', render: renderVenues, crew: false };
@@ -12410,14 +12689,19 @@ function venOpenForm(v, preset = {}) {
   const x = v || { name: preset.name || '', kind: 'campus', place: '', address: '', tips: '', capacity: '' };
   const pin = v && venHasPin(v) ? `${v.lat}, ${v.lng}` : '';
   const uses = v ? venUses(v.name) : 0;
+  // With a campus map, a campus room is placed on that picture; the Google map to place a pin is for outside places
+  // (drawn when the kind changes to Outside, so Google isn't loaded for a room).
+  const campus = typeof cmapActive === 'function' && cmapActive(), kindNow = x.kind === 'outside' ? 'outside' : 'campus';
+  const gpick = typeof vmapPickerHtml !== 'function' ? null : campus && kindNow === 'campus' ? '' : vmapPickerHtml(v);
   openModal(`${modalHead(v ? 'Edit venue' : 'Add a venue')}
     <form data-form="ven-save" data-id="${v ? esc(v.id) : ''}" novalidate><div class="modal-body"><div class="form-grid">
       <div class="field full"><label for="vn-name">Name<span class="req">*</span></label><input class="input" id="vn-name" name="name" maxlength="80" required value="${esc(x.name)}" placeholder="e.g. Music Room, Block B"><span class="help">Planners pick this name. Events and meetings with exactly this venue show the map.</span></div>
       <div class="field"><label for="vn-kind">Kind</label><select class="input" id="vn-kind" name="kind">${Object.entries(VEN_KINDS).map(([k, l]) => `<option value="${k}" ${(x.kind === 'outside' ? 'outside' : 'campus') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="field"><label for="vn-cap">Capacity</label><input class="input" id="vn-cap" name="capacity" type="number" min="1" max="100000" step="1" inputmode="numeric" value="${esc(x.capacity || '')}" placeholder="Optional"></div>
       <div class="field full"><label for="vn-place">Building and room, or area</label><input class="input" id="vn-place" name="place" maxlength="120" value="${esc(x.place)}" placeholder="e.g. Block B, level 2"></div>
-      <div class="field full"><label for="vn-pin">Map pin</label><input class="input mono" id="vn-pin" name="pin" maxlength="2000" autocomplete="off" spellcheck="false" value="${esc(pin)}" placeholder="Click the map below, paste a Google Maps link, or type 5.2765, 100.4321"><span class="help" id="vn-pin-hint" aria-live="polite">${venPinHintHtml(venParsePin(pin))}</span></div>
-      ${typeof vmapPickerHtml === 'function' ? `<div class="field full"><span class="label">Place the pin</span>${vmapPickerHtml(v)}<span class="help">Click where the venue is; click again to move the pin. The other venues are shown faintly.</span></div>` : ''}
+      ${campus ? cmapPickerField(v, kindNow) : ''}
+      <div class="field full"><label for="vn-pin">${campus ? 'Google Maps pin' : 'Map pin'}</label><input class="input mono" id="vn-pin" name="pin" maxlength="2000" autocomplete="off" spellcheck="false" value="${esc(pin)}" placeholder="Click the map below, paste a Google Maps link, or type 5.2765, 100.4321"><span class="help" id="vn-pin-hint" aria-live="polite">${venPinHintHtml(venParsePin(pin))}</span></div>
+      ${gpick !== null ? `<div class="field full" data-gpick-field${gpick ? '' : ' hidden'}><span class="label">Place the pin</span><div data-gpick>${gpick}</div><span class="help">Click where the venue is; click again to move the pin. The other venues are shown faintly.</span></div>` : ''}
       <div class="field full"><label for="vn-addr">Address</label><input class="input" id="vn-addr" name="address" maxlength="200" value="${esc(x.address)}" placeholder="Street address"><span class="help">Used for the map when there’s no pin.</span></div>
       <div class="field full"><label for="vn-tips">Tips for planners</label><textarea class="input" id="vn-tips" name="tips" maxlength="300" rows="3" placeholder="e.g. Switch the alarm off a day before">${esc(x.tips)}</textarea><span class="help">Shown under the venue field and on event and meeting pages.</span></div>
       ${uses ? `<div class="notice info full">${ic('info', 17)}<div>${uses === 1 ? 'One activity or meeting uses' : uses + ' activities and meetings use'} this venue. They match it by name, so a new name only applies to the ones you change.</div></div>` : ''}
@@ -12448,9 +12732,15 @@ Object.assign(FORMS, {
     const pin = venParsePin(val(fd, 'pin'));
     if (pin.kind === 'error') return formErr(form, VEN_PIN_ERR[pin.code] || VEN_PIN_ERR.text);
     if (!address && pin.kind === 'name') address = pin.text;
-    if (pin.kind !== 'pin' && !address) return formErr(form, 'Add a map pin (a Google Maps link or coordinates) or an address, so the map knows where to look.');
+    const cpin = typeof cmapFormPin === 'function' ? cmapFormPin(fd, kind) : null;
+    if (pin.kind !== 'pin' && !address && !cpin) {
+      return formErr(form, kind === 'campus' && typeof cmapActive === 'function' && cmapActive()
+        ? 'Click where it is on the campus map, or add a Google Maps pin or an address.'
+        : 'Add a map pin (a Google Maps link or coordinates) or an address, so the map knows where to look.');
+    }
     const v = { id: id || rid(), name, kind, place, address, tips };
     if (pin.kind === 'pin') { v.lat = pin.lat; v.lng = pin.lng; }
+    if (cpin) Object.assign(v, cpin);
     if (capacity) v.capacity = capacity;
     if (id && !cur.some(x => x.id === id)) return formErr(form, 'Someone removed this venue while you were editing. Close this and add it again.');
     if (!id && cur.length >= VEN_MAX) return formErr(form, `The list holds up to ${VEN_MAX} venues. Remove one the club no longer uses first.`);
@@ -12546,7 +12836,8 @@ HOOKS.seed.push((ctx) => {
    venue's pin by clicking the map. It uses the same Maps key (settings/maps) with the Maps JavaScript
    API turned on for it. If Google refuses the key for that API, event and meeting cards fall back to
    the embedded map (Maps Embed API) and the Venues page keeps the list. Demo mode never contacts
-   Google: it draws a sketch of the same pins.
+   Google: it draws a sketch of the same pins. With a campus map picture (n3-campusmap.js), rooms placed on
+   it are shown there instead, and this Google map only shows the other places (Outside).
    ===================================================================== */
 const VMAP_DEFAULT = { lat: 5.2765, lng: 100.4321 };   // only when no venue has a pin yet: zoom in and click
 const VMAP_STYLE = [
@@ -12663,7 +12954,18 @@ function vmapFit(inst, list) {
   list.forEach(v => b.extend({ lat: v.lat, lng: v.lng }));
   inst.map.fitBounds(b, 48);
 }
-const vmapClubList = () => vmapPinned().filter(v => VMAP.filter === 'all' || (v.kind === 'outside' ? 'outside' : 'campus') === VMAP.filter);
+// With a campus map (n3-campusmap.js) the club map has two views: On campus (the picture, rooms placed on it) and
+// Outside (Google Maps, outside places with a pin). Without one: All | On campus | Outside, all on Google Maps.
+const vmapCampus = () => typeof cmapActive === 'function' && cmapActive();
+function vmapFilterNow() {
+  if (vmapCampus()) return VMAP.filter === 'outside' ? 'outside' : 'campus';
+  return VMAP_FILTERS[VMAP.filter] ? VMAP.filter : 'all';
+}
+function vmapClubList() {
+  const f = vmapFilterNow();
+  if (vmapCampus()) return f === 'outside' ? vmapPinned().filter(v => v.kind === 'outside') : venList().filter(v => cmapPinOf(v));
+  return vmapPinned().filter(v => f === 'all' || (v.kind === 'outside' ? 'outside' : 'campus') === f);
+}
 // After every render (and when a form with a map opens): put each map into its place on the page.
 function vmapMountAll() {
   const hosts = [...document.querySelectorAll('[data-vmap-host]')];
@@ -12780,6 +13082,8 @@ document.addEventListener('click', (e) => {
 // The map box on an event or meeting card: the club map with this venue's pin (or the embedded map if Google
 // refused the key for the club map, or a sketch in demo mode).
 function vmapCardBox(v) {
+  const campus = typeof cmapCardBox === 'function' ? cmapCardBox(v) : null;   // a campus venue placed on the campus map
+  if (campus) return campus;
   if (!venHasPin(v)) return null;           // address only: the card uses the embedded map or the buttons
   if (!vmapLive()) return vmapSketch([v], { h: 240 });
   if (!venMapsKey() || VMAP.state === 'failed') return null;
@@ -12795,23 +13099,32 @@ function vmapPickerHtml(v) {
 const vmapErrText = () => VMAP.err === 'auth'
   ? 'Google refused the Maps key for the club map: turn on the Maps JavaScript API for it (Club settings → Google Maps).'
   : 'The club map couldn’t load from Google. Check the connection and the Maps key.';
-function vmapClubCard() {
-  const pinned = vmapPinned(), unpinned = venList().length - pinned.length;
-  const list = vmapClubList();
-  const seg = `<div class="seg vmap-seg" role="group" aria-label="Which venues">${Object.entries(VMAP_FILTERS).map(([k, l]) => `<button class="${VMAP.filter === k ? 'on' : ''}" data-act="vmap-filter" data-f="${k}" aria-pressed="${VMAP.filter === k}">${l}</button>`).join('')}</div>`;
-  let box;
-  const none = VMAP.filter === 'outside' ? 'No outside venue has a map pin yet.' : 'No campus venue has a map pin yet.';
-  if (!pinned.length) box = `<div class="card-body"><p class="small muted">No venue has a map pin yet. Add one, or edit a venue and click the map to place its pin.</p></div>`;
-  else if (!vmapLive()) box = `<div class="vmap-wrap">${vmapSketch(list, { club: true, focus: VMAP.focus, h: 360, empty: none })}</div>`;
-  else if (!venMapsKey()) box = `<div class="card-body"><p class="small muted">Add a Google Maps key in <button class="link-btn" data-act="nav" data-view="settings">Club settings</button> to show the club map.</p></div>`;
-  else if (VMAP.state === 'failed') box = `<div class="card-body"><div class="notice">${ic('alert', 17)}<div>${esc(vmapErrText())}</div></div></div>`;
-  else box = `<div class="vmap-wrap"><div class="vmap vmap-club" data-vmap-host="club">${VMAP.state === 'ready' ? '' : '<div class="vmap-empty small">Loading the club map…</div>'}</div></div>`;
-  const f = list.find(v => v.id === VMAP.focus) || null;
-  const info = f ? `<div class="vmap-info"><div class="vmap-info-h"><span class="role-ic">${ic(f.kind === 'outside' ? 'ven-map' : 'pin', 16)}</span><div style="min-width:0"><b>${esc(f.name)}</b><div class="small muted">${esc(venDescribe(f))}</div></div>
+// The Google part of the club card (or the demo sketch), for the given venues.
+function vmapGoogleBox(list, none) {
+  if (!vmapLive()) return `<div class="vmap-wrap">${vmapSketch(list, { club: true, focus: VMAP.focus, h: 360, empty: none })}</div>`;
+  if (!venMapsKey()) return `<div class="card-body"><p class="small muted">Add a Google Maps key in <button class="link-btn" data-act="nav" data-view="settings">Club settings</button> to show the club map.</p></div>`;
+  if (VMAP.state === 'failed') return `<div class="card-body"><div class="notice">${ic('alert', 17)}<div>${esc(vmapErrText())}</div></div></div>`;
+  return `<div class="vmap-wrap"><div class="vmap vmap-club" data-vmap-host="club">${VMAP.state === 'ready' ? '' : '<div class="vmap-empty small">Loading the club map…</div>'}</div></div>`;
+}
+// Under the club map: the chosen venue (tips, directions, edit), or a hint (plain text).
+function vmapInfoHtml(f, hint = '') {
+  if (!f) return hint ? `<div class="vmap-info small muted">${esc(hint)}</div>` : '';
+  const cp = typeof cmapPinOf === 'function' ? cmapPinOf(f) : null;
+  const google = venHasPin(f) || !!str(f.address).trim() || !cp;   // a room only on the campus map has nothing to look up on Google
+  return `<div class="vmap-info"><div class="vmap-info-h"><span class="role-ic">${ic(f.kind === 'outside' ? 'ven-map' : 'pin', 16)}</span><div style="min-width:0"><b>${esc(f.name)}</b><div class="small muted">${esc(venDescribe(f))}</div></div>
       <button class="btn btn-ghost btn-icon btn-sm" data-act="vmap-focus" data-id="" aria-label="Close">${ic('x', 15)}</button></div>
       ${f.tips ? `<div class="ven-tips small">${ic('info', 13)}<span>${esc(f.tips)}</span></div>` : ''}
-      <div class="ven-btns">${venExtBtn(venDirUrl(venQuery(f)), 'Directions', 'ven-dir', 'btn-primary')}${venExtBtn(venSearchUrl(venQuery(f)), 'Open in Google Maps', 'external')}${isAdmin() ? `<button class="btn btn-subtle btn-sm" data-act="ven-edit" data-id="${esc(f.id)}">${ic('edit', 14)} Edit</button>` : ''}</div></div>`
-    : pinned.length ? `<div class="vmap-info small muted">${list.length ? 'Tap a pin to see the venue, its tips and directions.' : esc(none)}</div>` : '';
+      <div class="ven-btns">${google ? venExtBtn(venDirUrl(venQuery(f)), 'Directions', 'ven-dir', 'btn-primary') + venExtBtn(venSearchUrl(venQuery(f)), 'Open in Google Maps', 'external') : ''}${cp ? `<button class="btn ${google ? 'btn-subtle' : 'btn-primary'} btn-sm" data-act="cmap-full" data-id="${esc(cp.m.id)}" data-v="${esc(f.id)}">${ic('cmap-full', 14)} Full size</button>` : ''}${isAdmin() ? `<button class="btn btn-subtle btn-sm" data-act="ven-edit" data-id="${esc(f.id)}">${ic('edit', 14)} Edit</button>` : ''}</div></div>`;
+}
+function vmapClubCard() {
+  if (vmapCampus()) return cmapClubCard();
+  const pinned = vmapPinned(), unpinned = venList().length - pinned.length;
+  const list = vmapClubList(), filter = vmapFilterNow();
+  const seg = `<div class="seg vmap-seg" role="group" aria-label="Which venues">${Object.entries(VMAP_FILTERS).map(([k, l]) => `<button class="${filter === k ? 'on' : ''}" data-act="vmap-filter" data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>`;
+  const none = filter === 'outside' ? 'No outside venue has a map pin yet.' : 'No campus venue has a map pin yet.';
+  const box = pinned.length ? vmapGoogleBox(list, none) : `<div class="card-body"><p class="small muted">No venue has a map pin yet. Add one, or edit a venue and click the map to place its pin.</p></div>`;
+  const f = list.find(v => v.id === VMAP.focus) || null;
+  const info = f ? vmapInfoHtml(f) : pinned.length ? vmapInfoHtml(null, list.length ? 'Tap a pin to see the venue, its tips and directions.' : none) : '';
   return `<div class="card vmap-card"><div class="card-head"><div><h3>Club map</h3><div class="sub">${pinned.length} venue${pinned.length === 1 ? '' : 's'} on the map${unpinned ? ` · ${unpinned} found by address only` : ''}</div></div>${pinned.length ? seg : ''}</div>${box}${info}</div>`;
 }
 Object.assign(ACTS, {
@@ -12819,10 +13132,567 @@ Object.assign(ACTS, {
   'vmap-focus'(d) {
     VMAP.focus = d.id || ''; VMAP.panTo = d.id || '';
     const v = venList().find(x => x.id === d.id);
-    if (v && !vmapClubList().some(x => x.id === v.id)) VMAP.filter = 'all';
+    if (v && vmapCampus()) cmapFocus(v);
+    else if (v && !vmapClubList().some(x => x.id === v.id)) VMAP.filter = 'all';
     render();
     if (d.id) { const card = document.querySelector('.vmap-card'); if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   },
+});
+
+/* =====================================================================
+   CAMPUS MAP (module "ven") — the college's own map for rooms on campus, instead of Google Maps.
+   An Advisor adds a picture of the campus map or a floor plan (photo, image or PDF; up to 6) and pins
+   each campus venue on it with one click in the venue form. The Club map then shows that picture with
+   the pins (On campus) and keeps Google Maps for outside places (Outside); events and meetings at a
+   campus venue show the picture with its pin, and open it full size with zoom.
+   Data: campusMaps/{id}      = { name, w, h, order, ver, type, bytes, updatedAt, updatedBy, updatedByName }  (small, watched)
+         campusMapImages/{id} = { type, data (base64, up to 950,000 characters), ver, updatedAt, updatedBy }  (read when shown)
+         a venue in settings/venues gets cm (map id), cx, cy (0–1 across and down the picture).
+   A picture is read only when a page shows it, then kept in this browser (Cache Storage, by version) so
+   it isn't downloaded again on the next visit; signing out clears it. Staff read, Advisors write
+   (src/rules/69-campusmaps.rules). The pictures are not in the backup file: keep the originals.
+   ===================================================================== */
+const CMAP_MAX = 6;
+const CMAP_MAX_PX = 2000;          // longest side of the stored picture
+const CMAP_MAX_CHARS = 900000;     // base64 characters kept (the rules allow 950,000; a Firestore document holds 1 MiB)
+const CMAP_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const CMAP_SHOW_TYPES = [...CMAP_TYPES, 'image/svg+xml'];   // svg: only the made-up demo pictures (the rules refuse it)
+const CMAP_ZOOMS = [1, 1.5, 2, 3, 4];
+const CMAP_CACHE = 'mpac-campus-maps';
+// Pictures (blob URLs) and view state live here, not in S: they must survive the app's re-renders.
+const CMAP = { img: new Map(), tab: '', pickTab: '', zoom: {}, scroll: {}, center: {}, pend: null };
+Object.assign(ICONS, {
+  'cmap-full': '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  'cmap-minus': '<path d="M5 12h14"/>',
+  'cmap-up': '<path d="M12 19V5M6 11l6-6 6 6"/>',
+});
+
+/* ---------------- data ---------------- */
+HOOKS.data.campusMaps = () => [];
+HOOKS.watch.push(({ w, me }) => {
+  if (me.type === 'crew') return;          // crew pages have no venue cards
+  w('campusMaps', 'campusMaps', undefined, { quiet: true, after: cmapListChanged });
+});
+const cmapNum = (n, lo, hi) => typeof n === 'number' && Number.isFinite(n) && n >= lo && n <= hi;
+const cmapR = (n) => Math.round(n * 10000) / 10000;
+function cmapList() {
+  return arr(S.data.campusMaps).filter(m => m && m.id && str(m.name).trim() && cmapNum(m.w, 1, 10000) && cmapNum(m.h, 1, 10000))
+    .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0) || str(a.name).localeCompare(str(b.name)));
+}
+const cmapActive = () => cmapList().length > 0;
+const cmapById = (id) => (id ? cmapList().find(m => m.id === id) || null : null);
+// A campus venue's place on a campus map, or null.
+function cmapPinOf(v) {
+  if (!v || v.kind === 'outside' || !v.cm) return null;
+  const m = cmapById(v.cm);
+  return m && cmapNum(v.cx, 0, 1) && cmapNum(v.cy, 0, 1) ? { m, x: v.cx, y: v.cy } : null;
+}
+const cmapVenuesOn = (m) => (m ? venList().filter(v => { const p = cmapPinOf(v); return p && p.m.id === m.id; }) : []);
+const cmapCur = () => cmapById(CMAP.tab) || cmapList()[0] || null;
+const cmapKB = (b) => (Number(b) >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round((Number(b) || 0) / 1000)) + ' KB');
+const cmapMapLabel = (m) => (cmapList().length > 1 ? `the campus map: ${m.name}` : 'the campus map');
+
+/* ---------------- the picture: read once, kept as a blob URL (and in Cache Storage) ---------------- */
+function cmapB64Blob(type, b64) {
+  const bin = atob(b64), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new Blob([u], { type });
+}
+async function cmapCache() {
+  try { return typeof caches !== 'undefined' && window.isSecureContext && location.origin !== 'null' ? await caches.open(CMAP_CACHE) : null; } catch (_) { return null; }
+}
+const cmapCacheKey = (id, ver) => `${location.origin}/__campus-map/${encodeURIComponent(id)}/${ver}`;
+async function cmapPrune(cache) {
+  try {
+    const keep = new Set(cmapList().map(m => cmapCacheKey(m.id, m.ver)));
+    for (const r of await cache.keys()) if (!keep.has(r.url)) await cache.delete(r);
+  } catch (_) { /* fine */ }
+}
+// The picture's state for a map: { ver, state: 'loading' | 'ready' | 'failed', url, err }. Starts the download if needed.
+function cmapImg(m) {
+  const old = CMAP.img.get(m.id);
+  if (old && old.ver === m.ver) return old;
+  const e = { ver: m.ver, state: 'loading', url: old ? old.url : '', err: '' };   // the old picture stays until the new one arrives
+  CMAP.img.set(m.id, e);
+  cmapFetch(m, e, old);
+  return e;
+}
+async function cmapFetch(m, e, old) {
+  try {
+    let blob = null;
+    const cache = await cmapCache();
+    if (cache) { try { const r = await cache.match(cmapCacheKey(m.id, m.ver)); if (r) blob = await r.blob(); } catch (_) { blob = null; } }
+    if (!blob) {
+      const d = await Backend.getDoc('campusMapImages', m.id);
+      if (!d || typeof d.data !== 'string' || !d.data) throw Object.assign(new Error('missing'), { code: 'missing' });
+      const type = CMAP_SHOW_TYPES.includes(d.type) ? d.type : 'image/jpeg';
+      blob = cmapB64Blob(type, d.data);
+      if (cache && d.ver === m.ver) { try { await cache.put(cmapCacheKey(m.id, m.ver), new Response(blob, { headers: { 'Content-Type': type } })); cmapPrune(cache); } catch (_) { /* fine */ } }
+    }
+    if (CMAP.img.get(m.id) !== e) return;            // replaced, or signed out, meanwhile
+    if (old && old.url) { try { URL.revokeObjectURL(old.url); } catch (_) { /* fine */ } }
+    e.url = URL.createObjectURL(blob); e.state = 'ready';
+  } catch (err) {
+    if (CMAP.img.get(m.id) !== e) return;
+    e.state = 'failed'; e.err = err && err.code === 'missing' ? 'missing' : 'load';
+    if (e.err !== 'missing') console.error('campus map', err);
+  }
+  scheduleRender();
+  cmapSweep(m.id);
+}
+// Pop-ups aren't re-rendered with the page: put the picture into any that show it.
+function cmapSweep(id) {
+  const e = CMAP.img.get(id);
+  if (!e) return;
+  document.querySelectorAll('#modal-root img[data-cmap-img]').forEach(img => {
+    if (img.dataset.cmapImg !== id) return;
+    if (e.url) { img.src = e.url; img.hidden = false; }
+    const w = img.parentNode && img.parentNode.querySelector('.cmap-wait');
+    if (w) { if (e.state === 'failed') w.innerHTML = cmapWaitHtml(id, e); else if (e.url) w.remove(); }
+  });
+}
+// A map was removed or replaced: let go of pictures no longer needed (memory and Cache Storage).
+function cmapListChanged() {
+  const ids = new Set(cmapList().map(m => m.id));
+  CMAP.img.forEach((e, id) => { if (!ids.has(id)) { if (e.url) { try { URL.revokeObjectURL(e.url); } catch (_) { /* fine */ } } CMAP.img.delete(id); } });
+  cmapCache().then(c => c && cmapPrune(c)).catch(() => {});
+}
+function cmapForget() {
+  CMAP.img.forEach(e => { if (e.url) { try { URL.revokeObjectURL(e.url); } catch (_) { /* fine */ } } });
+  CMAP.img.clear(); CMAP.tab = ''; CMAP.pickTab = ''; CMAP.zoom = {}; CMAP.scroll = {}; CMAP.center = {}; CMAP.pend = null;
+  try { if (typeof caches !== 'undefined') caches.delete(CMAP_CACHE).catch(() => {}); } catch (_) { /* fine */ }
+}
+const cmapSignoutBase = ACTS.signout;
+ACTS.signout = async function cmapSignout(...a) { cmapForget(); return cmapSignoutBase.apply(this, a); };
+
+/* ---------------- one picture with pins (club map, event cards, full size, venue form) ---------------- */
+function cmapWaitHtml(id, e) {
+  if (e.state === 'failed') return e.err === 'missing'
+    ? 'The picture of this map is missing. An Advisor can add it again under Venues → Campus maps.'
+    : `The campus map couldn’t load. <button type="button" class="link-btn" data-act="cmap-retry" data-id="${esc(id)}">Try again</button>`;
+  return 'Loading the campus map…';
+}
+function cmapImgTag(m, e) {
+  return `<img data-cmap-img="${esc(m.id)}"${e.url ? ` src="${esc(e.url)}"` : ' hidden'} alt="${esc('Campus map: ' + m.name)}" draggable="false">`
+    + (!e.url || e.state === 'failed' ? `<div class="cmap-wait small">${cmapWaitHtml(m.id, e)}</div>` : '');
+}
+const cmapPinBtn = (p) => `<button type="button" class="vmap-pin cmap-pin ${p.cls || ''}" style="left:${(p.x * 100).toFixed(3)}%;top:${(p.y * 100).toFixed(3)}%" ${p.attrs || ''}>${vmapPinHtml(p.v)}</button>`;
+// o: { key, cls, pins: [{ v, x, y, cls, attrs }], zoom (buttons), full (venue id, or true), inAttrs, note }
+function cmapView(m, o = {}) {
+  const e = cmapImg(m);
+  const z = o.zoom ? (CMAP.zoom[o.key] || 1) : 1;
+  const zb = o.zoom ? `<button type="button" class="btn btn-subtle btn-icon btn-sm" data-act="cmap-z" data-d="1" aria-label="Zoom in" title="Zoom in"${z >= CMAP_ZOOMS[CMAP_ZOOMS.length - 1] ? ' disabled' : ''}>${ic('plus', 15)}</button>`
+    + `<button type="button" class="btn btn-subtle btn-icon btn-sm" data-act="cmap-z" data-d="-1" aria-label="Zoom out" title="Zoom out"${z <= 1 ? ' disabled' : ''}>${ic('cmap-minus', 15)}</button>` : '';
+  const fb = o.full ? `<button type="button" class="btn btn-subtle btn-icon btn-sm" data-act="cmap-full" data-id="${esc(m.id)}" data-v="${esc(o.full === true ? '' : o.full)}" aria-label="Show the campus map full size" title="Full size">${ic('cmap-full', 15)}</button>` : '';
+  return `<div class="cmap ${o.cls || ''}${z === 1 ? ' cmap-fit' : ''}" data-cmap-view="${esc(o.key)}" style="--z:${z}"><div class="cmap-scroll"><div class="cmap-in" style="--ar:${(m.w / m.h).toFixed(5)}"${o.inAttrs || ''}>${cmapImgTag(m, e)}${(o.pins || []).map(cmapPinBtn).join('')}</div></div>`
+    + `${fb || zb ? `<div class="cmap-tools">${fb}${zb}</div>` : ''}${o.note ? `<span class="vmap-note">${esc(o.note)}</span>` : ''}</div>`;
+}
+function cmapTabs(maps, cur, act) {
+  if (maps.length < 2) return '';
+  return `<div class="cmap-tabs" role="tablist" aria-label="Campus maps">${maps.map(m => `<button type="button" role="tab" class="cmap-tab ${m.id === cur.id ? 'on' : ''}" aria-selected="${m.id === cur.id}" data-act="${act}" data-id="${esc(m.id)}"><span>${esc(m.name)}</span><span class="cmap-tab-n">${cmapVenuesOn(m).length}</span></button>`).join('')}</div>`;
+}
+// Keep zoom and scroll across re-renders; centre on a chosen pin.
+function cmapRestore(view) {
+  const key = view.dataset.cmapView, sc = view.querySelector('.cmap-scroll'), inn = view.querySelector('.cmap-in');
+  if (!sc || !inn) return;
+  const c = CMAP.center[key];
+  if (c) { delete CMAP.center[key]; sc.scrollLeft = c.x * inn.offsetWidth - sc.clientWidth / 2; sc.scrollTop = c.y * inn.offsetHeight - sc.clientHeight / 2; CMAP.scroll[key] = { l: sc.scrollLeft, t: sc.scrollTop }; }
+  else if (CMAP.scroll[key]) { sc.scrollLeft = CMAP.scroll[key].l; sc.scrollTop = CMAP.scroll[key].t; }
+}
+HOOKS.afterRender.push(() => { document.querySelectorAll('#app [data-cmap-view]').forEach(cmapRestore); });
+document.addEventListener('scroll', (e) => {
+  const s = e.target;
+  if (!s || !s.classList || !s.classList.contains('cmap-scroll')) return;
+  const v = s.closest('[data-cmap-view]');
+  if (v) CMAP.scroll[v.dataset.cmapView] = { l: s.scrollLeft, t: s.scrollTop };
+}, true);
+
+/* ---------------- Club map card: On campus (the picture) | Outside (Google Maps) ---------------- */
+function cmapFocus(v) {        // "Show" on a venue, or a pin: open the right view and map
+  const p = cmapPinOf(v);
+  if (p) { VMAP.filter = 'campus'; VMAP.panTo = ''; CMAP.tab = p.m.id; if ((CMAP.zoom['club:' + p.m.id] || 1) > 1) CMAP.center['club:' + p.m.id] = { x: p.x, y: p.y }; }
+  else if (v.kind === 'outside') VMAP.filter = 'outside';
+  else { VMAP.focus = ''; VMAP.panTo = ''; }   // a campus room not placed yet: nothing to show
+}
+function cmapClubCard() {
+  const maps = cmapList(), all = venList();
+  const placed = all.filter(v => cmapPinOf(v)), outside = vmapPinned().filter(v => v.kind === 'outside');
+  const unplaced = all.filter(v => v.kind !== 'outside' && !cmapPinOf(v));
+  const f = vmapFilterNow();
+  const seg = `<div class="seg vmap-seg" role="group" aria-label="Which venues">${[['campus', 'On campus'], ['outside', 'Outside']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-act="vmap-filter" data-f="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>`;
+  const sub = `${placed.length} on ${maps.length > 1 ? 'the campus maps' : 'the campus map'} · ${outside.length} on Google Maps`;
+  let body = '', info = '', miss = '';
+  if (f === 'campus') {
+    const m = cmapCur(), list = cmapVenuesOn(m);
+    const focus = list.find(v => v.id === VMAP.focus) || null;
+    const pins = list.map(v => ({ v, x: v.cx, y: v.cy, cls: v.id === VMAP.focus ? 'on' : '', attrs: `data-act="vmap-focus" data-id="${esc(v.id)}" aria-label="${esc('Show ' + v.name)}"` }));
+    body = cmapTabs(maps, m, 'cmap-tab') + cmapView(m, { key: 'club:' + m.id, cls: 'cmap-club', pins, zoom: true, full: focus ? focus.id : true });
+    info = focus ? vmapInfoHtml(focus) : vmapInfoHtml(null, list.length ? 'Tap a pin to see the venue and its tips. Zoom in with +, or open it full size.' : 'No venue is pinned on this map yet.');
+    if (isAdmin() && unplaced.length) miss = `<div class="cmap-miss small">${ic('info', 13)}<span>Not on the campus map yet: ${unplaced.map(v => `<button class="link-btn" data-act="ven-edit" data-id="${esc(v.id)}">${esc(v.name)}</button>`).join(', ')}. Edit a venue and click the picture to place it.</span></div>`;
+  } else {
+    const none = 'No outside place has a map pin yet.';
+    const byAddr = all.filter(v => v.kind === 'outside' && !venHasPin(v)).length;
+    body = outside.length ? vmapGoogleBox(outside, none)
+      : `<div class="card-body"><p class="small muted">${none}${byAddr ? ` ${byAddr === 1 ? 'One is' : byAddr + ' are'} found by address only.` : ''}${isAdmin() ? ' Edit an outside venue and click the Google map to place its pin.' : ''}</p></div>`;
+    const focus = outside.find(v => v.id === VMAP.focus) || null;
+    info = focus ? vmapInfoHtml(focus) : outside.length ? vmapInfoHtml(null, 'Tap a pin to see the place, its tips and directions.') : '';
+  }
+  return `<div class="card vmap-card cmap-card"><div class="card-head"><div><h3>Club map</h3><div class="sub">${esc(sub)}</div></div>${seg}</div>${body}${info}${miss}</div>`;
+}
+
+/* ---------------- events and meetings at a campus venue ---------------- */
+function cmapCardBox(v) {
+  const p = cmapPinOf(v);
+  if (!p) return null;
+  const go = `data-act="cmap-full" data-id="${esc(p.m.id)}" data-v="${esc(v.id)}"`;
+  return cmapView(p.m, { key: 'card:' + v.id, cls: 'cmap-box', inAttrs: ` ${go} title="Open full size"`, full: v.id, note: p.m.name,
+    pins: [{ v, x: p.x, y: p.y, cls: 'on', attrs: `${go} aria-label="${esc(v.name + ' on the campus map, open full size')}"` }] });
+}
+
+/* ---------------- full size, with zoom ---------------- */
+function cmapOpenFull(mapId, vid) {
+  const maps = cmapList(), m = cmapById(mapId) || maps[0];
+  if (!m) return toast('That campus map no longer exists.', true);
+  const list = cmapVenuesOn(m), f = list.find(v => v.id === vid) || null, key = 'lb:' + m.id;
+  if (CMAP.zoom[key] === undefined && window.innerWidth < 600 && m.w >= m.h) CMAP.zoom[key] = 2;   // a phone: open bigger than the card
+  if ((CMAP.zoom[key] || 1) > 1) { if (f) CMAP.center[key] = { x: f.cx, y: f.cy }; else if (!CMAP.scroll[key]) CMAP.center[key] = { x: 0.5, y: 0.5 }; }
+  const pins = list.map(v => ({ v, x: v.cx, y: v.cy, cls: f && v.id === f.id ? 'on' : '', attrs: `data-act="cmap-full" data-id="${esc(m.id)}" data-v="${esc(v.id)}" aria-label="${esc(v.name)}"` }));
+  const line = f ? `<b>${esc(f.name)}</b> · ${esc(venDescribe(f))}${f.tips ? `<div class="ven-tips">${ic('info', 13)}<span>${esc(f.tips)}</span></div>` : ''}`
+    : `<span class="muted">${list.length ? 'Tap a pin to see which venue it is. Zoom in with +.' : 'No venue is pinned on this map yet.'}</span>`;
+  openModal(`${modalHead(esc(m.name))}<div class="modal-body cmap-lb-body">${cmapTabs(maps, m, 'cmap-full')}${cmapView(m, { key, cls: 'cmap-lb', pins, zoom: true })}<div class="cmap-lb-info small">${line}</div></div>`, { xwide: true, noFocus: true });
+  const view = document.querySelector('#modal-root [data-cmap-view]');
+  if (view) requestAnimationFrame(() => cmapRestore(view));
+}
+
+/* ---------------- placing a venue on the campus map (venue form) ---------------- */
+function cmapPickVal() {
+  const g = (id) => str((document.getElementById(id) || {}).value).trim();
+  const m = cmapById(g('vn-cm')), x = Number(g('vn-cx')), y = Number(g('vn-cy'));
+  return m && g('vn-cx') !== '' && g('vn-cy') !== '' && cmapNum(x, 0, 1) && cmapNum(y, 0, 1) ? { m, x, y } : null;
+}
+function cmapPickerInner(vid, name, cur = cmapPickVal()) {
+  const maps = cmapList();
+  const m = cmapById(CMAP.pickTab) || (cur && cur.m) || maps[0];
+  const nm = name || str((document.getElementById('vn-name') || {}).value).trim() || 'This venue';
+  const pins = cmapVenuesOn(m).filter(v => v.id !== vid).map(v => ({ v, x: v.cx, y: v.cy, cls: 'faint', attrs: 'tabindex="-1" aria-hidden="true"' }));
+  if (cur && cur.m.id === m.id) pins.push({ v: { id: 'pick', name: nm, kind: 'campus' }, x: cur.x, y: cur.y, cls: 'drop on', attrs: 'aria-label="This venue’s place on the campus map"' });
+  const status = cur
+    ? `${ic('check', 13)}<span>Placed on <b>${esc(cur.m.name)}</b>${cur.m.id !== m.id ? ' (another tab)' : ''}.</span> <button type="button" class="link-btn" data-act="cmap-unpick">Take it off the campus map</button>`
+    : `<span>Not placed yet.</span>`;
+  return cmapTabs(maps, m, 'cmap-ptab') + cmapView(m, { key: 'pick:' + m.id, cls: 'cmap-pick', pins, zoom: true, inAttrs: ' data-cmap-pickarea' })
+    + `<div class="cmap-pstatus small" id="vn-cmap-status">${status}</div>`;
+}
+// The venue form's campus field (n-venues.js venOpenForm). Hidden while the kind is "Outside place".
+function cmapPickerField(v, kind) {
+  if (!cmapActive()) return '';
+  const p = v ? cmapPinOf(v) : null;
+  CMAP.pickTab = p ? p.m.id : '';
+  const hidden = `<input type="hidden" name="cm" id="vn-cm" value="${p ? esc(p.m.id) : ''}"><input type="hidden" name="cx" id="vn-cx" value="${p ? p.x : ''}"><input type="hidden" name="cy" id="vn-cy" value="${p ? p.y : ''}">`;
+  return `<div class="field full" data-cmap-field${kind === 'outside' ? ' hidden' : ''}><span class="label">Place it on the campus map</span>${hidden}
+    <div data-cmap-picker data-vid="${esc(v ? v.id : '')}">${cmapPickerInner(v ? v.id : '', v ? v.name : '', p)}</div>
+    <span class="help">Click where the room is; click again to move it. Zoom in with + on a floor plan. A room on the campus map needs no Google Maps pin or address.</span></div>`;
+}
+function cmapPickRefresh() {
+  const host = document.querySelector('[data-cmap-picker]');
+  if (!host) return;
+  host.innerHTML = cmapPickerInner(host.dataset.vid || '');
+  const view = host.querySelector('[data-cmap-view]');
+  if (view) cmapRestore(view);
+}
+document.addEventListener('click', (e) => {
+  const area = e.target && e.target.closest && e.target.closest('[data-cmap-pickarea]');
+  if (!area || e.target.closest('.vmap-pin:not(.faint), [data-act]')) return;
+  const r = area.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const view = area.closest('[data-cmap-view]'), mid = str(view && view.dataset.cmapView).replace(/^pick:/, '');
+  if (!cmapById(mid)) return;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  set('vn-cm', mid);
+  set('vn-cx', cmapR(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))));
+  set('vn-cy', cmapR(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))));
+  CMAP.pickTab = mid;
+  cmapPickRefresh();
+});
+// Kind changes: a campus room gets the campus picture; an outside place gets the Google map to place its pin.
+document.addEventListener('change', (e) => {
+  if (!e.target || e.target.id !== 'vn-kind') return;
+  const campus = e.target.value !== 'outside';
+  const cf = document.querySelector('[data-cmap-field]');
+  if (cf) cf.hidden = !campus;
+  const gf = document.querySelector('[data-gpick-field]');
+  if (!gf || !cf) return;
+  gf.hidden = campus;
+  const slot = gf.querySelector('[data-gpick]');
+  if (!campus && slot && !slot.innerHTML.trim() && typeof vmapPickerHtml === 'function') {
+    const form = e.target.closest('form');
+    slot.innerHTML = vmapPickerHtml(venList().find(x => x.id === (form && form.dataset.id)) || null);
+    try { vmapMountAll(); } catch (err) { console.error('club map', err); }
+  }
+});
+// ven-save (n-venues.js): the campus place from the form, or null.
+function cmapFormPin(fd, kind) {
+  if (kind === 'outside' || !cmapActive()) return null;
+  const m = cmapById(val(fd, 'cm')), xs = val(fd, 'cx'), ys = val(fd, 'cy'), x = Number(xs), y = Number(ys);
+  if (!m || xs === '' || ys === '' || !cmapNum(x, 0, 1) || !cmapNum(y, 0, 1)) return null;
+  return { cm: m.id, cx: cmapR(x), cy: cmapR(y) };
+}
+
+/* ---------------- adding a picture: image or PDF → a smaller WebP/JPEG that fits one document ---------------- */
+const CMAP_ERR = {
+  type: 'Choose a picture (JPG, PNG or WebP) or a PDF.',
+  huge: 'That file is over 40 MB. Choose a smaller one.',
+  open: 'That picture couldn’t be opened. Try a JPG or PNG (iPhone HEIC photos may need converting).',
+  small: 'That picture is too small to read. Use one at least 400 pixels across.',
+  big: 'That picture has too much detail to fit the Hub, even made smaller. Crop it to the part the club uses and try again.',
+  pdf: 'That PDF couldn’t be read. Save the map as a picture (JPG or PNG) and choose that instead.',
+  pdfpw: 'That PDF is password-protected. Save a copy without the password, or use a picture of the map.',
+  lib: 'Couldn’t load the PDF reader. Check the connection, or use a picture (JPG or PNG) instead.',
+};
+const cmapErr = (code) => Object.assign(new Error(CMAP_ERR[code] || CMAP_ERR.open), { code });
+function cmapEncode(src, sw, sh) {
+  if (!(sw > 0 && sh > 0)) throw cmapErr('open');
+  if (Math.max(sw, sh) < 400) throw cmapErr('small');
+  let long = Math.min(CMAP_MAX_PX, Math.max(sw, sh));
+  for (let round = 0; round < 6 && long >= 600; round++) {
+    const k = long / Math.max(sw, sh), w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, w, h);
+    for (const q of [0.86, 0.76, 0.66]) {
+      let url = '', type = 'image/webp';
+      try { url = c.toDataURL('image/webp', q); } catch (_) { throw cmapErr('open'); }
+      if (!url.startsWith('data:image/webp')) { url = c.toDataURL('image/jpeg', q); type = 'image/jpeg'; }   // browsers without WebP saving
+      const data = url.slice(url.indexOf(',') + 1);
+      if (data.length <= CMAP_MAX_CHARS) return { type, data, w, h, bytes: Math.floor(data.length * 3 / 4) };
+    }
+    long = Math.round(long * 0.8);
+  }
+  throw cmapErr('big');
+}
+function cmapLoadImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(cmapErr('open')); };
+    img.src = url;
+  });
+}
+async function cmapFromPdf(file) {
+  if (typeof pdfjsLib === 'undefined') { try { await loadScript(CAL_PDF_URL); } catch (_) { throw cmapErr('lib'); } }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = CAL_PDF_WORKER;
+  let doc;
+  try { doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; }
+  catch (e) { throw cmapErr(e && e.name === 'PasswordException' ? 'pdfpw' : 'pdf'); }
+  try {
+    const page = await doc.getPage(1);
+    const v1 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: Math.min(8, CMAP_MAX_PX / Math.max(v1.width, v1.height)) });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    return { ...cmapEncode(c, c.width, c.height), pages: doc.numPages };
+  } catch (e) { throw e && e.code ? e : cmapErr('pdf'); }
+  finally { try { doc.destroy(); } catch (_) { /* fine */ } }
+}
+async function cmapPrepare(file) {
+  const name = str(file.name), type = str(file.type).toLowerCase();
+  const pdf = type === 'application/pdf' || /\.pdf$/i.test(name);
+  if (!pdf && !/^image\//.test(type) && !/\.(jpe?g|png|gif|webp|bmp|avif|svg)$/i.test(name)) throw cmapErr('type');
+  if (file.size > 40 * 1024 * 1024) throw cmapErr('huge');
+  if (pdf) return cmapFromPdf(file);
+  const img = await cmapLoadImage(file);
+  return { ...cmapEncode(img, img.naturalWidth, img.naturalHeight), pages: 0 };
+}
+function cmapSetPend(r) {
+  if (CMAP.pend && CMAP.pend.url) { try { URL.revokeObjectURL(CMAP.pend.url); } catch (_) { /* fine */ } }
+  CMAP.pend = r ? { ...r, url: URL.createObjectURL(cmapB64Blob(r.type, r.data)) } : null;
+}
+async function cmapFileChosen(inp) {
+  const file = inp.files && inp.files[0];
+  inp.value = '';
+  const form = inp.closest('form');
+  if (!file || !form) return;
+  const prev = form.querySelector('[data-cmap-prev]'), sub = form.querySelector('[type=submit]'), errEl = form.querySelector('[data-err]');
+  const before = prev.innerHTML;
+  prev.innerHTML = `<p class="small muted cmap-busy"><span class="spinner" style="width:14px;height:14px;border-width:2px"></span> Preparing the picture…</p>`;
+  if (errEl) errEl.hidden = true;
+  if (sub) sub.disabled = true;
+  try {
+    const r = await cmapPrepare(file);
+    if (!form.isConnected) return;
+    cmapSetPend(r);
+    prev.innerHTML = `<img class="cmap-prev-img" src="${esc(CMAP.pend.url)}" alt="The new picture"><p class="small muted">${r.w} × ${r.h} pixels · ${cmapKB(r.bytes)}${r.pages > 1 ? ` · page 1 of ${r.pages}` : ''} · ${esc(file.name)}</p>`;
+    const nm = form.querySelector('#cm-name');
+    if (nm && !nm.value.trim()) nm.value = str(file.name).replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 40);
+  } catch (e) {
+    if (!form.isConnected) return;
+    prev.innerHTML = before;
+    formErr(form, e && e.code ? e.message : CMAP_ERR.open);
+    if (!(e && e.code)) console.error('campus map picture', e);
+  } finally { if (sub && sub.isConnected) sub.disabled = false; }
+}
+document.addEventListener('change', (e) => { if (e.target && e.target.id === 'cm-file') cmapFileChosen(e.target); });
+
+/* ---------------- Venues page: the Advisor's campus maps ---------------- */
+function cmapManageCard() {
+  if (!isAdmin()) return '';
+  const maps = cmapList();
+  const add = maps.length < CMAP_MAX ? `<button class="btn ${maps.length ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="cmap-add">${ic('plus', 15)} Add campus map</button>` : '';
+  const rows = maps.map((m, i) => {
+    const e = cmapImg(m), n = cmapVenuesOn(m).length;
+    return `<div class="li cmap-li" data-cmap-id="${esc(m.id)}"><span class="cmap-thumb">${e.url ? `<img src="${esc(e.url)}" alt="">` : ic('image', 18)}</span>
+      <div class="li-main"><div class="li-title">${esc(m.name)}</div><div class="li-sub">${n} venue${n === 1 ? '' : 's'} pinned · ${esc(m.w)} × ${esc(m.h)} pixels · ${esc(cmapKB(m.bytes))}${e.state === 'failed' ? ' · <b>picture missing</b>' : ''}</div></div>
+      <div class="li-side"><span class="row-btns">${i ? `<button class="btn btn-ghost btn-icon btn-sm" data-act="cmap-up" data-id="${esc(m.id)}" aria-label="${esc('Move ' + m.name + ' up')}" title="Move up">${ic('cmap-up', 15)}</button>` : ''}
+        <button class="btn btn-ghost btn-icon btn-sm" data-act="cmap-full" data-id="${esc(m.id)}" aria-label="${esc('View ' + m.name)}" title="View">${ic('eye', 15)}</button>
+        <button class="btn btn-ghost btn-icon btn-sm" data-act="cmap-edit" data-id="${esc(m.id)}" aria-label="${esc('Edit ' + m.name)}" title="Rename or replace the picture">${ic('edit', 15)}</button>
+        <button class="btn btn-ghost btn-icon btn-sm" data-act="cmap-del" data-id="${esc(m.id)}" aria-label="${esc('Remove ' + m.name)}" title="Remove">${ic('trash', 15)}</button></span></div></div>`;
+  }).join('');
+  const body = maps.length ? `<div class="list">${rows}</div>`
+    : `<div class="card-body"><p class="small" style="color:var(--ink-2);margin:0">Add a picture of the college’s campus map or a floor plan (a photo, an image or a PDF), then edit each campus venue and click where it is. The club map and event pages then show your own map for rooms on campus, and Google Maps only for outside places.</p></div>`;
+  return `<div class="card cmap-manage" data-cmap-manage><div class="card-head"><div><h3>Campus maps</h3><div class="sub">${maps.length ? `${maps.length} of ${CMAP_MAX}. The first one opens first.` : 'Your own map for rooms on campus'}</div></div>${add}</div>${body}
+    ${maps.length ? `<p class="small muted cmap-foot">Pictures are kept in the Hub but not in the backup file, so keep the originals.</p>` : ''}</div>`;
+}
+function cmapOpenForm(m) {
+  if (!isAdmin()) return toast('Only an Advisor can change the campus maps.', true);
+  if (!m && cmapList().length >= CMAP_MAX) return toast(`The Hub holds up to ${CMAP_MAX} campus maps. Remove one first.`, true);
+  cmapSetPend(null);
+  const n = m ? cmapVenuesOn(m).length : 0;
+  const cur = m ? cmapImg(m) : null;
+  openModal(`${modalHead(m ? 'Edit campus map' : 'Add a campus map')}
+    <form data-form="cmap-save" data-id="${m ? esc(m.id) : ''}" novalidate><div class="modal-body"><div class="form-grid">
+      <div class="field full"><label for="cm-name">Name<span class="req">*</span></label><input class="input" id="cm-name" name="name" maxlength="40" required value="${esc(m ? m.name : (cmapList().length ? '' : 'Campus'))}" placeholder="e.g. Campus, or Block B, level 2"><span class="help">Shown on its tab when there is more than one map.</span></div>
+      <div class="field full"><span class="label">Picture${m ? '' : '<span class="req">*</span>'}</span>
+        <div class="cmap-prev" data-cmap-prev>${m && cur && cur.url ? `<img class="cmap-prev-img" src="${esc(cur.url)}" alt="The current picture"><p class="small muted">${esc(m.w)} × ${esc(m.h)} pixels · ${esc(cmapKB(m.bytes))}</p>` : `<p class="small muted">${m ? 'The current picture is kept unless you choose a new one.' : 'No picture chosen yet.'}</p>`}</div>
+        <label class="btn btn-ghost btn-sm cmap-file">${ic('upload', 14)} ${m ? 'Replace the picture' : 'Choose a picture or PDF'}<input type="file" id="cm-file" accept="image/*,.pdf,application/pdf" hidden></label>
+        <span class="help">A photo or screenshot of the campus map, a floor plan, or a PDF (its first page). It is made smaller to fit the Hub, up to ${CMAP_MAX_PX} pixels across.${n ? ` ${n === 1 ? 'One venue is' : n + ' venues are'} pinned on this map: if a new picture is laid out differently, move ${n === 1 ? 'its pin' : 'their pins'} afterwards.` : ''}</span></div>
+      <div class="form-error full" data-err hidden></div>
+    </div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">${m ? 'Save' : 'Add campus map'}</button></div></form>`,
+  { wide: true, onClose: () => cmapSetPend(null) });
+}
+const cmapStamp = () => ({ updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name });
+Object.assign(FORMS, {
+  async 'cmap-save'(form, fd, btn) {
+    if (!isAdmin()) return formErr(form, 'Only an Advisor can change the campus maps.');
+    const id = form.dataset.id || '';
+    const name = val(fd, 'name').replace(/\s+/g, ' ');
+    if (!name) return formErr(form, 'Give the map a name, such as Campus or Block B, level 2.');
+    if (name.length > 40) return formErr(form, 'Keep the name to 40 characters.');
+    const maps = cmapList(), cur = id ? maps.find(m => m.id === id) : null;
+    if (id && !cur) return formErr(form, 'Someone removed this campus map while you were editing. Close this and add it again.');
+    if (maps.some(m => m.id !== id && venNorm(m.name) === venNorm(name))) return formErr(form, `There’s already a campus map called “${name}”. Use a different name.`);
+    const pic = CMAP.pend;
+    if (!cur && !pic) return formErr(form, 'Choose a picture of the campus map or a floor plan first.');
+    if (!cur && maps.length >= CMAP_MAX) return formErr(form, `The Hub holds up to ${CMAP_MAX} campus maps. Remove one first.`);
+    const st = cmapStamp(), mid = id || Backend.newId('campusMaps');
+    const order = cur ? (Number.isInteger(cur.order) ? cur.order : 0) : (maps.length ? Math.max(...maps.map(m => Number.isInteger(m.order) ? m.order : 0)) + 1 : 0);
+    const meta = { name, w: pic ? pic.w : cur.w, h: pic ? pic.h : cur.h, order, ver: pic ? st.updatedAt : cur.ver, type: pic ? pic.type : cur.type, bytes: pic ? pic.bytes : (Number(cur.bytes) || 0), ...st };
+    const ops = [{ op: 'set', col: 'campusMaps', id: mid, data: meta }];
+    if (pic) ops.push({ op: 'set', col: 'campusMapImages', id: mid, data: { type: pic.type, data: pic.data, ver: st.updatedAt, updatedAt: st.updatedAt, updatedBy: st.updatedBy } });
+    await withBusy(btn, async () => {
+      try {
+        await Backend.batch(ops);
+        closeModal();
+        if (!cur) CMAP.tab = mid;
+        toast(cur ? 'Campus map saved' : `${name} added. Now edit each campus venue and click where it is.`);
+      } catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
+});
+Object.assign(ACTS, {
+  'cmap-add': () => cmapOpenForm(null),
+  'cmap-edit'(d) { const m = cmapById(d.id); if (!m) return toast('That campus map no longer exists.', true); cmapOpenForm(m); },
+  async 'cmap-del'(d) {
+    if (!isAdmin()) return toast('Only an Advisor can change the campus maps.', true);
+    const m = cmapById(d.id);
+    if (!m) return toast('That campus map no longer exists.', true);
+    const on = cmapVenuesOn(m);
+    if (!(await confirmDialog({ title: `Remove ${m.name}?`, body: `${on.length ? `${on.length === 1 ? 'One venue is' : on.length + ' venues are'} pinned on it (${on.map(v => esc(v.name)).join(', ')}). ${on.length === 1 ? 'It loses that pin' : 'They lose those pins'}: edit ${on.length === 1 ? 'it' : 'them'} afterwards to place ${on.length === 1 ? 'it' : 'them'} on another map. ` : ''}The picture is deleted from the Hub.`, confirm: 'Remove', danger: true }))) return;
+    const ops = [{ op: 'delete', col: 'campusMaps', id: m.id }, { op: 'delete', col: 'campusMapImages', id: m.id }];
+    if (on.length) {
+      const ids = new Set(on.map(v => v.id));
+      const venues = venList().map(v => { if (!ids.has(v.id)) return v; const { cm, cx, cy, ...rest } = v; return rest; });
+      ops.push({ op: 'set', col: 'settings', id: 'venues', data: { venues, ...cmapStamp() } });
+    }
+    try { await Backend.batch(ops); if (CMAP.tab === m.id) CMAP.tab = ''; toast(`${m.name} removed`); }
+    catch (e) { toast(friendlyError(e), true); }
+  },
+  async 'cmap-up'(d) {
+    if (!isAdmin()) return;
+    const maps = cmapList(), i = maps.findIndex(m => m.id === d.id);
+    if (i < 1) return;
+    const next = maps.slice(); [next[i - 1], next[i]] = [next[i], next[i - 1]];
+    const st = cmapStamp();
+    const ops = next.map((m, k) => (m.order === k ? null : { op: 'update', col: 'campusMaps', id: m.id, data: { order: k, ...st } })).filter(Boolean);
+    try { await Backend.batch(ops); } catch (e) { toast(friendlyError(e), true); }
+  },
+  'cmap-full': (d) => cmapOpenFull(d.id, d.v || ''),
+  'cmap-tab'(d) {
+    CMAP.tab = d.id || '';
+    if (VMAP.focus && !cmapVenuesOn(cmapCur()).some(v => v.id === VMAP.focus)) VMAP.focus = '';
+    render();
+  },
+  'cmap-ptab'(d) { CMAP.pickTab = d.id || ''; cmapPickRefresh(); },
+  'cmap-unpick'() { ['vn-cm', 'vn-cx', 'vn-cy'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); cmapPickRefresh(); },
+  'cmap-retry'(d) { CMAP.img.delete(d.id); render(); const m = cmapById(d.id); if (m) { cmapImg(m); cmapSweep(d.id); } },
+  'cmap-z'(d, el) {
+    const view = el.closest('[data-cmap-view]');
+    if (!view) return;
+    const key = view.dataset.cmapView, sc = view.querySelector('.cmap-scroll'), inn = view.querySelector('.cmap-in');
+    const z0 = CMAP.zoom[key] || 1, i = Math.max(0, CMAP_ZOOMS.indexOf(z0));
+    const z = CMAP_ZOOMS[Math.max(0, Math.min(CMAP_ZOOMS.length - 1, i + (Number(d.d) > 0 ? 1 : -1)))];
+    if (z === z0) return;
+    const cx = (sc.scrollLeft + sc.clientWidth / 2) / (inn.offsetWidth || 1), cy = (sc.scrollTop + sc.clientHeight / 2) / (inn.offsetHeight || 1);
+    CMAP.zoom[key] = z;
+    view.style.setProperty('--z', z);
+    view.classList.toggle('cmap-fit', z === 1);
+    sc.scrollLeft = cx * inn.offsetWidth - sc.clientWidth / 2; sc.scrollTop = cy * inn.offsetHeight - sc.clientHeight / 2;
+    CMAP.scroll[key] = { l: sc.scrollLeft, t: sc.scrollTop };
+    view.querySelectorAll('[data-act="cmap-z"]').forEach(b => { b.disabled = Number(b.dataset.d) > 0 ? z >= CMAP_ZOOMS[CMAP_ZOOMS.length - 1] : z <= 1; });
+  },
+});
+
+/* ---------------- demo data: a made-up campus and floor plan (drawn here, not a real college) ---------------- */
+const CMAP_DEMO_CAMPUS = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" font-family="Arial, Helvetica, sans-serif">
+<rect width="1600" height="1000" fill="#eef2e6"/>
+<g fill="none" stroke="#ffffff" stroke-linecap="round"><path d="M-20 845 H1620" stroke-width="64"/><path d="M780 845 V545 M60 545 H1540" stroke-width="26"/></g>
+<path d="M-20 845 H1620" fill="none" stroke="#d8d4c6" stroke-width="3" stroke-dasharray="20 16"/>
+<rect x="90" y="600" width="560" height="185" rx="24" fill="#cfe3c2"/><path d="M370 600 V785 M90 692 H650" stroke="#e6f1df" stroke-width="4"/><circle cx="370" cy="692" r="42" fill="none" stroke="#e6f1df" stroke-width="4"/>
+<rect x="1100" y="600" width="400" height="185" rx="12" fill="#e2e1e7"/>
+<path d="M1150 600 V650 M1200 600 V650 M1250 600 V650 M1300 600 V650 M1350 600 V650 M1400 600 V650 M1450 600 V650 M1150 735 V785 M1200 735 V785 M1250 735 V785 M1300 735 V785 M1350 735 V785 M1400 735 V785 M1450 735 V785" stroke="#ffffff" stroke-width="4"/>
+<g fill="#e7e0fb" stroke="#8b7fd6" stroke-width="4"><rect x="90" y="110" width="290" height="390" rx="12"/><rect x="430" y="110" width="290" height="390" rx="12"/><rect x="820" y="110" width="300" height="310" rx="12"/><rect x="1170" y="110" width="320" height="310" rx="12"/></g>
+<rect x="830" y="600" width="220" height="185" rx="12" fill="#fbe7d3" stroke="#d99a5b" stroke-width="4"/>
+<g font-size="34" font-weight="700" fill="#3c3561" text-anchor="middle"><text x="235" y="165">Block A</text><text x="575" y="165">Main Building</text><text x="970" y="165">Block B</text><text x="1330" y="165">Block C</text><text x="940" y="700" fill="#7a4a1d">Cafeteria</text></g>
+<g font-size="28" text-anchor="middle"><text x="370" y="702" fill="#5d6b4f">Field</text><text x="1300" y="702" fill="#5f5d6b">Car park</text><text x="780" y="965" fill="#6f6c7c">Main gate</text></g>
+<path d="M780 890 l-18 32 h36 z" fill="#6f6c7c"/>
+<text x="1570" y="975" font-size="22" fill="#8a8798" text-anchor="end">Made-up campus for the demo</text>
+</svg>`;
+const CMAP_DEMO_FLOOR = `<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900" font-family="Arial, Helvetica, sans-serif">
+<rect width="1400" height="900" fill="#fbfaf7"/>
+<text x="60" y="56" font-size="30" font-weight="700" fill="#3c3561">Main Building, level 1</text>
+<rect x="60" y="80" width="1280" height="720" fill="#ffffff" stroke="#3c3561" stroke-width="8"/>
+<rect x="60" y="80" width="720" height="720" fill="#efeafd" stroke="#3c3561" stroke-width="6"/>
+<rect x="100" y="120" width="640" height="110" fill="#d9cff8" stroke="#8b7fd6" stroke-width="3"/>
+<path d="M150 330 H690 M150 380 H690 M150 430 H690 M150 480 H690 M150 530 H690 M150 580 H690 M150 630 H690 M150 680 H690 M150 730 H690" stroke="#d3caf3" stroke-width="12" stroke-linecap="round"/>
+<g fill="#ffffff" stroke="#3c3561" stroke-width="6"><rect x="780" y="80" width="560" height="420" fill="#fff6ea"/><rect x="780" y="500" width="200" height="300" fill="#f3f3f6"/><rect x="980" y="500" width="160" height="300" fill="#f3f3f6"/><rect x="1140" y="500" width="200" height="150" fill="#eaf3fb"/><rect x="1140" y="650" width="200" height="150" fill="#eaf3fb"/></g>
+<path d="M780 250 V350" stroke="#ffffff" stroke-width="12"/><path d="M1180 800 H1300" stroke="#fbfaf7" stroke-width="14"/>
+<g font-size="30" font-weight="700" fill="#3c3561" text-anchor="middle"><text x="420" y="185">Stage</text><text x="420" y="295">Auditorium</text><text x="1060" y="300">Foyer</text></g>
+<g font-size="24" fill="#4d4866" text-anchor="middle"><text x="880" y="655">Control room</text><text x="1060" y="655">Store</text><text x="1240" y="582">Toilets</text><text x="1240" y="732">Lifts</text><text x="1240" y="850">Entrance</text></g>
+<text x="1340" y="885" font-size="20" fill="#8a8798" text-anchor="end">Made-up floor plan for the demo</text>
+</svg>`;
+HOOKS.seed.push((ctx) => {
+  const adv = ctx.admins[0], t = ctx.t - 19 * ctx.D;
+  [['cmap-campus', 'Campus', CMAP_DEMO_CAMPUS, 1600, 1000, 0], ['cmap-main', 'Main Building, level 1', CMAP_DEMO_FLOOR, 1400, 900, 1]].forEach(([id, name, svg, w, h, order]) => {
+    const data = btoa(svg.replace(/\n/g, ''));
+    ctx.put('campusMaps', id, { name, w, h, order, ver: t, type: 'image/svg+xml', bytes: svg.length, updatedAt: t, updatedBy: adv.uid, updatedByName: adv.name });
+    ctx.put('campusMapImages', id, { type: 'image/svg+xml', data, ver: t, updatedAt: t, updatedBy: adv.uid });
+  });
+  // Pins for the demo venues (n-venues.js adds the venues first).
+  const pins = { 'ven-lounge': ['cmap-campus', 0.1469, 0.4], 'ven-atrium': ['cmap-campus', 0.3594, 0.43], 'ven-music': ['cmap-campus', 0.6063, 0.36], 'ven-lab3': ['cmap-campus', 0.8313, 0.36], 'ven-audi': ['cmap-main', 0.3, 0.6222] };
+  const doc = ctx.get('settings', 'venues');
+  if (doc && Array.isArray(doc.venues)) ctx.put('settings', 'venues', { ...doc, venues: doc.venues.map(v => (pins[v.id] ? { ...v, cm: pins[v.id][0], cx: pins[v.id][1], cy: pins[v.id][2] } : v)) });
 });
 
 /* =====================================================================
