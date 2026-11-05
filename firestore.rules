@@ -1,0 +1,954 @@
+rules_version = '2';
+
+// MPAC Hub — Firestore security rules.
+// Publish in Firebase Console → Firestore → Rules (replace everything, then Publish).
+// HEXBEAT uses the Realtime Database, which has its own separate rules.
+// Built from src/rules/*.rules; edit those and rebuild rather than this file.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- who is asking ----------
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function emailVerified() { return request.auth.token.email_verified == true; }
+    // Advisors: a verified sign-in with one of these emails may create its own admins document.
+    // Keep in step with ADMIN_EMAILS in the config block of index.html.
+    function adminEmails() { return ['boon-keong.teow@vitrox.com', 'hoong-yang.teoh@vitrox.com']; }
+
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(uid())); }
+    function isMember() { return signedIn() && exists(/databases/$(database)/documents/members/$(uid())); }
+    function me() { return get(/databases/$(database)/documents/members/$(uid())).data; }
+    function hasRole(allowed) { return isMember() && me().role in allowed; }
+    function staff() { return isAdmin() || isMember(); }
+
+    // Executive Committee positions (constitution Art. 5.1).
+    function allRoles() {
+      return ['President', 'Vice President', 'Secretary', 'Treasurer',
+              'Publicity Exco', 'Multimedia Exco', 'Public Relation Exco'];
+    }
+    function plannerRoles() { return ['President', 'Vice President']; }
+
+    // ---------- activities: planners = President, VP and the approved Event Director ----------
+    function activity(id) { return get(/databases/$(database)/documents/activities/$(id)).data; }
+    function isDirectorOf(a) {
+      return isMember() && a.get('director', null) != null && a.director.uid == uid()
+        && a.stage in ['planning', 'held', 'closed'];
+    }
+    function isPlannerOf(a) { return hasRole(plannerRoles()) || isDirectorOf(a); }
+    function isCrewOf(a) { return signedIn() && emailVerified() && myEmail() in a.get('crewEmails', []); }
+
+    // ---------- field checks ----------
+    function isDate(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+    function optDate(d, k) { return !(k in d) || d[k] == '' || isDate(d[k]); }
+    function isTime(v) { return v is string && v.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$'); }
+    function optTime(d, k) { return !(k in d) || (d[k] is string && (d[k] == '' || isTime(d[k]))); }
+    function optStr(d, k, n) { return !(k in d) || (d[k] is string && d[k].size() <= n); }
+    function reqStr(d, k, n) { return k in d && d[k] is string && d[k].size() > 0 && d[k].size() <= n; }
+    function stamped(d) { return d.lastEditedBy == uid() && d.updatedAt is int; }
+    function changed(d, old) { return d.diff(old).affectedKeys(); }
+    function stampKeys() { return ['updatedAt', 'lastEditedBy', 'lastEditedByName']; }
+
+    // =====================================================================
+    // PEOPLE — admins (Advisors), pendingMembers (invites), members, memberLog
+    // =====================================================================
+
+    // ---------- admins ----------
+    // A verified sign-in with an Advisor email (adminEmails()) creates its own admins document
+    // the first time (3-app.js resolveAccess). Afterwards an admin may only change their own name.
+    match /admins/{adminId} {
+      allow read: if signedIn() && (adminId == uid() || isAdmin());
+      allow create: if signedIn() && emailVerified() && adminId == uid()
+        && myEmail() in adminEmails()
+        // plain ASCII only: .lower() would turn look-alike letters (e.g. the Kelvin sign) into k
+        && request.auth.token.email.matches('[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+')
+        && request.resource.data.keys().hasOnly(['name', 'email'])
+        && request.resource.data.email == myEmail()
+        && reqStr(request.resource.data, 'name', 60);
+      allow update: if isAdmin() && adminId == uid()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && reqStr(request.resource.data, 'name', 60);
+      allow delete: if false;   // removed in the Firebase console only
+    }
+
+    // ---------- pendingMembers (the sign-up allowlist; doc id = lower-cased email) ----------
+    function pm_keys() {
+      return ['name', 'email', 'role', 'studentId', 'claimedBy', 'claimedAt',
+              'invitedAt', 'invitedBy', 'invitedByName', 'source'];
+    }
+    function pm_valid(d, email) {
+      return d.keys().hasOnly(pm_keys())
+        && email == email.lower() && d.email == email
+        && reqStr(d, 'name', 120) && d.role in allRoles()
+        && optStr(d, 'studentId', 60)
+        && d.get('source', 'manual') in ['manual', 'sheet'];
+    }
+    match /pendingMembers/{email} {
+      allow read: if isAdmin() || (signedIn() && emailVerified() && myEmail() == email);
+      // 3b-actions.js invite, 5-admin.js sheet import ('new' rows)
+      allow create: if isAdmin() && pm_valid(request.resource.data, email)
+        && request.resource.data.claimedBy == null && request.resource.data.claimedAt == null
+        && request.resource.data.invitedBy == uid() && request.resource.data.invitedAt is int
+        && optStr(request.resource.data, 'invitedByName', 120);
+      allow update: if
+        // Advisor: change the position (or re-send an unclaimed invite); never touches the claim.
+        (isAdmin() && pm_valid(request.resource.data, email)
+          && request.resource.data.get('claimedBy', null) == resource.data.get('claimedBy', null)
+          && request.resource.data.get('claimedAt', null) == resource.data.get('claimedAt', null))
+        // The invited student claims their own invite, in the same batch that creates members/{uid}.
+        || (signedIn() && emailVerified() && myEmail() == email
+          && resource.data.get('claimedBy', null) == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy', 'claimedAt'])
+          && request.resource.data.claimedBy == uid()
+          && request.resource.data.claimedAt is int
+          && existsAfter(/databases/$(database)/documents/members/$(uid())));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- members (active committee; doc id = auth uid) ----------
+    function mb_invitePath() { return /databases/$(database)/documents/pendingMembers/$(myEmail()); }
+    match /members/{memberId} {
+      allow read: if isAdmin() || isMember() || (signedIn() && memberId == uid());
+      // Claim (3-app.js resolveAccess): copies name/role/studentId from the invite, which the same
+      // batch marks as claimed by this uid.
+      allow create: if signedIn() && emailVerified() && memberId == uid()
+        && exists(mb_invitePath())
+        && get(mb_invitePath()).data.get('claimedBy', null) == null
+        && getAfter(mb_invitePath()).data.get('claimedBy', null) == uid()
+        && request.resource.data.keys().hasOnly(['name', 'role', 'email', 'studentId', 'joinedAt', 'inviteEmail'])
+        && request.resource.data.name == get(mb_invitePath()).data.name
+        && request.resource.data.role == get(mb_invitePath()).data.role
+        && request.resource.data.role in allRoles()
+        && request.resource.data.email == myEmail()
+        && request.resource.data.inviteEmail == myEmail()
+        && request.resource.data.get('studentId', '') == get(mb_invitePath()).data.get('studentId', '')
+        && request.resource.data.joinedAt is int;
+      // Advisor changes the position (3b-actions.js role, 5-admin.js sheet import).
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role in allRoles();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- memberLog (Art. 15.3: append-only change history, written in the same batch) ----------
+    match /memberLog/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['action', 'memberName', 'email', 'fromRole', 'toRole',
+                                                 'reason', 'byUid', 'byName', 'at'])
+        && request.resource.data.action in ['added', 'role-changed', 'removed']
+        && request.resource.data.byUid == uid()
+        && optStr(request.resource.data, 'memberName', 120) && optStr(request.resource.data, 'email', 200)
+        && optStr(request.resource.data, 'fromRole', 60) && optStr(request.resource.data, 'toRole', 60)
+        && optStr(request.resource.data, 'byName', 120)
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 500
+        && (request.resource.data.action == 'added' || request.resource.data.reason.size() > 0)
+        && request.resource.data.at is int;
+      allow update, delete: if false;
+    }
+
+    // =====================================================================
+    // ACTIVITIES — idea → review → approval → director → planning → held → closed
+    // Non-admin writes are split into narrow steps; each step names the keys it may
+    // change (diff().affectedKeys()) and validates only those. The Advisor (admin)
+    // may make any well-formed change.
+    // =====================================================================
+    function act_keys() {
+      return ['title', 'summary', 'objectives', 'proposedDate', 'proposedVenue', 'audience', 'estBudget',
+              'proposer', 'stage', 'review', 'decision', 'director', 'directorSetBy', 'directorSetAt',
+              'directorNote', 'directorApproval', 'date', 'endDate', 'startTime', 'endTime', 'venue',
+              'crew', 'crewEmails', 'plan', 'publicity', 'feedback', 'media', 'posting',
+              'heldAt', 'heldBy', 'closedAt', 'closedBy',
+              'createdAt', 'updatedAt', 'lastEditedBy', 'lastEditedByName'];
+    }
+    function act_stages() {
+      return ['idea', 'recommended', 'rejected', 'approved', 'director', 'planning', 'held', 'closed', 'withdrawn'];
+    }
+    function act_ideaKeys() {
+      return ['title', 'summary', 'objectives', 'proposedDate', 'proposedVenue', 'audience', 'estBudget'];
+    }
+    function act_planStages() { return ['planning', 'held']; }
+
+    // Shape every stored activity must keep.
+    function act_valid(d) {
+      return d.keys().hasOnly(act_keys()) && d.stage in act_stages()
+        && reqStr(d, 'title', 120) && d.proposer is map && d.createdAt is int && stamped(d);
+    }
+    // The proposer's own fields (FORMS.idea).
+    function act_ideaValid(d) {
+      return reqStr(d, 'title', 120) && reqStr(d, 'summary', 2000) && optStr(d, 'objectives', 2000)
+        && optDate(d, 'proposedDate') && optStr(d, 'proposedVenue', 120) && optStr(d, 'audience', 120)
+        && (d.estBudget == '' || (d.estBudget is number && d.estBudget >= 0 && d.estBudget <= 10000000));
+    }
+    // A brand-new idea: nothing decided, nothing planned yet.
+    function act_newIdea(d) {
+      return d.keys().hasOnly(act_keys())
+        && !d.keys().hasAny(['heldAt', 'heldBy', 'closedAt', 'closedBy'])
+        && act_ideaValid(d) && d.stage == 'idea'
+        && d.review == null && d.decision == null
+        && d.director == null && d.directorSetBy == null && d.directorSetAt == null
+        && d.directorNote == '' && d.directorApproval == null
+        && d.date == '' && d.endDate == '' && d.startTime == '' && d.endTime == '' && d.venue == ''
+        && d.crew == [] && d.crewEmails == []
+        && d.plan == {'status': 'draft', 'brief': [], 'detailed': []}
+        && d.publicity == {} && d.feedback == {} && d.media == {} && d.posting == null
+        && d.proposer is map && d.createdAt is int && stamped(d);
+    }
+
+    // ---------- step checks (d = after, old = before, ch = changed keys) ----------
+    // Proposer edits while idea, or edits a rejected idea, which resubmits it (stage → idea, decisions cleared).
+    function act_editIdea(d, old, ch) {
+      return old.stage in ['idea', 'rejected'] && old.proposer.uid == uid()
+        && ((old.stage == 'idea' && ch.hasOnly(act_ideaKeys().concat(stampKeys())))
+          || (old.stage == 'rejected' && d.stage == 'idea' && d.review == null && d.decision == null
+            && ch.hasOnly(act_ideaKeys().concat(['stage', 'review', 'decision']).concat(stampKeys()))))
+        && act_ideaValid(d);
+    }
+    // Proposer withdraws (act-withdraw).
+    function act_withdraw(d, old, ch) {
+      return d.stage == 'withdrawn' && old.stage in ['idea', 'recommended', 'rejected']
+        && old.proposer.uid == uid() && ch.hasOnly(['stage'].concat(stampKeys()));
+    }
+    // President/VP review an idea that isn't their own (act-decision kind 'review').
+    function act_reviewOk(r, stage) {
+      return r is map && r.keys().hasOnly(['decision', 'by', 'byName', 'byRole', 'at', 'note'])
+        && r.by == uid() && r.byName == me().name && r.byRole == me().role && r.at is int
+        && r.note is string && r.note.size() <= 800
+        && ((r.decision == 'recommend' && stage == 'recommended')
+          || (r.decision == 'reject' && stage == 'rejected' && r.note.size() > 0));
+    }
+    function act_review(d, old, ch) {
+      return old.stage == 'idea' && ch.hasAny(['review']) && ch.hasOnly(['stage', 'review'].concat(stampKeys()))
+        && hasRole(plannerRoles()) && old.proposer.uid != uid()
+        && act_reviewOk(d.review, d.stage);
+    }
+    // President/VP choose the director once the Advisor has approved (act-director).
+    function act_memberDoc(x) { return get(/databases/$(database)/documents/members/$(x)).data; }
+    function act_directorOk(x) {
+      return x is map && x.keys().hasOnly(['uid', 'name', 'role']) && x.uid is string && x.uid != ''
+        && exists(/databases/$(database)/documents/members/$(x.uid))
+        && x.name == act_memberDoc(x.uid).name && x.role == act_memberDoc(x.uid).role;
+    }
+    function act_assign(d, old, ch) {
+      return old.stage == 'approved' && d.stage == 'director'
+        && ch.hasOnly(['stage', 'director', 'directorSetBy', 'directorSetAt', 'directorNote', 'directorApproval'].concat(stampKeys()))
+        && hasRole(plannerRoles())
+        && act_directorOk(d.director)
+        && d.directorSetBy == {'uid': uid(), 'name': me().name, 'role': me().role}
+        && d.directorSetAt is int
+        && d.directorNote is string && d.directorNote.size() <= 500
+        && d.directorApproval == null;
+    }
+    // Planners: event details (act-details).
+    function act_details(d, old, ch) {
+      return old.stage in act_planStages()
+        && ch.hasOnly(['date', 'endDate', 'startTime', 'endTime', 'venue'].concat(stampKeys()))
+        && isPlannerOf(old)
+        && isDate(d.date) && optDate(d, 'endDate') && optTime(d, 'startTime') && optTime(d, 'endTime')
+        && optStr(d, 'venue', 120);
+    }
+    // Planners: event committee (crew-add/edit/del). crewEmails must list exactly the crew emails
+    // (the app writes crewEmails = crew.map(email)), so nobody can be given hidden read access.
+    // Exact check, kept lean because rules may evaluate at most 1,000 expressions per request:
+    // whole blocks of 8 first, then the last partial block.
+    function act_crewBlocks(c, e) {
+      return (c.size() < 8 || (c[0].email == e[0] && c[1].email == e[1] && c[2].email == e[2] && c[3].email == e[3] && c[4].email == e[4] && c[5].email == e[5] && c[6].email == e[6] && c[7].email == e[7]))
+        && (c.size() < 16 || (c[8].email == e[8] && c[9].email == e[9] && c[10].email == e[10] && c[11].email == e[11] && c[12].email == e[12] && c[13].email == e[13] && c[14].email == e[14] && c[15].email == e[15]))
+        && (c.size() < 24 || (c[16].email == e[16] && c[17].email == e[17] && c[18].email == e[18] && c[19].email == e[19] && c[20].email == e[20] && c[21].email == e[21] && c[22].email == e[22] && c[23].email == e[23]))
+        && (c.size() < 32 || (c[24].email == e[24] && c[25].email == e[25] && c[26].email == e[26] && c[27].email == e[27] && c[28].email == e[28] && c[29].email == e[29] && c[30].email == e[30] && c[31].email == e[31]))
+        && (c.size() < 40 || (c[32].email == e[32] && c[33].email == e[33] && c[34].email == e[34] && c[35].email == e[35] && c[36].email == e[36] && c[37].email == e[37] && c[38].email == e[38] && c[39].email == e[39]))
+        && (c.size() < 48 || (c[40].email == e[40] && c[41].email == e[41] && c[42].email == e[42] && c[43].email == e[43] && c[44].email == e[44] && c[45].email == e[45] && c[46].email == e[46] && c[47].email == e[47]))
+        && (c.size() < 56 || (c[48].email == e[48] && c[49].email == e[49] && c[50].email == e[50] && c[51].email == e[51] && c[52].email == e[52] && c[53].email == e[53] && c[54].email == e[54] && c[55].email == e[55]))
+        && (c.size() < 64 || (c[56].email == e[56] && c[57].email == e[57] && c[58].email == e[58] && c[59].email == e[59] && c[60].email == e[60] && c[61].email == e[61] && c[62].email == e[62] && c[63].email == e[63]))
+        && (c.size() < 72 || (c[64].email == e[64] && c[65].email == e[65] && c[66].email == e[66] && c[67].email == e[67] && c[68].email == e[68] && c[69].email == e[69] && c[70].email == e[70] && c[71].email == e[71]))
+        && (c.size() < 80 || (c[72].email == e[72] && c[73].email == e[73] && c[74].email == e[74] && c[75].email == e[75] && c[76].email == e[76] && c[77].email == e[77] && c[78].email == e[78] && c[79].email == e[79]));
+    }
+    function act_crewTail(c, e, t) {
+      return (c.size() <= t + 0 || c[t + 0].email == e[t + 0])
+        && (c.size() <= t + 1 || c[t + 1].email == e[t + 1])
+        && (c.size() <= t + 2 || c[t + 2].email == e[t + 2])
+        && (c.size() <= t + 3 || c[t + 3].email == e[t + 3])
+        && (c.size() <= t + 4 || c[t + 4].email == e[t + 4])
+        && (c.size() <= t + 5 || c[t + 5].email == e[t + 5])
+        && (c.size() <= t + 6 || c[t + 6].email == e[t + 6]);
+    }
+    // Cheap path (O(1)): the app changes one entry per save (add, edit or remove). From a consistent
+    // pair, the new crewEmails must be the old ones minus the removed entry's email plus the added
+    // entry's email (compared as sets; order doesn't matter for access).
+    function act_crewDelta(c, e, oc, oe) {
+      let added = c.removeAll(oc);
+      let removed = oc.removeAll(c);
+      return added.size() <= 1 && removed.size() <= 1
+        && e.toSet() == oe.toSet().difference((removed.size() == 1 ? [removed[0].email] : []).toSet()).union((added.size() == 1 ? [added[0].email] : []).toSet());
+    }
+    // Either check alone proves crewEmails lists exactly the crew emails; the exact one also covers
+    // several changes at once.
+    function act_crewOk(c, e, oc, oe) {
+      return c is list && e is list && c.size() <= 48 && e.size() == c.size() && e.toSet().size() == e.size()
+        && (act_crewDelta(c, e, oc, oe)
+          || (act_crewBlocks(c, e) && act_crewTail(c, e, c.size() - c.size() % 8)));
+    }
+    function act_crew(d, old, ch) {
+      return old.stage in act_planStages()
+        && ch.hasOnly(['crew', 'crewEmails'].concat(stampKeys()))
+        && isPlannerOf(old)
+        && act_crewOk(d.crew, d.crewEmails, old.get('crew', []), old.get('crewEmails', []));
+    }
+    // Planners: itinerary (it-save) and share/unshare (act-share). Share stamps carry the sharer's own name.
+    function act_planOk(p, o) {
+      return p is map && p.keys().hasOnly(['status', 'sharedBy', 'sharedByName', 'sharedAt', 'brief', 'detailed'])
+        && p.get('status', 'draft') in ['draft', 'shared']
+        && p.get('brief', []) is list && p.get('brief', []).size() <= 60
+        && p.get('detailed', []) is list && p.get('detailed', []).size() <= 150
+        && ((p.get('status', 'draft') == o.get('status', 'draft')
+              && p.get('sharedBy', null) == o.get('sharedBy', null)
+              && p.get('sharedByName', null) == o.get('sharedByName', null)
+              && p.get('sharedAt', null) == o.get('sharedAt', null))
+          || (p.get('status', 'draft') == 'shared' && p.get('sharedBy', null) == uid()
+              && p.get('sharedByName', null) == me().name && p.get('sharedAt', null) is int)
+          || (p.get('status', 'draft') == 'draft' && p.get('sharedBy', null) == null
+              && p.get('sharedByName', null) == null && p.get('sharedAt', null) == null));
+    }
+    function act_plan(d, old, ch) {
+      return ch.hasAny(['plan']) && old.stage in act_planStages()
+        && ch.hasOnly(['plan'].concat(stampKeys()))
+        && isPlannerOf(old)
+        && act_planOk(d.plan, old.get('plan', {}));
+    }
+    // Planners: planning → held (act-held).
+    function act_held(d, old, ch) {
+      return d.stage == 'held' && old.stage == 'planning'
+        && ch.hasOnly(['stage', 'heldAt', 'heldBy'].concat(stampKeys()))
+        && isPlannerOf(old)
+        && d.heldBy == uid() && d.heldAt is int;
+    }
+    // Planners: their own feedback entry only (update key `feedback.<uid>`), after the event.
+    function act_feedbackOk(f, old) {
+      return f is map && f.keys().hasOnly(['name', 'role', 'rating', 'turnout', 'went', 'improve', 'notes', 'at'])
+        && f.name == me().name
+        && f.role == ((old.get('director', null) != null && old.director.uid == uid()) ? 'Event director' : me().role)
+        && f.rating is number && f.rating >= 0 && f.rating <= 5
+        && optStr(f, 'turnout', 120) && optStr(f, 'went', 1500) && optStr(f, 'improve', 1500) && optStr(f, 'notes', 1500)
+        && f.at is int;
+    }
+    function act_feedback(d, old, ch) {
+      return ch.hasAny(['feedback']) && old.stage == 'held'
+        && ch.hasOnly(['feedback'].concat(stampKeys()))
+        && isPlannerOf(old)
+        && d.feedback is map
+        && d.feedback.diff(old.get('feedback', {})).affectedKeys().hasOnly([uid()])
+        && uid() in d.feedback
+        && act_feedbackOk(d.feedback[uid()], old);
+    }
+    // Publicity / Multimedia Exco or planners: poster text (pub-save) and ready flag (pub-done).
+    function act_pubOk(p, o) {
+      return p is map
+        && p.keys().hasOnly(['headline', 'tagline', 'body', 'cta', 'regLink', 'caption', 'hashtags', 'adText', 'notes',
+                             'done', 'doneBy', 'doneByName', 'doneAt', 'by', 'byName', 'at'])
+        && optStr(p, 'headline', 80) && optStr(p, 'tagline', 120) && optStr(p, 'body', 600) && optStr(p, 'cta', 120)
+        && optStr(p, 'regLink', 300) && optStr(p, 'caption', 1200) && optStr(p, 'hashtags', 200)
+        && optStr(p, 'adText', 400) && optStr(p, 'notes', 600)
+        // "last edited by" stays as it was, or is me
+        && ((p.get('by', null) == o.get('by', null) && p.get('byName', null) == o.get('byName', null)
+              && p.get('at', null) == o.get('at', null))
+          || (p.get('by', null) == uid() && p.get('byName', null) == me().name && p.get('at', null) is int))
+        // "ready" stays as it was, is set by me, or is cleared
+        && ((p.get('done', null) == o.get('done', null) && p.get('doneBy', null) == o.get('doneBy', null)
+              && p.get('doneByName', null) == o.get('doneByName', null) && p.get('doneAt', null) == o.get('doneAt', null))
+          || (p.get('done', null) == true && p.get('doneBy', null) == uid()
+              && p.get('doneByName', null) == me().name && p.get('doneAt', null) is int)
+          || (p.get('done', null) == false && p.get('doneBy', null) == null
+              && p.get('doneByName', null) == null && p.get('doneAt', null) == null));
+    }
+    function act_publicity(d, old, ch) {
+      return ch.hasAny(['publicity']) && old.stage in act_planStages()
+        && ch.hasOnly(['publicity'].concat(stampKeys()))
+        && (hasRole(['Publicity Exco', 'Multimedia Exco']) || isPlannerOf(old))
+        && act_pubOk(d.publicity, old.get('publicity', {}));
+    }
+    // Treasurer: link the activity to its journal entry (c-accounts.js acct-post), after the event.
+    // Written in the same batch as the entry, which must exist afterwards and be for this activity.
+    function act_posting(d, old, ch, aid) {
+      return ch.hasAny(['posting']) && old.stage in ['held', 'closed']
+        && ch.hasOnly(['posting'].concat(stampKeys()))
+        && hasRole(['Treasurer'])
+        && d.posting is map && d.posting.keys().hasOnly(['journalId', 'at', 'by', 'byName'])
+        && d.posting.journalId is string && d.posting.journalId.size() > 0 && d.posting.journalId.size() <= 128
+        && d.posting.at is int && d.posting.by == uid() && d.posting.byName == me().name
+        && !exists(/databases/$(database)/documents/journal/$(d.posting.journalId))
+        && existsAfter(/databases/$(database)/documents/journal/$(d.posting.journalId))
+        && getAfter(/databases/$(database)/documents/journal/$(d.posting.journalId)).data.status == 'posted'
+        && getAfter(/databases/$(database)/documents/journal/$(d.posting.journalId)).data.get('source', {}).get('id', '') == aid;
+    }
+    // Multimedia Exco or planners: Google Drive folder and file list (d-drive.js).
+    function act_mediaOk(m) {
+      return m is map && m.keys().hasOnly(['folderId', 'folderUrl', 'folderName', 'files'])
+        && optStr(m, 'folderId', 200) && optStr(m, 'folderName', 300)
+        && (!('folderUrl' in m) || m.folderUrl == ''
+          || (m.folderUrl is string && m.folderUrl.size() <= 500 && m.folderUrl.matches('(?i)https://drive[.]google[.]com/[^ ]+')))
+        && (!('files' in m) || (m.files is list && m.files.size() <= 500));
+    }
+    function act_media(d, old, ch) {
+      return ch.hasAny(['media']) && old.stage in act_planStages()
+        && ch.hasOnly(['media'].concat(stampKeys()))
+        && (hasRole(['Multimedia Exco']) || isPlannerOf(old))
+        && act_mediaOk(d.media);
+    }
+
+    function act_memberUpdate(d, old, aid) {
+      let ch = d.diff(old).affectedKeys();
+      return isMember() && stamped(d) && d.lastEditedByName == me().name && (
+        act_editIdea(d, old, ch) || act_withdraw(d, old, ch) || act_review(d, old, ch) || act_assign(d, old, ch)
+        || act_details(d, old, ch) || act_crew(d, old, ch) || act_plan(d, old, ch) || act_held(d, old, ch)
+        || act_feedback(d, old, ch) || act_publicity(d, old, ch) || act_posting(d, old, ch, aid) || act_media(d, old, ch));
+    }
+
+    // ---------- task helpers ----------
+    function tk_keys() {
+      return ['name', 'group', 'start', 'end', 'ownerEmail', 'ownerName', 'done', 'doneAt', 'doneBy', 'doneByName',
+              'order', 'createdAt', 'updatedAt'];
+    }
+    function tk_valid(d) {
+      return d.keys().hasOnly(tk_keys())
+        && reqStr(d, 'name', 120) && d.group in ['Preparation', 'Publicity', 'Event day', 'After the event']
+        && optDate(d, 'start') && optDate(d, 'end')
+        && optStr(d, 'ownerEmail', 120) && optStr(d, 'ownerName', 120)
+        && d.done is bool && d.order is number && d.order >= 0
+        && d.createdAt is int && d.updatedAt is int;
+    }
+    // The parent activity is being planned or is just over (closed activities are read-only).
+    function tk_open(aid) { return activity(aid).stage in ['planning', 'held']; }
+    function tk_planner(aid) { return isMember() && isPlannerOf(activity(aid)) && tk_open(aid); }
+    function tk_owner(t) {
+      return signedIn() && emailVerified() && t.get('ownerEmail', '') is string && t.get('ownerEmail', '') != ''
+        && t.get('ownerEmail', '') == myEmail();
+    }
+    // Done fields unchanged, ticked by me (with my name if I'm on the committee), or cleared.
+    function tk_doneOk(d, old) {
+      return (d.done == old.get('done', false) && d.doneAt == old.get('doneAt', null)
+            && d.doneBy == old.get('doneBy', null) && d.doneByName == old.get('doneByName', null))
+        || (d.done == true && d.doneBy == uid() && d.doneAt is int
+            && d.doneByName is string && d.doneByName.size() <= 120
+            && (!isMember() || d.doneByName == me().name))
+        || (d.done == false && d.doneAt == null && d.doneBy == null && d.doneByName == null);
+    }
+
+    match /activities/{activityId} {
+      // Staff only. Event crew read crewViews/{id} (25-crewviews.rules), a slice without feedback,
+      // decisions, the accounts posting or Drive files.
+      allow read: if staff();
+      allow create: if act_newIdea(request.resource.data) && (
+        (isAdmin() && request.resource.data.proposer.keys().hasOnly(['uid', 'name', 'role'])
+          && request.resource.data.proposer.uid == uid() && request.resource.data.proposer.role == 'Advisor'
+          && reqStr(request.resource.data.proposer, 'name', 120))
+        || (isMember()
+          && request.resource.data.proposer == {'uid': uid(), 'name': me().name, 'role': me().role}
+          && request.resource.data.lastEditedByName == me().name));
+      // Members: each step confines the change to its own keys (so the shape can't drift).
+      allow update: if isAdmin() ? act_valid(request.resource.data)
+                                 : act_memberUpdate(request.resource.data, resource.data, activityId);
+      allow delete: if isAdmin()
+        || (isMember() && resource.data.proposer.uid == uid() && resource.data.stage in ['idea', 'withdrawn']
+          && resource.data.get('review', null) == null && resource.data.get('decision', null) == null);
+
+      // ---------- Gantt tasks ----------
+      match /tasks/{taskId} {
+        allow read: if staff()
+          || (isCrewOf(activity(activityId)) && activity(activityId).get('plan', {}).get('status', '') == 'shared');
+        allow create: if tk_valid(request.resource.data)
+          && request.resource.data.keys().hasAll(tk_keys())
+          && request.resource.data.done == false && request.resource.data.doneAt == null
+          && request.resource.data.doneBy == null && request.resource.data.doneByName == null
+          && (isAdmin() || tk_planner(activityId));
+        allow update: if tk_valid(request.resource.data)
+          && request.resource.data.get('createdAt', 0) == resource.data.get('createdAt', 0)
+          && (isAdmin()
+            || (tk_planner(activityId) && tk_doneOk(request.resource.data, resource.data))
+            || (tk_owner(resource.data) && tk_open(activityId)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneAt', 'doneBy', 'doneByName'])
+              && tk_doneOk(request.resource.data, resource.data)));
+        allow delete: if isAdmin() || tk_planner(activityId);
+      }
+    }
+
+    // =====================================================================
+    // CREW VIEWS — what an event committee member (crew, not on the club committee) may see
+    // of an activity: event details, the plan once shared, and the committee list. Same id as
+    // the activity. Written by planners or the Advisor in the same batch as the activity change
+    // (a-activities.js crewViewOps); crewEmails must match the activity's, so nobody can be
+    // given hidden access. Tasks stay under activities/{id}/tasks (crew read them once shared).
+    // =====================================================================
+    function cv_keys() {
+      return ['title', 'stage', 'date', 'endDate', 'startTime', 'endTime', 'venue', 'proposedDate', 'proposedVenue',
+              'director', 'plan', 'crew', 'crewEmails', 'updatedAt', 'lastEditedBy', 'lastEditedByName'];
+    }
+    function cv_ok(d, a) {
+      return d.keys().hasOnly(cv_keys()) && stamped(d)
+        && d.crewEmails == a.get('crewEmails', [])
+        && d.crew is list && d.crew.size() == d.crewEmails.size()
+        && d.title == a.title && d.stage == a.stage
+        && d.plan is map && (d.plan.get('status', '') == 'shared') == (a.get('plan', {}).get('status', '') == 'shared');
+    }
+    match /crewViews/{actId} {
+      // The crew's query (crewEmails array-contains my email) is provable from this condition.
+      allow read: if staff()
+        || (signedIn() && emailVerified() && myEmail() in resource.data.crewEmails);
+      allow create, update: if existsAfter(/databases/$(database)/documents/activities/$(actId))
+        && (isAdmin() || (isMember() && isPlannerOf(getAfter(/databases/$(database)/documents/activities/$(actId)).data)))
+        && cv_ok(request.resource.data, getAfter(/databases/$(database)/documents/activities/$(actId)).data);
+      allow delete: if isAdmin() || hasRole(plannerRoles());
+    }
+
+    // =====================================================================
+    // MEETINGS — called by the President, VP, the Advisor, or an approved event
+    // director (for their own activity). The meetings' noticeWriters / minuteWriters
+    // also get Secretary rights on that meeting's notice / minutes (35-documents.rules).
+    // =====================================================================
+    function mt_keys() {
+      return ['title', 'meetingType', 'date', 'time', 'endTime', 'venue', 'agenda', 'activityId',
+              'noticeWriters', 'minuteWriters', 'status', 'initiatedBy',
+              'createdAt', 'updatedAt', 'lastEditedBy', 'lastEditedByName'];
+    }
+    function mt_editKeys() {
+      return ['title', 'meetingType', 'date', 'time', 'endTime', 'venue', 'agenda', 'activityId',
+              'noticeWriters', 'minuteWriters'];
+    }
+    function mt_valid(d) {
+      return d.keys().hasOnly(mt_keys())
+        && reqStr(d, 'title', 120) && d.meetingType in ['regular', 'first-after-agm', 'agm', 'egm']
+        && isDate(d.date) && isTime(d.time) && optTime(d, 'endTime') && optStr(d, 'venue', 200)
+        && d.agenda is list && d.agenda.size() <= 25
+        && d.activityId is string && d.activityId.size() <= 128
+        && d.noticeWriters is list && d.noticeWriters.size() > 0 && d.noticeWriters.size() <= 30
+        && d.minuteWriters is list && d.minuteWriters.size() > 0 && d.minuteWriters.size() <= 30
+        && d.status in ['planned', 'held', 'cancelled']
+        && d.initiatedBy is map && d.initiatedBy.keys().hasOnly(['uid', 'name', 'role'])
+        && d.createdAt is int && stamped(d);
+    }
+    // I'm the approved director of this activity and it's being planned or just held.
+    function mt_directs(aid) {
+      return aid is string && aid != ''
+        && isDirectorOf(activity(aid)) && activity(aid).stage in ['planning', 'held'];
+    }
+    // President, VP, or whoever called it (while still on the committee).
+    function mt_editor(m) {
+      return isMember() && (hasRole(plannerRoles()) || m.initiatedBy.uid == uid());
+    }
+    // A director who called the meeting may only move it to another activity they direct.
+    function mt_linkOk(d, old) {
+      return d.activityId == old.activityId || hasRole(plannerRoles()) || mt_directs(d.activityId);
+    }
+    function mt_memberUpdate(d, old) {
+      let ch = d.diff(old).affectedKeys();
+      return isMember() && d.lastEditedByName == me().name && (
+        (mt_editor(old) && (
+          // edit the meeting (meeting form)
+          (old.status == 'planned' && ch.hasOnly(mt_editKeys().concat(stampKeys())) && mt_linkOk(d, old))
+          // change who writes (meeting-writers)
+          || (old.status in ['planned', 'held'] && ch.hasOnly(['noticeWriters', 'minuteWriters'].concat(stampKeys())))
+          // mark held / cancel
+          || (old.status == 'planned' && d.status in ['held', 'cancelled'] && ch.hasOnly(['status'].concat(stampKeys())))))
+        // a minute taker may only mark it as held
+        || (old.status == 'planned' && d.status == 'held' && ch.hasOnly(['status'].concat(stampKeys()))
+          && uid() in old.minuteWriters));
+    }
+
+    match /meetings/{meetingId} {
+      allow read: if staff();
+      allow create: if mt_valid(request.resource.data)
+        && request.resource.data.status == 'planned'
+        && request.resource.data.initiatedBy.uid == uid()
+        && ((isAdmin() && request.resource.data.initiatedBy.role == 'Advisor'
+              && reqStr(request.resource.data.initiatedBy, 'name', 120))
+          || (isMember() && request.resource.data.lastEditedByName == me().name
+              && request.resource.data.initiatedBy.name == me().name
+              && ((hasRole(plannerRoles()) && request.resource.data.initiatedBy.role == me().role)
+                || (!hasRole(plannerRoles()) && request.resource.data.initiatedBy.role == 'Event Director'
+                    && mt_directs(request.resource.data.activityId)))));
+      allow update: if mt_valid(request.resource.data)
+        && request.resource.data.initiatedBy == resource.data.initiatedBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (isAdmin() || mt_memberUpdate(request.resource.data, resource.data));
+      allow delete: if isAdmin() || (mt_editor(resource.data) && resource.data.status == 'planned');
+    }
+
+    // =====================================================================
+    // DOCUMENTS — notices, minutes, proposals, reports (7-docs.js, 9-docactions.js)
+    // Section owners: Secretary writes `body` (and `media` on a report); a meeting's
+    // noticeWriters / minuteWriters have the same rights on that meeting's notice /
+    // minutes; Treasurer owns `finance` (Part C); Multimedia Exco may edit report `media`
+    // (Part F). President/VP check minutes, approve proposals (status 'checked') and
+    // verify reports, or return them. The Advisor (admin) confirms/approves/reviews and
+    // may edit anything.
+    // =====================================================================
+    function doc_keys() {
+      return ['type', 'title', 'linkId', 'status', 'body', 'finance', 'media',
+              'createdBy', 'createdByName', 'createdAt', 'updatedAt', 'lastEditedBy', 'lastEditedByName',
+              'preparedBy', 'preparedByName', 'preparedByRole', 'preparedAt',
+              'checkedBy', 'checkedByName', 'checkedByRole', 'checkedAt',
+              'approvedBy', 'approvedByName', 'approvedAt', 'approveNote',
+              'returnNote', 'returnedBy', 'returnedByName', 'returnedByRole', 'returnedAt', 'issuedAt'];
+    }
+    function doc_newKeys() {
+      return ['type', 'title', 'linkId', 'status', 'body', 'finance', 'media',
+              'createdBy', 'createdByName', 'createdAt', 'updatedAt', 'lastEditedBy', 'lastEditedByName'];
+    }
+    function doc_signKeys() {
+      return ['checkedBy', 'checkedByName', 'checkedByRole', 'checkedAt',
+              'approvedBy', 'approvedByName', 'approvedAt', 'approveNote'];
+    }
+    function doc_prepKeys() { return ['preparedBy', 'preparedByName', 'preparedByRole', 'preparedAt']; }
+    function doc_valid(d) {
+      return d.keys().hasOnly(doc_keys())
+        && d.type in ['notice', 'minutes', 'proposal', 'report']
+        && d.status in ['draft', 'submitted', 'checked', 'approved', 'returned', 'issued']
+        && reqStr(d, 'title', 150)
+        && (d.get('linkId', null) == null || (d.linkId is string && d.linkId.size() <= 128))
+        && d.body is map && d.finance is map && d.media is map
+        && d.finance.keys().hasOnly(['expenses', 'income', 'done', 'doneBy', 'doneByName', 'doneAt'])
+        && d.createdAt is int && d.updatedAt is int;
+    }
+    function doc_editable(s) { return s in ['draft', 'returned']; }
+
+    function doc_meeting(mid) {
+      return get(/databases/$(database)/documents/meetings/$(mid)).data;
+    }
+    // Assigned writer of the linked meeting's notice / minutes.
+    function doc_writerOf(d) {
+      return isMember() && d.type in ['notice', 'minutes']
+        && d.get('linkId', null) is string && d.linkId != ''
+        && uid() in doc_meeting(d.linkId).get(d.type == 'notice' ? 'noticeWriters' : 'minuteWriters', []);
+    }
+    // Secretary rights on this document.
+    function doc_sec(old) { return hasRole(['Secretary']) || doc_writerOf(old); }
+    // The linked meeting belongs to an activity I direct ("Event Director" signs it).
+    function doc_directsMeeting(mid) {
+      let m = doc_meeting(mid);
+      return m.get('activityId', '') is string && m.get('activityId', '') != ''
+        && activity(m.activityId).get('director', null) != null
+        && activity(m.activityId).director.uid == uid();
+    }
+    // The role printed under "Prepared/Signed by" (9-docactions.js signerRole).
+    function doc_roleOk(r, old) {
+      return r == me().role || (r == 'Event Director' && doc_writerOf(old) && doc_directsMeeting(old.linkId));
+    }
+    // Only the Secretary re-links a document; only the Secretary edits a report's media alongside the body.
+    function doc_secSections(old, ch) {
+      return (!ch.hasAny(['linkId']) || hasRole(['Secretary']))
+        && (!ch.hasAny(['media']) || (old.type == 'report' && hasRole(['Secretary'])));
+    }
+    function doc_noSignoffs(d) {
+      return d.get('checkedBy', null) == null && d.get('checkedByName', null) == null
+        && d.get('checkedByRole', null) == null && d.get('checkedAt', null) == null
+        && d.get('approvedBy', null) == null && d.get('approvedByName', null) == null
+        && d.get('approvedAt', null) == null && d.get('approveNote', '') == '';
+    }
+    function doc_preparedByMe(d, old) {
+      return d.preparedBy == uid() && d.preparedByName == me().name && d.preparedAt is int
+        && doc_roleOk(d.preparedByRole, old);
+    }
+    // Part C: at most 60 lines each; "complete" carries the Treasurer's own name, or stays as it was.
+    function doc_financeOk(f, o) {
+      return f.get('expenses', []) is list && f.get('income', []) is list
+        && f.get('expenses', []).size() <= 60 && f.get('income', []).size() <= 60
+        && f.get('done', false) is bool
+        && (f.get('done', false) == false
+          || (f.get('doneBy', null) == uid() && f.get('doneByName', null) == me().name && f.get('doneAt', null) is int)
+          || (f.get('doneBy', null) == o.get('doneBy', null) && f.get('doneByName', null) == o.get('doneByName', null)
+              && f.get('doneAt', null) == o.get('doneAt', null)));
+    }
+
+    // ---------- member steps (d = after, old = before, ch = changed keys) ----------
+    function doc_edit(d, old, ch) {           // doc-save / minutes autosave (body, title, linkId; report media)
+      return doc_editable(old.status)
+        && ch.hasOnly(['title', 'linkId', 'body', 'media'].concat(stampKeys()))
+        && doc_sec(old) && doc_secSections(old, ch);
+    }
+    function doc_media(d, old, ch) {          // Multimedia Exco: report Part F
+      return old.type == 'report' && doc_editable(old.status)
+        && ch.hasOnly(['media'].concat(stampKeys()))
+        && hasRole(['Multimedia Exco']);
+    }
+    function doc_finance(d, old, ch) {        // Treasurer: Part C, doc-fin-done
+      return old.type in ['proposal', 'report'] && doc_editable(old.status)
+        && ch.hasOnly(['finance'].concat(stampKeys()))
+        && hasRole(['Treasurer'])
+        && doc_financeOk(d.finance, old.finance);
+    }
+    function doc_submit(d, old, ch) {         // doc-submit: minutes / proposal / report → President
+      return old.type != 'notice' && doc_editable(old.status) && d.status == 'submitted'
+        && ch.hasOnly(['title', 'linkId', 'body', 'media', 'status'].concat(doc_prepKeys()).concat(doc_signKeys()).concat(stampKeys()))
+        && (old.type == 'minutes' || d.finance.get('done', false) == true)
+        && doc_noSignoffs(d)
+        && doc_sec(old) && doc_secSections(old, ch) && doc_preparedByMe(d, old);
+    }
+    function doc_withdraw(d, old, ch) {       // doc-withdraw: before anyone signs
+      return old.status == 'submitted' && d.status == 'draft'
+        && ch.hasOnly(['status'].concat(stampKeys()))
+        && doc_sec(old);
+    }
+    function doc_issue(d, old, ch) {          // doc-issue: notice draft → issued
+      return old.type == 'notice' && old.status == 'draft' && d.status == 'issued'
+        && ch.hasOnly(['title', 'linkId', 'body', 'status', 'issuedAt'].concat(doc_prepKeys()).concat(stampKeys()))
+        && d.issuedAt is int
+        && doc_sec(old) && doc_secSections(old, ch) && doc_preparedByMe(d, old);
+    }
+    function doc_revise(d, old, ch) {         // doc-revise: issued notice back to draft
+      return old.type == 'notice' && old.status == 'issued' && d.status == 'draft' && d.get('issuedAt', null) == null
+        && ch.hasOnly(['status', 'issuedAt'].concat(stampKeys()))
+        && doc_sec(old);
+    }
+    function doc_check(d, old, ch) {          // doc-check: President/VP check / approve / verify
+      return old.type != 'notice' && old.status == 'submitted' && d.status == 'checked'
+        && ch.hasOnly(['status', 'checkedBy', 'checkedByName', 'checkedByRole', 'checkedAt'].concat(stampKeys()))
+        && hasRole(['President', 'Vice President']) && old.get('preparedBy', '') != uid()
+        && d.checkedBy == uid() && d.checkedByName == me().name && d.checkedByRole == me().role
+        && d.checkedAt is int;
+    }
+    function doc_return(d, old, ch) {         // doc-decision 'return' by President/VP
+      return old.type != 'notice' && old.status == 'submitted' && d.status == 'returned'
+        && ch.hasOnly(['status', 'returnNote', 'returnedBy', 'returnedByName', 'returnedByRole', 'returnedAt'].concat(stampKeys()))
+        && hasRole(['President', 'Vice President']) && old.get('preparedBy', '') != uid()
+        && d.returnedBy == uid() && d.returnedByName == me().name && d.returnedByRole == me().role
+        && d.returnedAt is int
+        && d.returnNote is string && d.returnNote.size() > 0 && d.returnNote.size() <= 1000;
+    }
+    function doc_memberUpdate(d, old) {
+      let ch = d.diff(old).affectedKeys();
+      return isMember() && stamped(d) && d.lastEditedByName == me().name && (
+        doc_edit(d, old, ch) || doc_media(d, old, ch) || doc_finance(d, old, ch)
+        || doc_submit(d, old, ch) || doc_withdraw(d, old, ch) || doc_issue(d, old, ch) || doc_revise(d, old, ch)
+        || doc_check(d, old, ch) || doc_return(d, old, ch));
+    }
+
+    match /documents/{docId} {
+      allow read: if staff();
+      // createDocument: Secretary or Advisor; a meeting's assigned writer for its notice / minutes.
+      allow create: if doc_valid(request.resource.data)
+        && request.resource.data.keys().hasOnly(doc_newKeys())
+        && request.resource.data.status == 'draft'
+        && request.resource.data.finance.size() == 0
+        && request.resource.data.createdBy == uid() && stamped(request.resource.data)
+        && (isAdmin()
+          || (isMember() && request.resource.data.createdByName == me().name
+            && request.resource.data.lastEditedByName == me().name
+            && (hasRole(['Secretary']) || doc_writerOf(request.resource.data))));
+      allow update: if doc_valid(request.resource.data)
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.createdBy == resource.data.createdBy
+        && (isAdmin() || doc_memberUpdate(request.resource.data, resource.data));
+      // Once submitted or issued (preparedAt set) a document is part of the record.
+      allow delete: if isAdmin()
+        || (isMember() && resource.data.status == 'draft' && resource.data.get('preparedAt', null) == null
+          && doc_sec(resource.data));
+    }
+
+    // ---------- club accounts (Art. 6.4: the Treasurer keeps them; the Auditor checks them, Art. 12) ----------
+    // Journal entries are never deleted. A wrong entry is voided with a reason and stays in the journal.
+    function acct_editor() { return isAdmin() || hasRole(['Treasurer']); }
+    function acct_validEntry(d) {
+      return d.keys().hasOnly(['date', 'ref', 'memo', 'lines', 'totalDebit', 'totalCredit', 'source', 'status',
+                               'createdBy', 'createdByName', 'createdAt'])
+        && d.createdBy == uid() && d.createdByName is string && d.createdByName.size() <= 120 && d.createdAt is int
+        && d.status == 'posted'
+        && isDate(d.date)
+        && d.ref is string && d.ref.size() > 0 && d.ref.size() <= 20
+        && d.memo is string && d.memo.size() > 0 && d.memo.size() <= 300
+        && d.lines is list && d.lines.size() >= 2 && d.lines.size() <= 60
+        && d.totalDebit is number && d.totalCredit is number
+        && d.totalDebit == d.totalCredit && d.totalDebit > 0
+        && d.source is map && d.source.kind in ['activity', 'manual', 'opening'];
+    }
+    match /journal/{entryId} {
+      allow read: if staff();
+      allow create: if acct_editor() && acct_validEntry(request.resource.data)
+        && (isAdmin() || request.resource.data.createdByName == me().name);
+      allow update: if acct_editor()
+        && resource.data.status == 'posted'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'voidReason', 'voidedBy', 'voidedByName', 'voidedAt'])
+        && request.resource.data.status == 'void'
+        && request.resource.data.voidReason is string
+        && request.resource.data.voidReason.size() > 0 && request.resource.data.voidReason.size() <= 300
+        && request.resource.data.voidedBy == uid()
+        && optStr(request.resource.data, 'voidedByName', 120)
+        && (isAdmin() || request.resource.data.get('voidedByName', '') == me().name)
+        && request.resource.data.voidedAt is int;
+      allow delete: if false;
+    }
+
+    // Chart of accounts and the start of the financial year (Art. 11.1).
+    match /settings/accounts {
+      allow read: if staff();
+      allow create, update: if acct_editor()
+        && request.resource.data.keys().hasOnly(['accounts', 'fyStart', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && request.resource.data.accounts is list && request.resource.data.accounts.size() <= 80
+        && (!('fyStart' in request.resource.data) || isDate(request.resource.data.fyStart))
+        && request.resource.data.updatedBy == uid()
+        && optStr(request.resource.data, 'updatedByName', 120);
+      allow delete: if false;
+    }
+
+    // ---------- evaluations (Advisor) ----------
+    // evaluations/{id}: the member-visible part. Private to the Advisors until published; then
+    // only that member may read it. The member's app queries
+    // where memberUid == <own uid> and status == 'published', which this read rule allows.
+    function ev_keys() {
+      return ['memberUid', 'memberName', 'memberRole', 'memberEmail', 'studentId', 'term',
+              'scores', 'items', 'overall', 'strengths', 'improvements', 'comments',
+              'evaluator', 'evalDate', 'status', 'att', 'createdAt', 'updatedAt', 'finalAt', 'publishedAt'];
+    }
+    function ev_valid(d) {
+      return d.keys().hasOnly(ev_keys())
+        && d.memberUid is string && d.memberUid.size() > 0 && d.memberUid.size() <= 128
+        && d.term is string && d.term.size() >= 1 && d.term.size() <= 40
+        && d.status in ['draft', 'final', 'published']
+        && d.scores is map && d.scores.size() <= 60
+        && (d.get('overall', null) == null || d.overall is number)
+        && (!('items' in d) || (d.items is list && d.items.size() <= 60))
+        && (d.get('att', null) == null || d.att is map)
+        && optStr(d, 'memberName', 80) && optStr(d, 'memberRole', 60)
+        && optStr(d, 'memberEmail', 120) && optStr(d, 'studentId', 30)
+        && optStr(d, 'strengths', 3000) && optStr(d, 'improvements', 3000) && optStr(d, 'comments', 3000)
+        && optStr(d, 'evaluator', 80) && optDate(d, 'evalDate');
+    }
+    match /evaluations/{id} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.memberUid == uid() && resource.data.status == 'published');
+      allow create, update: if isAdmin() && ev_valid(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // evalPrivate/{same id as the evaluation}: the recommendation. Advisors only, never the member.
+    match /evalPrivate/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['recommendation', 'recNote', 'updatedAt'])
+        && request.resource.data.recommendation in ['', 'continue', 'lead', 'support', 'review']
+        && optStr(request.resource.data, 'recNote', 1000);
+    }
+
+    // settings/evalItems: the evaluation items (criteria). Advisors only.
+    match /settings/evalItems {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['items', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && request.resource.data.items is list && request.resource.data.items.size() <= 60;
+    }
+
+    // =====================================================================
+    // SETTINGS — links (Advisor) and drive (Advisor, Multimedia, Publicity).
+    // settings/accounts is in 40-accounts.rules, settings/evalItems in 50-evaluations.rules.
+    // =====================================================================
+    // '' or an https:// link (the Hub's isHttps() is case-insensitive too).
+    function set_link(d, k) {
+      return !(k in d) || d[k] == ''
+        || (d[k] is string && d[k].size() <= 500 && d[k].matches('(?i)https://[^ ]+'));
+    }
+    function set_linksOk(d) {
+      return d.keys().hasOnly(['notice', 'noticeAgm', 'minutes', 'proposal', 'report',
+                               'constitutionUrl', 'constitutionLabel', 'history', 'refs',
+                               'termLabel', 'termStart', 'termStarts', 'advisorName', 'advisor2Name',
+                               'committeeImportedAt', 'published', 'previewed',
+                               'updatedAt', 'updatedBy', 'updatedByName'])
+        && set_link(d, 'notice') && set_link(d, 'noticeAgm') && set_link(d, 'minutes')
+        && set_link(d, 'proposal') && set_link(d, 'report') && set_link(d, 'constitutionUrl')
+        && optStr(d, 'constitutionLabel', 60)
+        && (!('history' in d) || (d.history is list && d.history.size() <= 20))
+        && (!('refs' in d) || (d.refs is map && d.refs.size() <= 40))
+        && optStr(d, 'termLabel', 40) && optDate(d, 'termStart')
+        && (!('termStarts' in d) || (d.termStarts is map && d.termStarts.size() <= 50))
+        && optStr(d, 'advisorName', 120) && optStr(d, 'advisor2Name', 120)
+        && (!('committeeImportedAt' in d) || d.committeeImportedAt is int)
+        && (!('published' in d) || d.published is bool)
+        && (!('previewed' in d) || (d.previewed is map && d.previewed.size() <= 20))
+        && d.updatedAt is int && d.updatedBy == uid() && optStr(d, 'updatedByName', 120);
+    }
+    // Template links, constitution, refs, term, advisor names, publish/preview flags.
+    // Everyone with a verified sign-in may read it: event crew need the `published` flag.
+    match /settings/links {
+      allow read: if staff() || (signedIn() && emailVerified());
+      allow create, update: if isAdmin() && set_linksOk(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Advisor-only settings: the committee sheet link (the sheet lists names and emails).
+    match /settings/admin {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['committeeSheetUrl', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && set_link(request.resource.data, 'committeeSheetUrl')
+        && request.resource.data.updatedAt is int && request.resource.data.updatedBy == uid()
+        && optStr(request.resource.data, 'updatedByName', 120);
+      allow delete: if false;
+    }
+
+    // Google Drive root folder for event photos and videos (d-drive.js).
+    match /settings/drive {
+      allow read: if staff();
+      allow create, update: if (isAdmin() || hasRole(['Multimedia Exco', 'Publicity Exco']))
+        && request.resource.data.keys().hasOnly(['rootId', 'rootName', 'rootUrl', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && optStr(request.resource.data, 'rootId', 200) && optStr(request.resource.data, 'rootName', 300)
+        && set_link(request.resource.data, 'rootUrl')
+        && request.resource.data.updatedAt is int && request.resource.data.updatedBy == uid()
+        && optStr(request.resource.data, 'updatedByName', 120)
+        && (isAdmin() || request.resource.data.get('updatedByName', '') == me().name);
+      allow delete: if false;
+    }
+
+    // Google Drive keys for photo and video uploads (8b-settings.js, Advisor only). Not secrets: the
+    // client ID and browser key are public by design; Google limits the key to the Picker API and the
+    // Hub's address. Uploaders (members) read them; empty strings clear them.
+    function set_googleOk(d) {
+      return d.keys().hasOnly(['clientId', 'apiKey', 'appId', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && d.clientId is string && (d.clientId == '' || d.clientId.matches('[0-9]+-[a-z0-9]+[.]apps[.]googleusercontent[.]com'))
+        && d.apiKey is string && (d.apiKey == '' || d.apiKey.matches('AIza[0-9A-Za-z_-]{35}'))
+        && d.appId is string && (d.appId == '' || d.appId.matches('[0-9]{5,20}'))
+        && d.updatedAt is int && d.updatedBy == uid() && optStr(d, 'updatedByName', 120);
+    }
+    match /settings/google {
+      allow read: if staff();
+      allow create, update: if isAdmin() && set_googleOk(request.resource.data);
+      allow delete: if false;
+    }
+
+    // =====================================================================
+    // NOTIFICATIONS — in-app inbox (e-notify.js noteOps). Written by staff in the same
+    // batch as the change they report. `to` is a uid, or 'admins' (shared by the Advisors,
+    // who each mark it read by adding their uid to readBy).
+    // =====================================================================
+    function nt_valid(d) {
+      return d.keys().hasOnly(['to', 'title', 'body', 'view', 'refId', 'at', 'read', 'readBy', 'from'])
+        && d.to is string && d.to.size() > 0 && d.to.size() <= 128
+        && reqStr(d, 'title', 140) && optStr(d, 'body', 600)
+        && d.view in ['', 'activity', 'meeting', 'doc', 'accounts', 'myevals', 'dashboard'] && optStr(d, 'refId', 128)
+        && d.at is int && d.read == false && d.readBy == []
+        && d.from is map && d.from.keys().hasOnly(['uid', 'name'])
+        && d.from.uid == uid() && d.from.name is string && d.from.name.size() <= 120;
+    }
+    match /notifications/{noteId} {
+      // Both inbox queries (to == my uid; to == 'admins' for admins) are provable from these conditions.
+      allow read: if signedIn()
+        && (resource.data.to == uid() || (resource.data.to == 'admins' && isAdmin()));
+      // Members write only to the Advisors or to someone who is on the committee or an Advisor.
+      allow create: if staff() && nt_valid(request.resource.data)
+        && (isAdmin()
+          || (request.resource.data.from.name == me().name
+            && (request.resource.data.to == 'admins'
+              || exists(/databases/$(database)/documents/members/$(request.resource.data.to))
+              || exists(/databases/$(database)/documents/admins/$(request.resource.data.to)))));
+      allow update: if signedIn() && (
+        // the recipient marks it read
+        (resource.data.to == uid()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read == true)
+        // an Advisor adds their own uid to a shared note's readBy
+        || (resource.data.to == 'admins' && isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
+          && !(uid() in resource.data.readBy)
+          && request.resource.data.readBy == resource.data.readBy.concat([uid()])));
+      allow delete: if signedIn() && resource.data.to == uid();
+    }
+  }
+}

@@ -1100,6 +1100,24 @@ select.input.member-prog{width:auto;min-width:0;max-width:170px;height:32px;font
   .agm-cand{grid-template-columns:minmax(0,1fr) 70px auto}
   .agm-cand input[type=email]{grid-column:1/3;grid-row:2}
 }
+/* AGM record by agenda item (l-agm.js) */
+.agm-items{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:12px}
+.agm-items > li{padding-left:2px}
+.agm-items > li::marker{font-weight:700;color:var(--muted)}
+.agm-item-t{font-weight:600;overflow-wrap:anywhere}
+.agm-item-n{color:var(--ink-2);white-space:pre-wrap;margin-top:3px;overflow-wrap:anywhere}
+.agm-items .agm-list{margin-top:4px}
+.agm-item{padding:12px 0;border-top:1px solid var(--line)}
+.agm-item:first-child{border-top:0;padding-top:0}
+.agm-item-title{font-weight:600}
+.agm-item-body{margin:8px 0 0 24px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.agm-item-body .agm-motion{border:1px solid var(--line);border-radius:10px;padding:10px}
+.agm-item-body .agm-motion:first-of-type{padding-top:10px}
+.agm-item-body .field{margin:0}
+.agm-election{border:1px dashed var(--line);border-radius:10px;padding:10px;background:var(--surface-2);min-width:0}
+section > .agm-election{border:0;padding:0;background:none}
+.agm-empty{border:1px dashed var(--line);border-radius:10px;padding:12px}
+@media (max-width:560px){ .agm-item-body{margin-left:0} }
 
 /* ---- venues & maps (n-venues.js) and change password (o-password.js) ---- */
 .ven-after{margin-top:16px}
@@ -1387,7 +1405,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '4 Nov 2026 · 1';
+const HUB_VERSION = '5 Nov 2026 · 1';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -3302,7 +3320,8 @@ function newDocBody(type, link) {
   const prop = link ? docsFor(link.id, 'proposal')[0] : null;
   return { ...base, objective: prop ? str((prop.body || {}).purpose) : link ? str(link.objectives) : '', overview: link ? str(link.summary) : '', highlights: '', challenge: '', solution: '', comments: '', reflection: { plan: 0, goals: 0, teamwork: 0, results: 0 }, skills: '', lessons: '' };
 }
-const newDocMedia = (type, link) => type === 'report' ? { participants: '', guests: '', elaboration: '', photosLink: link && link.media ? str(link.media.folderUrl) : '' } : {};
+// A past activity's photos are a link kept with the record (k-records.js); an activity planned in the Hub has its Drive folder.
+const newDocMedia = (type, link) => type === 'report' ? { participants: '', guests: '', elaboration: '', photosLink: link ? str((link.media || {}).folderUrl || (link.legacy === true && link.links ? link.links.photos : '')) : '' } : {};
 
 /* ---------------- editor state ---------------- */
 // S.doc = { id, draft: { title, linkId, body, finance, media }, dirty, base }
@@ -4329,14 +4348,16 @@ function downloadJSON(obj, filename) {
 /* =====================================================================
    EVALUATIONS — each Advisor rates each committee member once per term,
    1 to 5 on each evaluation item. Each Advisor's evaluation is their own: they
-   write it, publish it when it's ready and the member sees it then, so the two
-   can reach the member at different times. Private to the Advisors until
-   published; the member's copy leaves out the recommendation.
+   write it and publish it when it's ready (the two at different times). The member
+   sees the result once every Advisor has published theirs: only the average and the
+   comments as word clouds, so they never see one Advisor's view (not even by working
+   it out from how the average changed).
      evaluations/{id}    one Advisor's evaluation (Advisors only); by = the Advisor who writes it
                          (older ones without it are shared). Each Advisor sees the other's marks
-                         only once their own evaluation of that person is final (unbiased).
-     evalSummary/{term__uid}  what the member reads: the average of the published evaluations and
-                         their feedback as word counts (a word cloud), never which Advisor wrote what
+                         only once they have published their own evaluation of that person (unbiased).
+     evalSummary/{term__uid}  what the member reads: the average of the Advisors' evaluations and
+                         their feedback as word counts (a word cloud), never which Advisor wrote what;
+                         written only once all the term's Advisors have published (evReleased)
      evalPrivate/{id}    recommendation + note, same id (Advisors only)
      settings/evalItems  the evaluation items (Advisors only)
    ===================================================================== */
@@ -4388,12 +4409,12 @@ function evOwner(e) {
 }
 const evOwnerName = (e) => !e ? '' : str(e.byName) || str(e.evaluator) || ((evAdvisors().find(a => a.uid === evOwner(e)) || {}).name || 'An Advisor');
 const evMine = (e) => !!e && !!S.me && (!evOwner(e) || evOwner(e) === S.me.uid);
-// Unbiased: another Advisor's marks and comments stay hidden from me until my own evaluation of that person is final.
+// Unbiased: another Advisor's marks and comments stay hidden from me until I have published my own evaluation of that person.
 function evBlind(e) {
   if (!e || !S.me || evMine(e)) return false;
   const mine = S.data.evaluations.find(x => x.term === e.term && evOwner(x) === S.me.uid
     && (e.memberUid ? x.memberUid === e.memberUid : !x.memberUid && nameKey(x.memberName) === nameKey(e.memberName)));
-  return !(mine && evLocked(mine));
+  return !(mine && mine.status === 'published');
 }
 const evShowScore = (e) => !!e && typeof e.overall === 'number' && !evBlind(e) && (evMine(e) || evLocked(e));
 const evStatusChip = (e) => { const s = e ? EV_STATUS[e.status] || EV_STATUS.draft : ['chip-draft', 'Not started']; return `<span class="chip ${s[0]}">${s[1]}</span>`; };
@@ -4517,17 +4538,20 @@ function renderEvalList() {
   const done = mine.filter(evLocked);
   const scored = done.filter(e => typeof e.overall === 'number');
   const avg = scored.length ? Math.round(scored.reduce((a, e) => a + e.overall, 0) / scored.length * 10) / 10 : null;
-  const slot = (e, label, btn) => `<div class="ev-slot"><span class="ev-who">${esc(label)}</span>${evShowScore(e) ? `<span class="ev-score" title="${esc(evalBand(e.overall))}">${e.overall.toFixed(1)}</span>` : e && evBlind(e) ? `<span class="ev-hidden" title="Hidden until your own evaluation is final">${ic('lock', 12)} hidden</span>` : ''}${evStatusChip(e)}${btn}</div>`;
+  const slot = (e, label, btn) => `<div class="ev-slot"><span class="ev-who">${esc(label)}</span>${evShowScore(e) ? `<span class="ev-score" title="${esc(evalBand(e.overall))}">${e.overall.toFixed(1)}</span>` : e && evBlind(e) ? `<span class="ev-hidden" title="Hidden until you publish your own evaluation">${ic('lock', 12)} hidden</span>` : ''}${evStatusChip(e)}${btn}</div>`;
   const row = (p) => {
     const e = mineOf(p), first = e || p.list[0];
     const att = first ? evalAtt(first) : evAttendance(p.uid, p.name, term), flags = evAttFlags(att);
     const nameOnly = !p.uid, gone = !p.m && !!p.uid && !memberByUid(p.uid);
     const theirs = p.list.filter(x => !evMine(x));
+    const pubs = p.list.filter(x => x.status === 'published');
+    const vis = !p.uid || nameOnly ? '' : evSummaryOf(term, p.uid) ? ' · member sees the result'
+      : pubs.length ? ` · member sees it once ${esc(evWaitingFor(pubs[0], pubs).join(' and ') || 'every Advisor')} publishes` : '';
     const mineBtn = e ? `<button class="btn btn-ghost btn-sm" data-act="ev-open" data-id="${esc(e.id)}">${evLocked(e) ? 'Open' : 'Continue'}</button>`
       : p.m ? `<button class="btn btn-primary btn-sm" data-act="ev-start" data-uid="${esc(p.m.id)}">Start</button>`
       : `<button class="btn btn-primary btn-sm" data-act="ev-start-past" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}" data-role="${esc(p.role)}">Start</button>`;
     return `<div class="li ev-row"><span class="role-ic" style="width:34px;height:34px">${roleIcon(p.role, 15)}</span>
-      <div class="li-main"><div class="li-title">${esc(p.name)}</div><div class="li-sub" style="white-space:normal">${esc(p.role)}${nameOnly ? ' · name only' : gone ? ' · not on the committee now' : ''} · ${esc(evAttLine(att))}${flags.length ? ` · <span class="warn-txt">${esc(flags.join('; '))}</span>` : ''}</div></div>
+      <div class="li-main"><div class="li-title">${esc(p.name)}</div><div class="li-sub" style="white-space:normal">${esc(p.role)}${nameOnly ? ' · name only' : gone ? ' · not on the committee now' : ''} · ${esc(evAttLine(att))}${flags.length ? ` · <span class="warn-txt">${esc(flags.join('; '))}</span>` : ''}${vis}</div></div>
       <div class="li-side ev-slots">${slot(e, 'Yours', mineBtn)}
         ${(theirs.length ? theirs : others.map(() => null)).map((x, i) => slot(x, x ? evOwnerName(x) : others[i].name, x ? `<button class="btn btn-ghost btn-sm" data-act="ev-open" data-id="${esc(x.id)}">View</button>` : '<span class="ev-btn-gap"></span>')).join('')}</div></div>`;
   };
@@ -4538,7 +4562,7 @@ function renderEvalList() {
   const pastBar = term && !isCur ? `<div class="notice info" style="margin-bottom:16px">${ic('clock', 17)}<div><b>Earlier term (past record).</b> Add the people to record for ${esc(term)}. Someone on the committee now can see your evaluation once you publish it; a name-only record, for someone who has left, stays with the Advisors and is never published.
       <div class="row row-wrap" style="margin-top:10px"><button class="btn btn-primary btn-sm" data-act="ev-past-member">${ic('userPlus', 14)} Someone on the committee now</button><button class="btn btn-ghost btn-sm" data-act="ev-past-name">${ic('user', 14)} Someone who has left</button></div></div></div>` : '';
   const theirStats = others.map(a => { const l = evs.filter(e => evOwner(e) === a.uid); return `<div><div class="label">${esc(a.name)}</div><div class="ev-big" style="font-size:22px">${l.filter(evLocked).length} <span class="muted" style="font-size:15px">finished · ${l.filter(e => e.status === 'published').length} published</span></div></div>`; }).join('');
-  return pageHead('Evaluations', 'Each Advisor rates each committee member for the term, 1 to 5 on each item, and publishes their own evaluation when it’s ready. You see the other Advisor’s marks once your own is final. The member sees the average of the published evaluations and the comments as word clouds, never which Advisor wrote what or your recommendation.',
+  return pageHead('Evaluations', 'Each Advisor rates each committee member for the term, 1 to 5 on each item, and publishes their own evaluation when it’s ready. You see the other Advisor’s marks once you have published your own. The member sees the result once both Advisors have published: only the average score and the comments as word clouds, never each Advisor’s marks, who wrote what, or your recommendation.',
     `<button class="btn btn-ghost" data-act="nav" data-view="evalitems">${ic('list', 16)} Evaluation items</button><button class="btn btn-ghost" data-act="ev-summary" ${evs.length ? '' : 'disabled'}>${ic('printer', 16)} Term summary</button>`) + `
     ${!term ? `<div class="notice" style="margin-bottom:16px">${ic('alert', 17)}<div><b>No term set yet.</b> The term is set when you import the committee sheet. <button class="link-btn" data-act="nav" data-view="members">Go to Manage members</button></div></div>` : ''}
     ${isCur && !S.data.members.length ? `<div class="notice info" style="margin-bottom:16px">${ic('users', 17)}<div><b>No one on the committee yet.</b> People appear here once they’ve joined the Hub. <button class="link-btn" data-act="nav" data-view="members">Go to Manage members</button></div></div>` : ''}
@@ -4597,7 +4621,7 @@ function renderEvalBlind(e) {
     <p style="overflow-wrap:anywhere">${esc(e.memberRole)}${evNameOnly(e) ? ' · name only' : m ? '' : ' · not on the committee now'}</p>
   </div></div>
   ${evTabsHtml(tabs, (tabs.find(t => t.ev && t.ev.id === e.id) || {}).key)}
-  <div class="card ev-blind">${emptyState('lock', `${esc(evOwnerName(e))}’s marks are hidden for now`, `So each evaluation is your own, you see ${esc(callName(evOwnerName(e)))}’s ratings and comments once your own evaluation of ${esc(e.memberName)} is marked final.`)}
+  <div class="card ev-blind">${emptyState('lock', `${esc(evOwnerName(e))}’s marks are hidden for now`, `So each evaluation is your own, you see ${esc(callName(evOwnerName(e)))}’s ratings and comments once you have published your own evaluation of ${esc(e.memberName)}.`)}
     ${mine ? `<div class="card-body" style="text-align:center;padding-top:0"><button class="btn btn-primary" data-act="ev-tab" data-key="${esc(mine.key)}">${mine.ev ? 'Go to my evaluation' : ic('plus', 16) + ' Start my evaluation'}</button></div>` : ''}</div>`;
 }
 // A tab with no evaluation from that Advisor yet: who it is, and (for me) a way to start.
@@ -4652,9 +4676,9 @@ function renderEvalPage() {
   const statusNote = !own ? ownerNote : nameOnly
     ? `<div class="notice info" style="margin-bottom:14px">${ic('lock', 17)}<div><b>Name-only record</b> for someone no longer on the committee (term ${esc(e.term)}). It stays with the Advisors and can’t be published.${e.status === 'final' ? ' Final: locked, and prints without the DRAFT watermark.' : ''}</div></div>`
     : e.status === 'final'
-    ? `<div class="notice info" style="margin-bottom:14px">${ic('lock', 17)}<div><b>Final.</b> Locked, and prints without the DRAFT watermark. Press <b>Publish to member</b> when you’re ready; it doesn’t wait for the other Advisor’s. ${esc(e.memberName)} sees the <b>average</b> of the published evaluations and the comments as a word cloud, never which Advisor wrote what. Or <b>Edit again</b> to change it.</div></div>`
+    ? `<div class="notice info" style="margin-bottom:14px">${ic('lock', 17)}<div><b>Final.</b> Locked, and prints without the DRAFT watermark. Press <b>Publish to member</b> when you’re ready; you don’t wait for the other Advisor. ${esc(e.memberName)} sees the result once every Advisor has published: the <b>average score</b> and the comments as word clouds, never each Advisor’s marks or who wrote what. Publishing also shows you the other Advisor’s marks once theirs is published. Or <b>Edit again</b> to change it.</div></div>`
     : e.status === 'published'
-      ? `<div class="notice info" style="margin-bottom:14px">${ic('check', 17)}<div><b>Published to ${esc(e.memberName)}${e.publishedAt ? ` on ${esc(fmtStamp(e.publishedAt))}` : ''}.</b> It counts in the average they see (with the comments as a word cloud, without your name or recommendation). Unpublish it first to make changes.</div></div>`
+      ? `<div class="notice info" style="margin-bottom:14px">${ic('check', 17)}<div><b>Published${e.publishedAt ? ` on ${esc(fmtStamp(e.publishedAt))}` : ''}.</b> ${evSummaryOf(e.term, e.memberUid) ? `${esc(e.memberName)} sees the result: the average score of the Advisors’ evaluations and the comments as word clouds, without your name or recommendation.` : `${esc(e.memberName)} sees the result once ${esc(evWaitingFor(e, evPublishedAfter(e, 'publish', num(e.publishedAt))).join(' and ') || 'the other Advisor')} publishes too.`} Unpublish it first to make changes.${evCanSeeAs(e) ? `<div class="row row-wrap" style="margin-top:8px"><button class="btn btn-ghost btn-sm" data-act="ev-see-as" data-id="${esc(e.id)}">${ic('eye', 14)} See what ${esc(callName(e.memberName))} sees</button></div>` : ''}</div></div>`
       : '';
   const privBtn = locked && own ? `<div style="margin-top:12px"><button class="btn ${S.ev.dirty ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="ev-save" data-ev-save="Save recommendation">${ic('check', 14)} ${S.ev.dirty ? 'Save recommendation' : 'Saved'}</button></div>` : '';
   return `
@@ -4794,7 +4818,7 @@ function evalSummaryHTML(term) {
   const sheet = `<div class="ev-head"><div class="b">${esc(CLUB_FULL.toUpperCase())}</div><div>${esc(COLLEGE_NAME)}</div></div>
     <h1 class="t" style="text-align:center;margin:4mm 0 5mm">COMMITTEE EVALUATION SUMMARY, TERM ${esc(term)}</h1>
     <table class="sum"><thead><tr><th class="c">No.</th><th style="width:30mm">Name</th><th style="width:25mm">Position</th><th style="width:26mm">Advisor</th>${common.map(i => `<th class="c">${esc(i.label)}</th>`).join('')}<th class="c">Position duties</th><th class="c">Overall</th><th style="width:25mm">Rating</th><th>Attendance</th><th style="width:38mm">Recommendation</th><th class="c">Status</th></tr></thead>
-    <tbody>${evs.map((e, n) => { const a = evalAtt(e); if (evBlind(e)) return `<tr><td class="c">${n + 1}</td><td><b>${esc(e.memberName)}</b></td><td>${esc(e.memberRole)}</td><td>${esc(evOwnerName(e))}</td><td colspan="${common.length + 3}" class="c"><i>Hidden until your own evaluation of ${esc(e.memberName)} is final</i></td><td>${a.total ? `${a.present}/${a.total}` : '–'}${a.maxRun >= 3 ? ' *' : ''}</td><td>–</td><td class="c">${(EV_STATUS[e.status] || EV_STATUS.draft)[1]}</td></tr>`;
+    <tbody>${evs.map((e, n) => { const a = evalAtt(e); if (evBlind(e)) return `<tr><td class="c">${n + 1}</td><td><b>${esc(e.memberName)}</b></td><td>${esc(e.memberRole)}</td><td>${esc(evOwnerName(e))}</td><td colspan="${common.length + 3}" class="c"><i>Hidden until you publish your own evaluation of ${esc(e.memberName)}</i></td><td>${a.total ? `${a.present}/${a.total}` : '–'}${a.maxRun >= 3 ? ' *' : ''}</td><td>–</td><td class="c">${(EV_STATUS[e.status] || EV_STATUS.draft)[1]}</td></tr>`;
       return `<tr><td class="c">${n + 1}</td><td><b>${esc(e.memberName)}</b></td><td>${esc(e.memberRole)}</td><td>${esc(evOwnerName(e))}</td>${common.map(i => `<td class="c">${sc(e, i.id)}</td>`).join('')}<td class="c">${posAvg(e)}</td><td class="c"><b>${typeof e.overall === 'number' ? e.overall.toFixed(1) : '–'}</b></td><td>${esc(evalBand(e.overall))}</td><td>${a.total ? `${a.present}/${a.total}` : '–'}${a.maxRun >= 3 ? ' *' : ''}</td><td>${esc(evRecLabel(evalPrivOf(e.id)))}</td><td class="c">${(EV_STATUS[e.status] || EV_STATUS.draft)[1]}</td></tr>`; }).join('')}</tbody></table>
     <p class="scale" style="margin-top:3mm">Ratings 1 to 5: 1 = ${EVAL_SCALE[1]}, 3 = ${EVAL_SCALE[3]}, 5 = ${EVAL_SCALE[5]}. Attendance = committee meetings present / recorded in minutes${evs.some(e => evalAtt(e).maxRun >= 3) ? '; * = 3 in a row absent without apology (Art. 7.3.3)' : ''}.${drafts ? ` ${drafts} evaluation${drafts === 1 ? ' is' : 's are'} still a draft.` : ''} Confidential.</p>
     <div class="signs" style="grid-template-columns:1fr;margin-top:8mm"><div><b>Prepared by:</b><div class="line"></div>${esc(S.me.name || str((S.data.settings || {}).advisorName) || '(Name)')}<br>Advisor of ${esc(CLUB_FULL)}<br>Date: ${esc(longDate(todayStr()))}</div></div>`;
@@ -4804,15 +4828,15 @@ function evalSummaryHTML(term) {
 const evViewOf = (e) => evLocked(e) || !S.ev || S.ev.id !== e.id ? e : { ...e, ...S.ev.draft, id: e.id, status: e.status, items: [] };
 function openEvalPreview(copy = 'member') {
   const e = evalById(S.ev && S.ev.id); if (!e) return;
-  // The member's copy: what the member sees once this one is published, the average with the other published ones
-  // (theirs only once mine is final) and the comments as word clouds, without any Advisor's name.
+  // The member's copy: what the member will see, the average with the other published ones
+  // (theirs only once mine is published) and the comments as word clouds, without any Advisor's name.
   const view = evViewOf(e);
   const others = evSiblings(e).filter(x => x.id !== e.id && x.status === 'published' && !evBlind(x));
   const sum = evBuildSummary([view, ...others], e);
   openPrintPreview(copy === 'advisor' ? evalPrintHTML(view, { advisor: true, priv: S.ev.privDraft }) : evSummaryPrintHTML(sum, { watermark: !evLocked(e) }), {
     title: 'Preview',
     top: `<div class="seg" role="tablist" style="margin-bottom:10px">${[['member', 'Member’s copy'], ['advisor', 'Your Advisor copy']].map(([k, l]) => `<button class="${copy === k ? 'on' : ''}" data-act="ev-copy" data-copy="${k}">${l}</button>`).join('')}</div>`,
-    note: copy === 'member' ? `What the member sees: the average of ${sum.n === 1 ? 'this evaluation' : `the ${sum.n} evaluations`} and the comments as word clouds, with no Advisor’s name, attendance or recommendation.` : 'Your own evaluation with the attendance and your recommendation. Keep it private.',
+    note: copy === 'member' ? `What the member will see once every Advisor has published: the average score and the comments as word clouds, with no Advisor’s name, attendance or recommendation.${sum.n === 1 ? ' This preview has only your evaluation in it so far.' : ''}` : 'Your own evaluation with the attendance and your recommendation. Keep it private.',
   });
 }
 const evLockedOfTerm = (term) => evSorted(S.data.evaluations.filter(e => e.term === term && evLocked(e)));
@@ -4827,16 +4851,16 @@ function openEvalSummary() {
 }
 function openEvalAllCopies() {
   const term = evalTerm();
-  // What each member sees: their published results. Left out while one of them is hidden from me (mine not final).
+  // What each member sees: their results, once released. Left out while one of them is hidden from me (mine not published).
   const groups = new Map();
   S.data.evaluations.filter(e => e.term === term && e.status === 'published' && e.memberUid).forEach(e => { if (!groups.has(e.memberUid)) groups.set(e.memberUid, []); groups.get(e.memberUid).push(e); });
-  const all = [...groups.values()], ok = all.filter(l => !l.some(evBlind));
-  if (!ok.length) return toast(all.length ? 'Finish your own evaluations first: the other Advisor’s are hidden until then.' : 'Nothing published for this term yet.', true);
+  const all = [...groups.values()].filter(l => evReleased(l, term)), ok = all.filter(l => !l.some(evBlind));
+  if (!ok.length) return toast(all.length ? 'Publish your own evaluations first: the other Advisor’s are hidden until then.' : 'No member can see a result for this term yet: that happens once both Advisors have published.', true);
   const sums = evSorted(ok.map(l => l[0])).map(e => evBuildSummary(groups.get(e.memberUid), e));
   openPrintPreview(printShell(`Evaluations - ${term}`, sums.map(x => evSummarySheet(x)), { css: EV_CSS + EV_CLOUD_CSS }), {
     title: `Member copies, ${esc(term)}`,
     top: `<div class="row row-wrap" style="margin-bottom:10px"><button class="btn btn-subtle btn-sm" data-act="ev-summary">${ic('printer', 14)} Term summary instead</button></div>`,
-    note: `One page per member (${sums.length}): what they see in the Hub, the average of the published evaluations and the comments as word clouds.${all.length > ok.length ? ` ${all.length - ok.length} left out until your own evaluation of them is final.` : ''}`,
+    note: `One page per member (${sums.length}): what they see in the Hub, the average score and the comments as word clouds.${all.length > ok.length ? ` ${all.length - ok.length} left out until you publish your own evaluation of them.` : ''}`,
   });
 }
 
@@ -4876,14 +4900,41 @@ function evBuildSummary(list, base) {
     sig: evHash(list.map(e => `${e.id}:${num(e.publishedAt)}:${num(e.updatedAt)}`).sort().join('|')),   // which ones, as a hash: no Advisor ids
   };
 }
+// The Advisors whose evaluations a member waits for: this term, the Advisors in the Hub now; an earlier term,
+// the Advisors who evaluated anyone in it.
+function evTermAdvisors(term) {
+  if (term === str((S.data.settings || {}).termLabel)) return evAdvisors().map(a => a.uid);
+  return [...new Set(S.data.evaluations.filter(x => x.term === term).map(evOwner).filter(Boolean))];
+}
+// Released to the member: every one of those Advisors has published (or an older shared evaluation is published).
+// Until then the member sees nothing, so no average ever shows one Advisor's marks on their own.
+function evReleased(list, term) {
+  if (!list.length) return false;
+  if (list.some(x => !evOwner(x))) return true;
+  const want = evTermAdvisors(term), by = new Set(list.map(evOwner));
+  return want.length <= 1 || want.every(u => by.has(u));
+}
+// Advisors still to publish for `e`'s member (names), after `e` changes.
+function evWaitingFor(e, list) {
+  const by = new Set(list.map(evOwner));
+  return evTermAdvisors(e.term).filter(u => !by.has(u)).map(u => callName((evAdvisors().find(a => a.uid === u) || {}).name || 'the other Advisor'));
+}
+// What `e` publishing / unpublishing / deleting leaves published for its member.
+function evPublishedAfter(e, change, t) {
+  return evSiblings(e).filter(x => (x.id === e.id ? change === 'publish' : x.status === 'published'))
+    .map(x => (x.id === e.id ? { ...x, status: 'published', publishedAt: t, updatedAt: t } : x));
+}
 // The batch op that keeps a member's summary right after `e` is published, unpublished or deleted.
 function evSummaryOps(e, change, t) {
   if (!e.memberUid || evNameOnly(e)) return [];
-  const list = evSiblings(e).filter(x => (x.id === e.id ? change === 'publish' : x.status === 'published'))
-    .map(x => (x.id === e.id ? { ...x, status: 'published', publishedAt: t, updatedAt: t } : x));
+  const list = evPublishedAfter(e, change, t);
   const id = evSummaryId(e.term, e.memberUid);
-  return list.length ? [{ op: 'set', col: 'evalSummary', id, data: evBuildSummary(list, e) }] : [{ op: 'delete', col: 'evalSummary', id }];
+  return evReleased(list, e.term) ? [{ op: 'set', col: 'evalSummary', id, data: evBuildSummary(list, e) }] : [{ op: 'delete', col: 'evalSummary', id }];
 }
+// "See what they see": the member holds that position now and their result is released.
+const evCanSeeAs = (e) => !!e && isAdmin() && !S.viewAs && !!evSummaryOf(e.term, e.memberUid) && typeof startViewAs === 'function'
+  && (holdersOf(e.memberRole)[0] || {}).id === e.memberUid;
+const evSummaryOf = (term, uid) => arr(S.data.evalSummaries).find(x => x.id === evSummaryId(term, uid)) || null;
 // Keep every member's summary in step with the published evaluations (also creates them for evaluations
 // published before summaries existed). Advisors, once per sign-in, when both lists have loaded.
 let evSyncAt = 0;
@@ -4894,6 +4945,7 @@ HOOKS.afterRender.push(() => {
   S.data.evaluations.filter(e => e.status === 'published' && e.memberUid && !evNameOnly(e)).forEach(e => { const id = evSummaryId(e.term, e.memberUid); if (!want.has(id)) want.set(id, []); want.get(id).push(e); });
   const have = new Map(arr(S.data.evalSummaries).map(x => [x.id, x]));
   const ops = [];
+  want.forEach((list, id) => { if (!evReleased(list, list[0].term)) want.delete(id); });
   want.forEach((list, id) => { const sum = evBuildSummary(list, list[0]); const cur = have.get(id); if (!cur || cur.sig !== sum.sig) ops.push({ op: 'set', col: 'evalSummary', id, data: cur && cur.publishedAt ? { ...sum, publishedAt: Math.min(cur.publishedAt, sum.publishedAt) } : sum }); });
   have.forEach((x, id) => { if (!want.has(id)) ops.push({ op: 'delete', col: 'evalSummary', id }); });
   if (ops.length) Backend.batch(ops.slice(0, 400)).catch(err => console.warn('evaluation summaries', err));
@@ -4920,10 +4972,10 @@ const EV_CLOUDS = [['strengths', 'What went well'], ['improve', 'What to work on
 function evMemberCard(x) {
   const items = arr(x.items), n = num(x.n);
   return `<div class="card" data-my-ev="${esc(x.id || '')}">
-    <div class="card-head"><div style="min-width:0"><h3>Term ${esc(x.term)}</h3><div class="sub">${esc(x.memberRole)} · ${n > 1 ? `the average of ${n} Advisors’ evaluations` : 'from the Advisors'}${x.updatedAt ? ' · updated ' + esc(fmtStamp(x.updatedAt)) : ''}</div></div>
+    <div class="card-head"><div style="min-width:0"><h3>Term ${esc(x.term)}</h3><div class="sub">${esc(x.memberRole)} · average score from the Advisors${x.updatedAt ? ' · updated ' + esc(fmtStamp(x.updatedAt)) : ''}</div></div>
       <button class="btn btn-ghost btn-sm" data-act="ev-my-pdf" data-id="${esc(x.id || '')}">${ic('printer', 14)} PDF</button></div>
     <div class="card-body">
-      <div class="ev-overall" style="margin-bottom:6px"><b>${evScore(x.overall)}</b><span>${esc(evalBand(x.overall)) || 'Overall'}<br><span class="muted">Overall, out of 5</span></span></div>
+      <div class="ev-overall" style="margin-bottom:6px"><b>${evScore(x.overall)}</b><span>${esc(evalBand(x.overall)) || 'Overall'}<br><span class="muted">Overall average score, out of 5</span></span></div>
       ${items.map((it, i) => `<div class="ev-item"><div class="ev-q"><b>${i + 1}. ${esc(it.label)}</b>${it.hint ? `<div class="small muted">${esc(it.hint)}</div>` : ''}</div>
         <div class="ev-avg" aria-label="${esc(it.label)}: ${typeof it.avg === 'number' ? it.avg.toFixed(1) + ' out of 5' : 'not rated'}"><span class="ev-bar"><i style="width:${typeof it.avg === 'number' ? (it.avg / 5) * 100 : 0}%"></i></span><b>${typeof it.avg === 'number' ? it.avg.toFixed(1) : '–'}</b><span class="ev-word">${typeof it.avg === 'number' ? esc(evalBand(it.avg)) : 'Not rated'}</span></div></div>`).join('')}
       <div class="ev-clouds">${EV_CLOUDS.map(([k, l]) => `<div class="ev-cloud-box"><div class="label">${l}</div>${evCloudHtml((x.clouds || {})[k], { empty: '—' })}</div>`).join('')}</div>
@@ -4932,15 +4984,15 @@ function evMemberCard(x) {
 }
 function renderMyEvals() {
   const list = myEvals();
-  return pageHead('My evaluations', 'How the Advisors rated your work on the committee, per term: the average of their marks, and their comments as word clouds. Only you and the Advisors can see it.') +
+  return pageHead('My evaluations', 'How the Advisors rated your work on the committee, per term: the average score of their marks, and their comments as word clouds. Only you and the Advisors can see it.') +
     (list.length ? `<div class="stack">${list.map(evMemberCard).join('')}</div>`
-      : `<div class="card">${emptyState('star', 'No evaluations yet', 'Your evaluation for a term shows up here once the Advisors publish it.')}</div>`);
+      : `<div class="card">${emptyState('star', 'No evaluations yet', 'Your evaluation for a term shows up here once both Advisors have published it.')}</div>`);
 }
 // Member dashboard, side column: the latest term's overall average.
 function latestEvalCard() {
   const x = myEvals()[0]; if (!x) return '';
   return `<div class="card"><div class="card-head"><div><h3>Your evaluation</h3><div class="sub">Term ${esc(x.term)}</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="myevals">Open</button></div>
-    <div class="card-body"><div class="ev-overall"><b>${evScore(x.overall)}</b><span>${esc(evalBand(x.overall)) || 'Overall'}<br><span class="muted">Overall, out of 5</span></span></div></div></div>`;
+    <div class="card-body"><div class="ev-overall"><b>${evScore(x.overall)}</b><span>${esc(evalBand(x.overall)) || 'Overall'}<br><span class="muted">Average score, out of 5</span></span></div></div></div>`;
 }
 // The member's copy as a printed page: the averages and the word clouds, no Advisor names.
 const EV_CLOUD_CSS = `.ev-cloud { display: flex; flex-wrap: wrap; gap: 2pt 8pt; align-items: baseline; justify-content: center; padding: 3pt 0; }
@@ -5080,20 +5132,23 @@ Object.assign(ACTS, {
     if (!evMine(e)) return toast('Only its Advisor can publish it.', true);
     if (evNameOnly(e)) return toast('A name-only record can’t be published.', true);
     const onList = !!memberByUid(e.memberUid);
-    const others = evSiblings(e).filter(x => x.id !== e.id && x.status === 'published');
-    const ok = await confirmDialog({ title: 'Publish to the member?', body: `<b>${esc(e.memberName)}</b> gets a notification. They see the <b>average</b> of the published evaluations${others.length ? ` (yours and ${others.length === 1 ? 'the other one already published' : `${others.length} others`})` : ' (only yours so far; it updates when the other Advisor publishes)'} and the comments as word clouds, never which Advisor wrote what, and never your recommendation.${onList ? '' : ' They’re not on the committee list now, so they may not be able to sign in to see it.'}`, confirm: 'Publish' });
+    const t = now(), after = evPublishedAfter(e, 'publish', t), released = evReleased(after, e.term), waiting = evWaitingFor(e, after);
+    const had = !!evSummaryOf(e.term, e.memberUid);
+    const ok = await confirmDialog({ title: 'Publish your evaluation?', body: released
+      ? `<b>${esc(e.memberName)}</b> gets a notification and sees the result: the <b>average score</b> of the Advisors’ evaluations and the comments as word clouds, never each Advisor’s marks, who wrote what, or your recommendation.${onList ? '' : ' They’re not on the committee list now, so they may not be able to sign in to see it.'}`
+      : `<b>${esc(e.memberName)}</b> doesn’t see anything yet: they see the result once ${esc(waiting.join(' and '))} ${waiting.length === 1 ? 'has' : 'have'} published too, and then only the <b>average score</b> and the comments as word clouds, never each Advisor’s marks. Publishing also lets you see ${esc(waiting.join(' and '))}’s marks once ${waiting.length === 1 ? 'theirs is' : 'theirs are'} published.`, confirm: 'Publish' });
     if (!ok) return;
-    const t = now();
-    // The notification doesn't say which Advisor published it.
-    const tell = noteOps(e.memberUid, others.length ? `Your evaluation for ${e.term} has been updated` : `Your evaluation for ${e.term} is ready`, '', { view: 'myevals' }).map(o => ({ ...o, data: { ...o.data, from: { ...o.data.from, name: 'The Advisors' } } }));
+    // The notification doesn't say which Advisor published it, and goes out only when the member can see the result.
+    const tell = released ? noteOps(e.memberUid, had ? `Your evaluation for ${e.term} has been updated` : `Your evaluation for ${e.term} is ready`, '', { view: 'myevals' }).map(o => ({ ...o, data: { ...o.data, from: { ...o.data.from, name: 'The Advisors' } } })) : [];
     const ops = [{ op: 'update', col: 'evaluations', id: e.id, data: { status: 'published', publishedAt: t, updatedAt: t } },
       ...evSummaryOps(e, 'publish', t), ...(S.ev && S.ev.dirty ? [evPrivOp(e.id)] : []), ...tell];
-    await withBusy(el, async () => { try { await Backend.batch(ops); if (S.ev) S.ev.dirty = false; toast(`Published to ${e.memberName}`); render(); } catch (err) { toast(friendlyError(err), true); } });
+    await withBusy(el, async () => { try { await Backend.batch(ops); if (S.ev) S.ev.dirty = false; toast(released ? `Published: ${e.memberName} can see the result now` : `Published. ${e.memberName} sees the result once ${waiting.join(' and ')} publishes too.`); render(); } catch (err) { toast(friendlyError(err), true); } });
   },
   async 'ev-unpublish'(dd, el) {
     const e = evalById(S.ev && S.ev.id); if (!e || e.status !== 'published') return;
     if (!evMine(e)) return toast('Only its Advisor can unpublish it.', true);
-    const ok = await confirmDialog({ title: 'Unpublish this evaluation?', body: `Your marks and comments come out of what ${esc(e.memberName)} sees (the average of the rest, if another is published). A PDF they’ve already saved isn’t affected. It goes back to final, so you can edit it again.`, confirm: 'Unpublish' });
+    const left = evPublishedAfter(e, 'unpublish', now());
+    const ok = await confirmDialog({ title: 'Unpublish this evaluation?', body: `${evReleased(left, e.term) ? `Your marks and comments come out of what ${esc(e.memberName)} sees.` : `${esc(e.memberName)} no longer sees the result until it’s published again (they see it only when every Advisor’s is published).`} A PDF they’ve already saved isn’t affected. It goes back to final, so you can edit it again.`, confirm: 'Unpublish' });
     if (!ok) return;
     const t = now();
     const ops = [{ op: 'update', col: 'evaluations', id: e.id, data: { status: 'final', publishedAt: null, updatedAt: t } }, ...evSummaryOps(e, 'unpublish', t), ...(S.ev && S.ev.dirty ? [evPrivOp(e.id)] : [])];
@@ -5111,6 +5166,13 @@ Object.assign(ACTS, {
   },
   async 'ev-minutes'(dd) { if (!(await leaveDocOk())) return; S.ev = null; openDocEditor(dd.id); },
   'ev-preview'() { openEvalPreview('member'); },
+  // The member's own page, exactly as they see it: the Advisor's preview of their position (read only).
+  async 'ev-see-as'(dd) {
+    const e = evalById(dd.id); if (!e || !evCanSeeAs(e)) return;
+    if (S.ev && S.ev.dirty && !(await confirmDialog({ title: 'Leave without saving?', body: 'Your changes to this evaluation aren’t saved yet.', confirm: 'Leave', danger: true }))) return;
+    S.ev = null;
+    startViewAs(e.memberRole); S.view = 'myevals'; render(); window.scrollTo(0, 0);
+  },
   'ev-copy'(dd) { openEvalPreview(dd.copy === 'advisor' ? 'advisor' : 'member'); },
   'ev-summary'() { openEvalSummary(); },
   'ev-all-copies'() { openEvalAllCopies(); },
@@ -11358,6 +11420,8 @@ HOOKS.seed.push((ctx) => {
    the files kept elsewhere (Google Drive), so lists, the calendar and the counts include them.
      activities/{id}  … same shape as any activity + legacy: true, links {proposal, report, photos}
      meetings/{id}    … same shape as any meeting + legacy: true, links {notice, minutes}, status 'held'
+   Both take the same details as one made in the Hub (a past activity's objectives, audience and budget;
+   a past meeting's agenda), so the report, minutes and AGM record written later follow them the same way.
    ===================================================================== */
 const REC_ACT_LINKS = [['proposal', 'Proposal'], ['report', 'Report'], ['photos', 'Photos & videos']];
 const REC_MT_LINKS = [['notice', 'Notice of meeting', 'mail'], ['minutes', 'Minutes', 'file']];
@@ -11455,7 +11519,10 @@ function recActForm(a) {
     <form data-form="rec-act" data-id="${a ? esc(a.id) : ''}" novalidate><div class="modal-body"><div class="form-grid">
       ${a ? '' : `<div class="notice info full">${ic('info', 17)}<div>For an activity held before the Hub. It shows in Activities, the Calendar and the counts with a <b>Past record</b> chip.</div></div>`}
       <div class="field full"><label for="ra-title">Activity name<span class="req">*</span></label><input class="input" id="ra-title" name="title" maxlength="120" value="${esc(x.title || '')}" placeholder="e.g. Year-end Jam Session 2025"></div>
-      <div class="field full"><label for="ra-sum">What happened</label><textarea class="input" id="ra-sum" name="summary" rows="3" maxlength="2000" placeholder="A line or two for the record">${esc(x.summary || '')}</textarea></div>
+      <div class="field full"><label for="ra-sum">What happened</label><textarea class="input" id="ra-sum" name="summary" rows="3" maxlength="2000" placeholder="A line or two for the record">${esc(x.summary || '')}</textarea><span class="help">Like <i>What is it?</i> on a new activity. The activity report starts its overview from this.</span></div>
+      <div class="field full"><label for="ra-obj">Objectives</label><textarea class="input" id="ra-obj" name="objectives" rows="2" maxlength="1000" placeholder="What the activity was meant to achieve (from its proposal)">${esc(x.objectives || '')}</textarea><span class="help">The activity report starts its objective from this, as for an activity planned in the Hub.</span></div>
+      <div class="field"><label for="ra-aud">For</label><input class="input" id="ra-aud" name="audience" maxlength="120" value="${esc(x.audience || '')}" placeholder="e.g. All students"></div>
+      <div class="field"><label for="ra-bud">Budget (RM)</label><input class="input" id="ra-bud" name="estBudget" type="number" min="0" max="10000000" step="1" value="${esc(str(x.estBudget ?? ''))}" placeholder="From the proposal"></div>
       <div class="field"><label for="ra-date">Date<span class="req">*</span></label><input class="input" id="ra-date" name="date" type="date" max="${todayStr()}" value="${esc(x.date || '')}"></div>
       <div class="field"><label for="ra-end">Last day (if more than one day)</label><input class="input" id="ra-end" name="endDate" type="date" max="${todayStr()}" value="${esc(x.endDate || '')}"></div>
       <div class="field"><label for="ra-st">Start time</label><input class="input" id="ra-st" name="startTime" type="time" value="${esc(x.startTime || '')}"></div>
@@ -11496,11 +11563,15 @@ function recMtForm(m) {
       <div class="field"><label for="rm-time">Start</label><input class="input" id="rm-time" name="time" type="time" value="${esc(x.time || '')}"></div>
       <div class="field"><label for="rm-end">End</label><input class="input" id="rm-end" name="endTime" type="time" value="${esc(x.endTime || '')}"></div>
       <div class="field full"><label for="rm-venue">Venue</label><input class="input" id="rm-venue" name="venue" maxlength="200" value="${esc(x.venue || '')}"></div>
+      <div class="field full"><label for="rm-agenda">Agenda</label><textarea class="input" id="rm-agenda" name="agenda" maxlength="3000" rows="5" placeholder="As in the notice, one item per line&#10;1. Constitution update&#10;2. Election of the committee">${esc(arr(x.agenda).join('\n'))}</textarea><span class="help">As for a meeting called in the Hub: its page lists it, minutes written in the Hub follow it, and an AGM or EGM record is kept item by item.</span></div>
       ${REC_MT_LINKS.map(([k, l]) => `<div class="field full"><label for="rm-l-${k}">${l} link (PDF or Doc)</label><input class="input" id="rm-l-${k}" name="link_${k}" type="url" maxlength="500" value="${esc(str(links[k]))}" placeholder="https://drive.google.com/…"></div>`).join('')}
       <div class="form-error full" data-err hidden></div>
     </div></div>
     <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">${m ? 'Save' : 'Add past meeting'}</button></div></form>`, { wide: true });
 }
+// The agenda as typed or pasted: one item per line, numbering and bullets taken off (as the meeting form does).
+const REC_AGENDA_MAX = 25;
+const recAgendaFrom = (t) => str(t).split(/\n+/).map(l => l.replace(/^\s*(\d+[.)]|[-*•])\s*/, '').replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean).slice(0, REC_AGENDA_MAX);
 function recLinksFrom(form, fd, defs) {
   const links = {};
   for (const [k, label] of defs) {
@@ -11519,8 +11590,12 @@ Object.assign(FORMS, {
     if (!isAdmin()) return formErr(form, 'Only an Advisor can add past activities.');
     const id = form.dataset.id, old = id ? actById(id) : null;
     if (id && (!old || !recIsLegacy(old))) return formErr(form, 'This past activity no longer exists.');
-    const f = { title: val(fd, 'title').replace(/\s+/g, ' ').slice(0, 120), summary: val(fd, 'summary').slice(0, 2000), date: val(fd, 'date'), endDate: val(fd, 'endDate'), startTime: val(fd, 'startTime'), endTime: val(fd, 'endTime'), venue: val(fd, 'venue').replace(/\s+/g, ' ').slice(0, 120) };
+    const f = { title: val(fd, 'title').replace(/\s+/g, ' ').slice(0, 120), summary: val(fd, 'summary').slice(0, 2000), objectives: val(fd, 'objectives').slice(0, 1000), audience: val(fd, 'audience').replace(/\s+/g, ' ').slice(0, 120), date: val(fd, 'date'), endDate: val(fd, 'endDate'), startTime: val(fd, 'startTime'), endTime: val(fd, 'endTime'), venue: val(fd, 'venue').replace(/\s+/g, ' ').slice(0, 120) };
     if (!f.title) return formErr(form, 'Give the activity a name.');
+    const budRaw = val(fd, 'estBudget');
+    f.estBudget = budRaw === '' ? '' : Number(budRaw);
+    if (f.estBudget !== '' && (!Number.isFinite(f.estBudget) || f.estBudget < 0 || f.estBudget > 10000000)) return formErr(form, 'The budget is an amount in RM from 0, or leave it empty.');
+    if (f.estBudget !== '') f.estBudget = Math.round(f.estBudget * 100) / 100;
     if (!recYmd(f.date)) return formErr(form, 'Pick the date.');
     if (f.date > todayStr()) return formErr(form, 'A past activity can’t be dated after today.');
     if (!val(fd, 'endDate') && recNotYet(f.date, f.startTime, f.endTime)) return formErr(form, recNotYetMsg('activity'));
@@ -11545,7 +11620,7 @@ Object.assign(FORMS, {
       try {
         if (old) { await actUpdate(old, core); closeModal(); toast('Past activity saved'); return; }
         const t = now();
-        await Backend.setDoc('activities', Backend.newId('activities'), { ...core, objectives: '', audience: '', estBudget: '',
+        await Backend.setDoc('activities', Backend.newId('activities'), { ...core,
           proposer: { uid: S.me.uid, name: S.me.name, role: 'Advisor' }, review: null, decision: null,
           directorSetBy: null, directorSetAt: null, directorNote: '', directorApproval: null,
           crew: [], crewEmails: [], plan: { status: 'draft', brief: [], detailed: [] }, publicity: {}, feedback: {}, media: {}, posting: null,
@@ -11558,7 +11633,9 @@ Object.assign(FORMS, {
     if (!recCanMeetings()) return formErr(form, 'Only an Advisor or the Secretary can add past meetings.');
     const id = form.dataset.id, old = id ? meetingById(id) : null;
     if (id && (!old || !recIsLegacy(old))) return formErr(form, 'This past meeting no longer exists.');
-    const f = { title: val(fd, 'title').replace(/\s+/g, ' ').slice(0, 120), meetingType: MEETING_TYPES[val(fd, 'meetingType')] ? val(fd, 'meetingType') : 'regular', date: val(fd, 'date'), time: val(fd, 'time'), endTime: val(fd, 'endTime'), venue: val(fd, 'venue').replace(/\s+/g, ' ').slice(0, 200) };
+    const f = { title: val(fd, 'title').replace(/\s+/g, ' ').slice(0, 120), meetingType: MEETING_TYPES[val(fd, 'meetingType')] ? val(fd, 'meetingType') : 'regular', date: val(fd, 'date'), time: val(fd, 'time'), endTime: val(fd, 'endTime'), venue: val(fd, 'venue').replace(/\s+/g, ' ').slice(0, 200),
+      agenda: recAgendaFrom(val(fd, 'agenda')) };
+    if (val(fd, 'agenda').split(/\n+/).filter(l => l.trim()).length > REC_AGENDA_MAX) return formErr(form, `Up to ${REC_AGENDA_MAX} agenda items.`);
     if (!f.title) return formErr(form, 'Give the meeting a title.');
     if (!recYmd(f.date)) return formErr(form, 'Pick the date.');
     if (f.date > todayStr()) return formErr(form, 'A past meeting can’t be dated after today.');
@@ -11570,7 +11647,7 @@ Object.assign(FORMS, {
       try {
         if (old) { await Backend.updateDoc('meetings', old.id, { ...f, links, ...actorStamp() }); closeModal(); toast('Past meeting saved'); return; }
         const t = now();
-        await Backend.setDoc('meetings', Backend.newId('meetings'), { ...f, agenda: [], activityId: '', noticeWriters: [], minuteWriters: [], status: 'held', legacy: true, links,
+        await Backend.setDoc('meetings', Backend.newId('meetings'), { ...f, activityId: '', noticeWriters: [], minuteWriters: [], status: 'held', legacy: true, links,
           initiatedBy: { uid: S.me.uid, name: S.me.name, role: isAdmin() ? 'Advisor' : 'Secretary' }, createdAt: t, ...actorStamp() });
         closeModal(); toast(MEETING_TYPES[f.meetingType].committee ? 'Past meeting added' : 'Past meeting added. Open it to record the results.');
       } catch (e) { formErr(form, friendlyError(e)); }
@@ -11643,6 +11720,9 @@ function recLegacyOverview(a) {
         <dt>${ic('calendar', 15)} When</dt><dd>${esc(actWhen(a))}</dd>
         <dt>${ic('pin', 15)} Venue</dt><dd>${esc(a.venue || '—')}</dd>
         <dt>${ic('user', 15)} Director</dt><dd>${d && d.name ? esc(d.name) + (d.uid && memberByUid(d.uid) ? '' : ' <span class="muted small">(not on the committee now)</span>') : '—'}</dd>
+        ${a.objectives ? `<dt>${ic('flag', 15)} Objectives</dt><dd style="white-space:pre-wrap">${esc(a.objectives)}</dd>` : ''}
+        <dt>${ic('users', 15)} For</dt><dd>${esc(a.audience || '—')}</dd>
+        <dt>${ic('wallet', 15)} Budget</dt><dd>${str(a.estBudget) !== '' && a.estBudget != null ? 'RM ' + money(a.estBudget) : '—'}</dd>
       </dl>
       <div class="label" style="margin-bottom:8px">Files</div>${recLinkChips(a.links, REC_ACT_LINKS)}
     </div></div>`];
@@ -11676,6 +11756,8 @@ function recLegacyMeetingPage(m) {
       ${hookHtml(HOOKS.meetingCards, m)}
     </div>
     <div class="stack">
+      <div class="card" data-rec-agenda><div class="card-head"><div><h3>Agenda</h3><div class="sub">As in the notice</div></div>${ed ? `<button class="btn btn-ghost btn-sm" data-act="rec-mt-edit" data-id="${esc(m.id)}">${ic('edit', 14)} ${arr(m.agenda).length ? 'Change' : 'Add'}</button>` : ''}</div>
+        <div class="card-body">${arr(m.agenda).length ? `<ol class="agenda-ro">${arr(m.agenda).map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : `<p class="small muted" style="margin:0">No agenda recorded yet.${ed ? ' Add it from the notice so minutes and the results follow it.' : ''}</p>`}</div></div>
       <div class="card"><div class="card-head"><div><h3>Past record</h3></div></div><div class="card-body">
         <dl class="kv" style="margin:0"><dt>Added by</dt><dd style="word-break:normal">${esc(by.name || '')}${by.role ? ' (' + esc(by.role) + ')' : ''}</dd><dt>On</dt><dd style="word-break:normal">${esc(fmtStamp(m.createdAt))}</dd>
           ${m.updatedAt && m.updatedAt !== m.createdAt ? `<dt>Last edit</dt><dd style="word-break:normal">${esc(m.lastEditedByName || '')} · ${esc(fmtStamp(m.updatedAt))}</dd>` : ''}</dl>
@@ -11872,12 +11954,13 @@ HOOKS.seed.push((ctx) => {
 });
 
 /* =====================================================================
-   AGM / EGM RECORD — registration, quorum, motions and the election, on the meeting
-   page of any AGM or EGM (past records too). Kept in a sub-document so the meeting's
-   own writes and rules stay as they are:
+   AGM / EGM RECORD — registration, quorum, and what happened under each agenda item (notes, the
+   motions and the election), on the meeting page of any AGM or EGM (past records too). The record
+   follows the agenda as issued (the Hub notice's, else the meeting's) and keeps it as recorded.
+   Kept in a sub-document so the meeting's own writes and rules stay as they are:
      meetings/{id}/agm/record  { registered, attended, activeMembers, quorumNeed, quorumMet, quorumText,
-       attendees [name], motions [{title, for, against, abstain, result, manual}],
-       election [{position, candidates [{name, email, votes}], decided, elected, tie}], notes,
+       attendees [name], items [{agenda, notes}], motions [{title, for, against, abstain, result, manual, agenda}],
+       election [{position, candidates [{name, email, votes}], decided, elected, tie}], electionAgenda, notes,
        createdAt, updatedAt, lastEditedBy, lastEditedByName }
    Edit: Secretary, the meeting's minute takers, President, VP, Advisors (not once cancelled). Read: committee.
    Candidates' emails are kept only for the people elected, for the invite.
@@ -11932,25 +12015,62 @@ function agmElect(p) {
 }
 const agmElectChip = (e) => ({ won: ['Elected', 'chip-approved'], unopposed: ['Unopposed', 'chip-approved'], decided: ['Tie decided', 'chip-accent'], tie: ['Tie: to decide', 'chip-pending'], empty: ['No candidates', 'chip-draft'] })[e.status];
 
+/* ---------------- the agenda the record follows ---------------- */
+// The meeting's agenda as issued: the Hub notice's agenda, else the meeting's own (a past meeting's is typed in its form).
+const AGM_ITEM_MAX = 25;
+const agmKey = (t) => str(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const agmIsElection = (t) => /\belect/i.test(str(t));
+function agmAgendaSrc(m) {
+  const n = typeof docsFor === 'function' ? docsFor(m.id, 'notice')[0] : null;
+  const fromNotice = n ? arr((n.body || {}).agenda).map(str).filter(x => x.trim()) : [];
+  return (fromNotice.length ? fromNotice : arr(m.agenda).map(str).filter(x => x.trim())).slice(0, AGM_ITEM_MAX);
+}
+// The record by agenda item: [{ agenda, notes, motions, election }] in order, then what isn't under an item.
+function agmByItem(m, r) {
+  const items = arr(r.items).filter(it => it && str(it.agenda).trim()).map(it => ({ agenda: str(it.agenda), notes: str(it.notes), motions: [], election: false }));
+  const at = (t) => { const k = agmKey(t); return k ? items.findIndex(it => agmKey(it.agenda) === k) : -1; };
+  const other = [];
+  arr(r.motions).forEach((x, i) => { const k = at(x.agenda); (k >= 0 ? items[k].motions : other).push({ x, n: i + 1 }); });
+  const ea = 'electionAgenda' in r ? at(r.electionAgenda) : items.findIndex(it => agmIsElection(it.agenda));
+  if (ea >= 0) items[ea].election = true;
+  return { items, other, electionPlaced: ea >= 0 };
+}
+
 /* ---------------- card on the meeting page ---------------- */
+function agmMotionRow({ x, n }) {
+  const res = AGM_RESULT[agmResult(x)];
+  return `<div class="li"><div class="li-main"><div class="li-title" style="white-space:normal">Motion ${n}: ${esc(x.title)}</div><div class="li-sub">For ${num(x.for)} · Against ${num(x.against)} · Abstain ${num(x.abstain)}${x.manual ? ' · result set by hand' : ''}</div></div><div class="li-side"><span class="chip ${res[1]}">${res[0]}</span></div></div>`;
+}
+function agmElectRows(els) {
+  return els.map(({ p, e }) => { const c = agmElectChip(e); return `<div class="li"><div class="li-main"><div class="li-title" style="white-space:normal">${esc(p.position || 'Position')}: ${e.elected ? esc(e.elected) : e.status === 'tie' ? 'tie between ' + e.tied.map(esc).join(' and ') : '—'}</div>
+          <div class="li-sub" style="white-space:normal">${arr(p.candidates).filter(x => str(x.name).trim()).map(x => `${esc(x.name)}${e.status === 'unopposed' && str(x.votes) === '' ? '' : ' ' + num(x.votes)}`).join(' · ')}</div></div><div class="li-side"><span class="chip ${c[1]}">${c[0]}</span></div></div>`; }).join('');
+}
 function agmCard(m) {
   const r = agmRecord(m), ed = agmCanEdit(m), L = agmLabel(m);
-  const head = (extra) => `<div class="card-head"><div><h3>${L} record</h3><div class="sub">Registration, quorum, motions${m.meetingType === 'agm' ? ' and the election' : ''}</div></div>${extra || ''}</div>`;
+  const head = (extra) => `<div class="card-head"><div><h3>${L} record</h3><div class="sub">Registration, quorum and each agenda item: what was decided, the motions${m.meetingType === 'agm' ? ' and the election' : ''}</div></div>${extra || ''}</div>`;
   if (r === undefined) return `<div class="card agm-card">${head()}<div class="card-body small muted">Loading…</div></div>`;
-  if (!r) return `<div class="card agm-card">${head()}<div class="card-body"><p class="small" style="margin:0 0 ${ed ? 12 : 0}px;color:var(--ink-2)">${m.status === 'cancelled' ? 'The meeting was cancelled.' : `Not recorded yet. ${ed ? 'After the meeting, record who came, whether there was a quorum, the motions and the votes.' : 'The Secretary records the results after the meeting.'}`}</p>
+  if (!r) return `<div class="card agm-card">${head()}<div class="card-body"><p class="small" style="margin:0 0 ${ed ? 12 : 0}px;color:var(--ink-2)">${m.status === 'cancelled' ? 'The meeting was cancelled.' : `Not recorded yet. ${ed ? 'After the meeting, record who came, whether there was a quorum, and what happened under each agenda item: the motions, the votes and the election.' : 'The Secretary records the results after the meeting.'}`}</p>
       ${ed ? `<button class="btn btn-primary btn-sm" data-act="agm-edit" data-id="${esc(m.id)}">${ic('edit', 14)} Record the results</button>` : ''}</div></div>`;
   const q = agmQuorum(m, r);
   const els = arr(r.election).map(p => ({ p, e: agmElect(p) })).filter(x => str(x.p.position).trim() || x.e.status !== 'empty');
   const invitable = els.filter(x => x.e.elected && validEmail((arr(x.p.candidates).find(c => nameKey(c.name) === nameKey(x.e.elected)) || {}).email)).length;
   const stat = (v, l) => `<div><b>${v == null || v === '' ? '—' : esc(str(v))}</b><span>${l}</span></div>`;
+  const B = agmByItem(m, r);
+  const itemsHtml = B.items.length ? `<div><div class="label">Agenda</div><ol class="agm-items">${B.items.map(it => `<li><div class="agm-item-t">${esc(it.agenda)}</div>
+      ${str(it.notes).trim() ? `<div class="small agm-item-n">${esc(it.notes)}</div>` : ''}
+      ${it.motions.length ? `<div class="list agm-list">${it.motions.map(agmMotionRow).join('')}</div>` : ''}
+      ${it.election && els.length ? `<div class="list agm-list">${agmElectRows(els)}</div>` : ''}
+      ${!str(it.notes).trim() && !it.motions.length && !(it.election && els.length) ? '<div class="small muted">Nothing recorded</div>' : ''}</li>`).join('')}</ol></div>` : '';
   return `<div class="card agm-card">${head(`<button class="btn btn-ghost btn-sm" data-act="agm-pdf" data-id="${esc(m.id)}">${ic('printer', 14)} PDF</button>`)}
     <div class="card-body stack" style="gap:16px">${agmNextStepsHtml(m)}
       <div><div class="agm-stats">${stat(r.registered, 'registered')}${stat(r.attended, 'attended')}${stat(r.activeMembers, 'active members')}${stat(q.need, 'needed for quorum')}</div>
         <div class="notice ${q.ok === false ? '' : 'info'}" style="margin-top:10px">${ic(q.ok === false ? 'alert' : q.ok ? 'check' : 'info', 17)}<div>${q.ok === false ? '<b>No quorum.</b> ' : q.ok ? '<b>Quorum met.</b> ' : ''}${esc(q.text)}${q.ok === false && q.next ? ` ${esc(q.next)}` : ''}</div></div>
+        ${agmCountCheck(r)}
         ${arr(r.attendees).length ? `<details class="agm-names"><summary class="small">${arr(r.attendees).length} attendee name${arr(r.attendees).length === 1 ? '' : 's'} recorded</summary><p class="small" style="margin:6px 0 0;color:var(--ink-2)">${arr(r.attendees).map(esc).join(', ')}</p></details>` : ''}</div>
-      ${arr(r.motions).length ? `<div><div class="label">Motions</div><div class="list agm-list">${arr(r.motions).map((x, i) => { const res = AGM_RESULT[agmResult(x)]; return `<div class="li"><div class="li-main"><div class="li-title" style="white-space:normal">${i + 1}. ${esc(x.title)}</div><div class="li-sub">For ${num(x.for)} · Against ${num(x.against)} · Abstain ${num(x.abstain)}${x.manual ? ' · result set by hand' : ''}</div></div><div class="li-side"><span class="chip ${res[1]}">${res[0]}</span></div></div>`; }).join('')}</div></div>` : ''}
-      ${els.length ? `<div><div class="label">Election</div><div class="list agm-list">${els.map(({ p, e }) => { const c = agmElectChip(e); return `<div class="li"><div class="li-main"><div class="li-title" style="white-space:normal">${esc(p.position || 'Position')}: ${e.elected ? esc(e.elected) : e.status === 'tie' ? 'tie between ' + e.tied.map(esc).join(' and ') : '—'}</div>
-          <div class="li-sub" style="white-space:normal">${arr(p.candidates).filter(x => str(x.name).trim()).map(x => `${esc(x.name)}${e.status === 'unopposed' && str(x.votes) === '' ? '' : ' ' + num(x.votes)}`).join(' · ')}</div></div><div class="li-side"><span class="chip ${c[1]}">${c[0]}</span></div></div>`; }).join('')}</div></div>` : ''}
+      ${itemsHtml}
+      ${!B.items.length && agmAgendaSrc(m).length && ed ? `<div class="notice">${ic('info', 17)}<div>This record was saved before it followed the agenda. Press <b>Edit</b> to record each agenda item.</div></div>` : ''}
+      ${B.other.length ? `<div><div class="label">${B.items.length ? 'Other motions' : 'Motions'}</div><div class="list agm-list">${B.other.map(agmMotionRow).join('')}</div></div>` : ''}
+      ${els.length && !B.electionPlaced ? `<div><div class="label">Election</div><div class="list agm-list">${agmElectRows(els)}</div></div>` : ''}
       ${str(r.notes).trim() ? `<div><div class="label">Notes</div><div class="prose-ro small" style="white-space:pre-wrap">${esc(r.notes)}</div></div>` : ''}
       <div class="row row-wrap">${ed ? `<button class="btn btn-ghost btn-sm" data-act="agm-edit" data-id="${esc(m.id)}">${ic('edit', 14)} Edit</button>` : ''}
         ${isAdmin() && m.meetingType === 'agm' && (!m.legacy || m.date >= addDays(todayStr(), -60)) && els.some(x => x.e.elected) ? `<button class="btn ${invitable ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="agm-invite" data-id="${esc(m.id)}">${ic('userPlus', 14)} Invite the elected committee</button>` : ''}</div>
@@ -11958,27 +12078,44 @@ function agmCard(m) {
     </div></div>`;
 }
 HOOKS.meetingCards.push((m) => agmIs(m) ? agmCard(m) : '');
+// Numbers that don't add up: say so (never blocks saving).
+function agmCountCheck(r) {
+  const reg = r.registered, att = r.attended, act = r.activeMembers;
+  const msgs = [];
+  if (typeof att === 'number' && typeof act === 'number' && act > 0 && att > act) msgs.push(`More members attended (${att}) than there are active members (${act}). Check the active member count: only eligible members count for the quorum.`);
+  if (typeof reg === 'number' && typeof act === 'number' && act > 0 && reg > act) msgs.push(`More members registered (${reg}) than there are active members (${act}). Check both numbers.`);
+  return msgs.length ? `<div class="notice" style="margin-top:8px">${ic('alert', 17)}<div>${msgs.map(esc).join('<br>')}</div></div>` : '';
+}
 
 /* ---------------- editor (modal; the draft lives in S.agmDraft) ---------------- */
+// Draft: items [{ agenda, notes }], motions [{ ..., at: item index or -1 }], electionAt (item index or -1).
 const agmBlankCand = () => ({ name: '', email: '', votes: '' });
+const agmBlankMotion = (at = -1) => ({ title: '', for: '', against: '', abstain: '', result: '', at });
 function agmDraftFrom(m, r) {
   const x = r ? clone(r) : null;
   const s = (v) => (v == null ? '' : String(v));
   const election = x ? arr(x.election).map(p => ({ position: str(p.position), decided: str(p.decided), candidates: arr(p.candidates).map(c => ({ name: str(c.name), email: str(c.email), votes: s(c.votes) })) }))
     : m.meetingType === 'agm' ? ALL_ROLES.map(position => ({ position, decided: '', candidates: [agmBlankCand()] })) : [];
+  // The record keeps the agenda as it was recorded; a new record (or one saved before this) starts from the meeting's agenda.
+  const saved = x ? arr(x.items).filter(it => it && str(it.agenda).trim()).map(it => ({ agenda: str(it.agenda), notes: str(it.notes) })) : [];
+  const items = saved.length ? saved : agmAgendaSrc(m).map(a => ({ agenda: a, notes: '' }));
+  const at = (t) => { const k = agmKey(t); return k ? items.findIndex(it => agmKey(it.agenda) === k) : -1; };
+  const electionAt = x && 'electionAgenda' in x ? at(x.electionAgenda) : items.findIndex(it => agmIsElection(it.agenda));
   return { mid: m.id, createdAt: x ? x.createdAt : null, registered: s(x && x.registered), attended: s(x && x.attended), activeMembers: s(x && x.activeMembers),
-    attendeesText: x ? arr(x.attendees).join('\n') : '', notes: x ? str(x.notes) : '',
-    motions: x ? arr(x.motions).map(o => ({ title: str(o.title), for: s(o.for), against: s(o.against), abstain: s(o.abstain), result: o.manual ? str(o.result) : '' })) : [],
+    attendeesText: x ? arr(x.attendees).join('\n') : '', notes: x ? str(x.notes) : '', pasteText: '',
+    items, electionAt,
+    motions: x ? arr(x.motions).map(o => ({ title: str(o.title), for: s(o.for), against: s(o.against), abstain: s(o.abstain), result: o.manual ? str(o.result) : '', at: at(o.agenda) })) : [],
     election };
 }
 const agmFid = (path) => 'agm_' + path.replace(/[^a-zA-Z0-9]/g, '_');
 function agmDraftRecord(D) {   // the draft as numbers, for the live bits
-  return { activeMembers: num(D.activeMembers), attended: num(D.attended), election: D.election,
+  const n = (v) => (str(v).trim() === '' ? null : num(v));
+  return { registered: n(D.registered), activeMembers: n(D.activeMembers), attended: n(D.attended), election: D.election,
     motions: D.motions.map(o => ({ ...o, manual: !!o.result })) };
 }
 function agmQuorumHtml(m, D) {
-  const q = agmQuorum(m, agmDraftRecord(D));
-  return `<div class="notice ${q.ok === false ? '' : 'info'}">${ic(q.ok === false ? 'alert' : q.ok ? 'check' : 'info', 17)}<div>${q.ok === false ? '<b>No quorum.</b> ' : q.ok ? '<b>Quorum met.</b> ' : ''}${esc(q.text)}${q.ok === false && q.next ? ` ${esc(q.next)}` : ''}</div></div>`;
+  const r = agmDraftRecord(D), q = agmQuorum(m, r);
+  return `<div class="notice ${q.ok === false ? '' : 'info'}">${ic(q.ok === false ? 'alert' : q.ok ? 'check' : 'info', 17)}<div>${q.ok === false ? '<b>No quorum.</b> ' : q.ok ? '<b>Quorum met.</b> ' : ''}${esc(q.text)}${q.ok === false && q.next ? ` ${esc(q.next)}` : ''}</div></div>${agmCountCheck(r)}`;
 }
 function agmElectHtml(p, i) {
   const e = agmElect(p);
@@ -11989,12 +12126,14 @@ function agmElectHtml(p, i) {
 }
 function agmForm(focusId) {
   const D = S.agmDraft; const m = D && meetingById(D.mid); if (!m) return;
-  const num_ = (path, label, v, o = {}) => `<div class="field"><label for="${agmFid(path)}">${label}</label><input class="input" type="number" min="0" max="100000" step="1" inputmode="numeric" id="${agmFid(path)}" data-agmbind="${path}" value="${esc(v)}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}></div>`;
-  const motions = D.motions.map((o, i) => `<div class="agm-motion">
+  const num_ = (path, label, v, o = {}) => `<div class="field"><label for="${agmFid(path)}">${label}</label><input class="input" type="number" min="0" max="100000" step="1" inputmode="numeric" id="${agmFid(path)}" data-agmbind="${path}" value="${esc(v)}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}>${o.help ? `<span class="help">${o.help}</span>` : ''}</div>`;
+  const motion = (o, i) => `<div class="agm-motion">
       <div class="agm-row1"><span class="n">${i + 1}</span><input class="input" id="${agmFid(`motions.${i}.title`)}" data-agmbind="motions.${i}.title" value="${esc(o.title)}" maxlength="200" placeholder="Motion, e.g. To adopt the audited accounts" aria-label="Motion ${i + 1}">
         <button type="button" class="btn btn-ghost btn-sm btn-icon" data-act="agm-del" data-what="motion" data-i="${i}" aria-label="Remove motion ${i + 1}">${ic('x', 14)}</button></div>
       <div class="agm-votes">${[['for', 'For'], ['against', 'Against'], ['abstain', 'Abstain']].map(([k, l]) => `<label class="agm-vote"><span>${l}</span><input class="input input-sm" type="number" min="0" step="1" inputmode="numeric" id="${agmFid(`motions.${i}.${k}`)}" data-agmbind="motions.${i}.${k}" value="${esc(o[k])}"></label>`).join('')}
-        <label class="agm-vote"><span>Result</span><select class="input input-sm" id="${agmFid(`motions.${i}.result`)}" data-agmbind="motions.${i}.result"><option value="" data-agm-auto="${i}">Auto: ${AGM_RESULT[agmAutoResult(o)][0]}</option><option value="passed" ${o.result === 'passed' ? 'selected' : ''}>Passed</option><option value="failed" ${o.result === 'failed' ? 'selected' : ''}>Not passed</option></select></label></div></div>`).join('');
+        <label class="agm-vote"><span>Result</span><select class="input input-sm" id="${agmFid(`motions.${i}.result`)}" data-agmbind="motions.${i}.result"><option value="" data-agm-auto="${i}">Auto: ${AGM_RESULT[agmAutoResult(o)][0]}</option><option value="passed" ${o.result === 'passed' ? 'selected' : ''}>Passed</option><option value="failed" ${o.result === 'failed' ? 'selected' : ''}>Not passed</option></select></label></div></div>`;
+  const motionsAt = (k) => D.motions.map((o, i) => (o.at === k ? motion(o, i) : '')).join('');
+  const addMotion = (k) => `<button type="button" class="btn btn-subtle btn-sm" data-act="agm-add" data-what="motion" data-at="${k}">${ic('plus', 14)} ${k >= 0 ? 'Motion under this item' : 'Add a motion'}</button>`;
   const positions = D.election.map((p, i) => `<div class="agm-pos">
       <div class="agm-row1"><input class="input" list="agm-roles" id="${agmFid(`election.${i}.position`)}" data-agmbind="election.${i}.position" value="${esc(p.position)}" maxlength="60" placeholder="Position" aria-label="Position ${i + 1}">
         <button type="button" class="btn btn-ghost btn-sm btn-icon" data-act="agm-del" data-what="position" data-i="${i}" aria-label="Remove position ${i + 1}">${ic('x', 14)}</button></div>
@@ -12003,33 +12142,64 @@ function agmForm(focusId) {
           <input class="input input-sm agm-v" type="number" min="0" step="1" inputmode="numeric" id="${agmFid(`election.${i}.candidates.${j}.votes`)}" data-agmbind="election.${i}.candidates.${j}.votes" value="${esc(c.votes)}" placeholder="Votes" aria-label="Votes for candidate ${j + 1}">
           <button type="button" class="btn btn-ghost btn-sm btn-icon" data-act="agm-del" data-what="cand" data-i="${i}" data-j="${j}" aria-label="Remove candidate ${j + 1}">${ic('x', 14)}</button></div>`).join('')}
       <div class="agm-pos-foot"><button type="button" class="btn btn-subtle btn-sm" data-act="agm-add" data-what="cand" data-i="${i}">${ic('plus', 14)} Candidate</button><div id="agm-elect-${i}" class="agm-elect">${agmElectHtml(p, i)}</div></div></div>`).join('');
+  const electionBlock = `<div class="agm-election" data-agm-election>
+      <div class="field" style="margin-bottom:8px"><label for="agm_electionAt">Recorded under</label><select class="input input-sm" id="agm_electionAt" data-agmbind="electionAt">
+        <option value="-1" ${D.electionAt < 0 ? 'selected' : ''}>Its own section, after the agenda</option>
+        ${D.items.map((it, k) => `<option value="${k}" ${D.electionAt === k ? 'selected' : ''}>${k + 1}. ${esc(str(it.agenda).slice(0, 80) || 'Agenda item ' + (k + 1))}</option>`).join('')}</select></div>
+      <datalist id="agm-roles">${ALL_ROLES.map(r => `<option value="${esc(r)}">`).join('')}</datalist>
+      ${positions || '<p class="small muted">No positions yet.</p>'}
+      <button type="button" class="btn btn-subtle btn-sm" data-act="agm-add" data-what="position">${ic('plus', 14)} Add a position</button>
+      <p class="small muted" style="margin-top:6px">Vote position by position (Art. 10.2.4), by ballot or show of hands (Art. 9.1.1). The candidate with the most votes is elected; a single candidate is elected unopposed; a tie is decided by the chair’s casting vote (Art. 9.2.3). Emails are kept only for the people elected, so the Advisor can invite them.</p></div>`;
+  const hasElection = m.meetingType === 'agm' || D.election.length > 0;
+  const items = D.items.map((it, k) => `<div class="agm-item" data-agm-item="${k}">
+      <div class="agm-row1"><span class="n">${k + 1}</span><input class="input agm-item-title" id="${agmFid(`items.${k}.agenda`)}" data-agmbind="items.${k}.agenda" value="${esc(it.agenda)}" maxlength="200" placeholder="Agenda item" aria-label="Agenda item ${k + 1}">
+        <button type="button" class="btn btn-ghost btn-sm btn-icon" data-act="agm-del" data-what="item" data-i="${k}" aria-label="Remove agenda item ${k + 1}">${ic('x', 14)}</button></div>
+      <div class="agm-item-body">
+        <div class="field"><label for="${agmFid(`items.${k}.notes`)}" class="small">What was presented or decided</label><textarea class="input" id="${agmFid(`items.${k}.notes`)}" data-agmbind="items.${k}.notes" rows="2" maxlength="1000" placeholder="${esc(agmIsElection(it.agenda) ? 'e.g. Nominations read out; voting by ballot' : 'What was presented, discussed or agreed')}">${esc(it.notes)}</textarea></div>
+        ${motionsAt(k)}
+        ${hasElection && D.electionAt === k ? electionBlock : ''}
+        <div class="row row-wrap" style="gap:8px">${addMotion(k)}</div>
+      </div></div>`).join('');
+  const srcStd = (MEETING_TYPES[m.meetingType] || {}).agenda || [];
+  const noItems = `<div class="agm-empty"><p class="small" style="margin:0 0 8px;color:var(--ink-2)">${m.legacy ? 'This past meeting has no agenda yet.' : 'This meeting has no agenda yet.'} Paste the agenda from the notice, one item per line, so the record follows it item by item.</p>
+      <textarea class="input" id="agm_pasteText" data-agmbind="pasteText" rows="4" maxlength="3000" placeholder="1. Constitution update&#10;2. Election of the committee&#10;3. …">${esc(D.pasteText)}</textarea>
+      <div class="row row-wrap" style="gap:8px;margin-top:8px"><button type="button" class="btn btn-primary btn-sm" data-act="agm-paste">Use this agenda</button>${srcStd.length ? `<button type="button" class="btn btn-ghost btn-sm" data-act="agm-std">Use the standard ${esc(agmLabel(m))} agenda</button>` : ''}</div>
+      ${m.legacy ? '<p class="small muted" style="margin:8px 0 0">Saving also adds it to the past meeting, so its page and any minutes in the Hub follow it.</p>' : ''}</div>`;
+  const otherMotions = motionsAt(-1);
   openModal(`${modalHead(`${agmLabel(m)} record: ${esc(m.title)}`)}
     <form data-form="agm" id="agm-form" novalidate><div class="modal-body stack" style="gap:18px">
       <section><h4 class="agm-h">Registration and quorum</h4><div class="form-grid">
-        ${num_('registered', 'Members registered', D.registered)}${num_('attended', 'Members who attended', D.attended)}
-        ${num_('activeMembers', 'Active members in the club', D.activeMembers, { ph: 'For the quorum' })}
+        ${num_('registered', 'Members registered', D.registered, { help: 'Signed up or on the registration list' })}${num_('attended', 'Members who attended', D.attended, { help: 'Eligible members present: counts for the quorum' })}
+        ${num_('activeMembers', 'Active members in the club', D.activeMembers, { ph: 'For the quorum', help: 'All active members, not only those who came' })}
         <div class="field full" id="agm-q">${agmQuorumHtml(m, D)}</div>
         <div class="field full"><label for="agm_attendeesText">Attendee names (optional)</label><textarea class="input" id="agm_attendeesText" data-agmbind="attendeesText" rows="3" maxlength="20000" placeholder="One name per line">${esc(D.attendeesText)}</textarea><span class="help">Names only: no emails, phone numbers or student IDs.</span></div>
       </div></section>
-      <section><h4 class="agm-h">Motions</h4>${motions || '<p class="small muted">No motions yet.</p>'}
-        <button type="button" class="btn btn-subtle btn-sm" data-act="agm-add" data-what="motion">${ic('plus', 14)} Add a motion</button>
+      <section><h4 class="agm-h">Agenda</h4>
+        ${D.items.length ? `<p class="small muted" style="margin:-4px 0 10px">${agmItemsSourceNote(m, D)}</p><div class="agm-items-ed">${items}</div>
+        <button type="button" class="btn btn-subtle btn-sm" data-act="agm-add" data-what="item">${ic('plus', 14)} Add an agenda item</button>` : noItems}</section>
+      ${hasElection && D.electionAt < 0 ? `<section><h4 class="agm-h">Election</h4>${electionBlock}</section>` : ''}
+      <section><h4 class="agm-h">${D.items.length ? 'Other motions' : 'Motions'}</h4>${otherMotions || `<p class="small muted">${D.items.length ? 'Motions not under an agenda item, if any.' : 'No motions yet.'}</p>`}
+        ${addMotion(-1)}
         <p class="small muted" style="margin-top:6px">Votes by ballot or show of hands, from eligible members present; no proxies (Art. 9.1.1, 9.2.4). A motion passes when more members vote for it than against; on equal votes the chair has a casting vote (Art. 9.2.3), so set the result by hand.</p></section>
-      <section><h4 class="agm-h">Election</h4>
-        <datalist id="agm-roles">${ALL_ROLES.map(r => `<option value="${esc(r)}">`).join('')}</datalist>
-        ${positions || '<p class="small muted">No positions yet.</p>'}
-        <button type="button" class="btn btn-subtle btn-sm" data-act="agm-add" data-what="position">${ic('plus', 14)} Add a position</button>
-        <p class="small muted" style="margin-top:6px">Vote position by position (Art. 10.2.4), by ballot or show of hands (Art. 9.1.1). The candidate with the most votes is elected; a single candidate is elected unopposed; a tie is decided by the chair’s casting vote (Art. 9.2.3). Emails are kept only for the people elected, so the Advisor can invite them.</p></section>
       <section><h4 class="agm-h">Notes</h4><div class="field"><label for="agm_notes" class="sr">Notes</label><textarea class="input" id="agm_notes" data-agmbind="notes" rows="3" maxlength="3000" placeholder="e.g. Auditor appointed, items raised under Any others">${esc(D.notes)}</textarea></div></section>
       <div class="form-error" data-err hidden></div>
     </div>
     <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save record</button></div></form>`, { wide: true, noFocus: !!focusId, onClose: () => { S.agmDraft = null; } });
   if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
 }
+// Where the agenda in the editor came from.
+function agmItemsSourceNote(m, D) {
+  const src = agmAgendaSrc(m), same = src.length === D.items.length && src.every((a, k) => agmKey(a) === agmKey(D.items[k].agenda));
+  if (same) return docsFor(m.id, 'notice').length ? 'The agenda from the notice. Record what happened under each item.' : 'The meeting’s agenda. Record what happened under each item.';
+  if (!src.length) return m.legacy && typeof recCanMeetings === 'function' && recCanMeetings() ? 'Record what happened under each item. Saving also adds this agenda to the past meeting.' : 'Record what happened under each item.';
+  return 'The agenda as recorded (it differs from the notice). Add an item for anything raised on the day.';
+}
 // Live: quorum, auto results and who is elected follow what is typed.
 function agmLive(e) {
   const el = e.target && e.target.closest ? e.target.closest('[data-agmbind]') : null;
   if (!el || !S.agmDraft || !el.closest('#agm-form')) return;
   const path = el.dataset.agmbind;
+  if (path === 'electionAt') { if (e.type === 'change') { S.agmDraft.electionAt = Number(el.value); agmForm('agm_electionAt'); } return; }
   setPath(S.agmDraft, path, el.value);
   const D = S.agmDraft, m = meetingById(D.mid); if (!m) return;
   const q = $('#agm-q'); if (q) q.innerHTML = agmQuorumHtml(m, D);
@@ -12056,6 +12226,20 @@ function agmClean(D, m, old) {
   if (names.length > AGM_MAX.attendees) return { err: `Up to ${AGM_MAX.attendees} attendee names.`, focus: 'agm_attendeesText' };
   if (names.some(n => /@|\d{5,}/.test(n))) return { err: 'Attendee names only: take out emails, phone numbers and student IDs.', focus: 'agm_attendeesText' };
   out.attendees = names.map(n => n.slice(0, 80));
+  // Agenda items: an item needs its title; the motions and the election under a removed (empty) one go to "other".
+  const items = [], newAt = [];
+  for (let k = 0; k < D.items.length; k++) {
+    const it = D.items[k];
+    const agenda = str(it.agenda).replace(/\s+/g, ' ').trim().slice(0, 200), notes = str(it.notes).trim().slice(0, 1000);
+    if (!agenda) {
+      if (notes || D.motions.some(o => o.at === k && str(o.title).trim())) return { err: `Agenda item ${k + 1} needs its title.`, focus: agmFid(`items.${k}.agenda`) };
+      newAt.push(-1); continue;
+    }
+    if (items.some(x => agmKey(x.agenda) === agmKey(agenda))) return { err: `“${agenda}” is on the agenda twice.`, focus: agmFid(`items.${k}.agenda`) };
+    newAt.push(items.length); items.push({ agenda, notes });
+  }
+  if (items.length > AGM_ITEM_MAX) return { err: `Up to ${AGM_ITEM_MAX} agenda items.` };
+  const itemOf = (k) => (k >= 0 && newAt[k] >= 0 ? items[newAt[k]].agenda : '');
   const motions = [];
   for (let i = 0; i < D.motions.length; i++) {
     const o = D.motions[i];
@@ -12064,7 +12248,7 @@ function agmClean(D, m, old) {
     if (!title && n.for == null && n.against == null && n.abstain == null && !o.result) continue;
     if (!title) return { err: `Motion ${i + 1} needs its wording.`, focus: agmFid(`motions.${i}.title`) };
     if ([n.for, n.against, n.abstain].some(Number.isNaN)) return { err: `Motion ${i + 1}: votes must be whole numbers from 0.`, focus: agmFid(`motions.${i}.for`) };
-    const x = { title, for: n.for || 0, against: n.against || 0, abstain: n.abstain || 0, manual: ['passed', 'failed'].includes(o.result) };
+    const x = { title, for: n.for || 0, against: n.against || 0, abstain: n.abstain || 0, manual: ['passed', 'failed'].includes(o.result), agenda: itemOf(o.at) };
     x.result = x.manual ? o.result : agmAutoResult(x);
     motions.push(x);
   }
@@ -12095,7 +12279,7 @@ function agmClean(D, m, old) {
   if (election.length > AGM_MAX.positions) return { err: `Up to ${AGM_MAX.positions} positions.` };
   const q = agmQuorum(m, { activeMembers: out.activeMembers, attended: out.attended, election });
   const t = now();
-  return { data: { ...out, quorumNeed: q.need, quorumMet: q.ok, quorumText: q.text.slice(0, 300), motions, election, notes: str(D.notes).trim().slice(0, 3000),
+  return { data: { ...out, quorumNeed: q.need, quorumMet: q.ok, quorumText: q.text.slice(0, 300), items, motions, election, electionAgenda: itemOf(D.electionAt), notes: str(D.notes).trim().slice(0, 3000),
     createdAt: (old && old.createdAt) || D.createdAt || t, updatedAt: t, lastEditedBy: S.me.uid, lastEditedByName: S.me.name } };
 }
 Object.assign(FORMS, {
@@ -12106,9 +12290,14 @@ Object.assign(FORMS, {
     const old = (S.data.agm || {})[m.id];
     const res = agmClean(D, m, old);
     if (res.err) { formErr(form, res.err); if (res.focus) { const f = document.getElementById(res.focus); if (f) f.focus(); } return; }
+    // A past meeting with no agenda takes the one recorded here, so its page and any minutes follow it too.
+    const addAgenda = m.legacy && !arr(m.agenda).length && res.data.items.length && typeof recCanMeetings === 'function' && recCanMeetings();
     await withBusy(btn, async () => {
       try {
-        await Backend.setDoc(`meetings/${m.id}/agm`, 'record', res.data);
+        if (addAgenda) {
+          await Backend.batch([{ op: 'set', col: `meetings/${m.id}/agm`, id: 'record', data: res.data },
+            { op: 'update', col: 'meetings', id: m.id, data: { agenda: res.data.items.map(it => it.agenda), ...actorStamp() } }]);
+        } else await Backend.setDoc(`meetings/${m.id}/agm`, 'record', res.data);
         S.data.agm = { ...(S.data.agm || {}), [m.id]: res.data };
         S.agmDraft = null; modalCleanup = null; closeModal(); toast(`${agmLabel(m)} record saved`); render();
       } catch (e) { formErr(form, friendlyError(e)); }
@@ -12124,7 +12313,11 @@ Object.assign(ACTS, {
   'agm-add': (d) => {
     const D = S.agmDraft; if (!D) return;
     let focus;
-    if (d.what === 'motion') { if (D.motions.length >= AGM_MAX.motions) return toast(`Up to ${AGM_MAX.motions} motions.`, true); D.motions.push({ title: '', for: '', against: '', abstain: '', result: '' }); focus = agmFid(`motions.${D.motions.length - 1}.title`); }
+    if (d.what === 'motion') {
+      if (D.motions.length >= AGM_MAX.motions) return toast(`Up to ${AGM_MAX.motions} motions.`, true);
+      const at = Number(d.at); D.motions.push(agmBlankMotion(Number.isInteger(at) && at >= 0 && at < D.items.length ? at : -1)); focus = agmFid(`motions.${D.motions.length - 1}.title`);
+    }
+    else if (d.what === 'item') { if (D.items.length >= AGM_ITEM_MAX) return toast(`Up to ${AGM_ITEM_MAX} agenda items.`, true); D.items.push({ agenda: '', notes: '' }); focus = agmFid(`items.${D.items.length - 1}.agenda`); }
     else if (d.what === 'position') { if (D.election.length >= AGM_MAX.positions) return toast(`Up to ${AGM_MAX.positions} positions.`, true); D.election.push({ position: '', decided: '', candidates: [agmBlankCand()] }); focus = agmFid(`election.${D.election.length - 1}.position`); }
     else { const p = D.election[Number(d.i)]; if (!p) return; if (p.candidates.length >= AGM_MAX.cands) return toast(`Up to ${AGM_MAX.cands} candidates.`, true); p.candidates.push(agmBlankCand()); focus = agmFid(`election.${d.i}.candidates.${p.candidates.length - 1}.name`); }
     agmForm(focus);
@@ -12132,9 +12325,25 @@ Object.assign(ACTS, {
   'agm-del': (d) => {
     const D = S.agmDraft; if (!D) return;
     if (d.what === 'motion') D.motions.splice(Number(d.i), 1);
+    else if (d.what === 'item') {   // its motions and the election move to "other", nothing is lost
+      const k = Number(d.i); if (!D.items[k]) return;
+      D.items.splice(k, 1);
+      D.motions.forEach(o => { if (o.at === k) o.at = -1; else if (o.at > k) o.at -= 1; });
+      if (D.electionAt === k) D.electionAt = -1; else if (D.electionAt > k) D.electionAt -= 1;
+    }
     else if (d.what === 'position') D.election.splice(Number(d.i), 1);
     else { const p = D.election[Number(d.i)]; if (p) p.candidates.splice(Number(d.j), 1); }
     agmForm('agm-form');
+  },
+  'agm-paste': () => {
+    const D = S.agmDraft; if (!D) return;
+    const list = agendaFromText(D.pasteText).map(a => a.slice(0, 200)).slice(0, AGM_ITEM_MAX);
+    if (!list.length) { toast('Paste the agenda first, one item per line.', true); const t = $('#agm_pasteText'); if (t) t.focus(); return; }
+    agmUseAgenda(D, list); agmForm(agmFid('items.0.notes'));
+  },
+  'agm-std': () => {
+    const D = S.agmDraft, m = D && meetingById(D.mid); if (!m) return;
+    agmUseAgenda(D, ((MEETING_TYPES[m.meetingType] || {}).agenda || []).slice()); agmForm(agmFid('items.0.notes'));
   },
   'agm-undecide': (d) => { const D = S.agmDraft; const p = D && D.election[Number(d.i)]; if (!p) return; p.decided = ''; const box = $('#agm-elect-' + d.i); if (box) box.innerHTML = agmElectHtml(p, Number(d.i)); },
   'agm-pdf': (d) => {
@@ -12161,6 +12370,11 @@ Object.assign(ACTS, {
     const st = $('#si-start'); if (st && !st.value && agmTermFor(m) !== str((S.data.settings || {}).termLabel)) st.value = m.date;
   },
 });
+function agmUseAgenda(D, list) {
+  D.items = list.map(a => ({ agenda: a, notes: '' })); D.pasteText = '';
+  D.electionAt = D.items.findIndex(it => agmIsElection(it.agenda));
+  D.motions.forEach(o => { o.at = -1; });
+}
 // The term an AGM elects for: the current one if the AGM opened it, else the one after.
 function agmTermFor(m) {
   const s = S.data.settings || {}, cur = termFrom(s.termLabel), start = termStartOf(s.termLabel);
@@ -12174,13 +12388,19 @@ function agmTermFor(m) {
 const AGM_PRINT_CSS = `.ag-head { text-align: center; line-height: 1.4; } .ag-head .club { font-weight: 700; font-size: 11.5pt; }
 h1.t.ag { text-align: center; margin: 4mm 0 6mm; }
 h2.part { margin-top: 5mm; } table.f.ag { margin-bottom: 4mm; } table.f.ag td, table.f.ag th { padding: 3.5pt 5pt; }
-table.f.ag tr { break-inside: avoid; } .ag-names { columns: 2; column-gap: 10mm; font-size: 9.5pt; margin: 0; padding-left: 16pt; }`;
+table.f.ag tr { break-inside: avoid; } .ag-names { columns: 2; column-gap: 10mm; font-size: 9.5pt; margin: 0; padding-left: 16pt; }
+h3.ag-i { font-size: 10.5pt; margin: 4mm 0 1.5mm; break-after: avoid; } .ag-in { margin: 0 0 2mm; } .ag-none { color: #666; font-style: italic; margin: 0 0 2mm; }`;
 function agmPrintHTML(m, r) {
   const q = agmQuorum(m, r), L = m.meetingType === 'egm' ? 'EXTRAORDINARY GENERAL MEETING' : 'ANNUAL GENERAL MEETING';
   const els = arr(r.election).map(p => ({ p, e: agmElect(p) })).filter(x => str(x.p.position).trim());
   const sec = holdersOf('Secretary')[0], adv = str((S.data.settings || {}).advisorName);
   let n = 0;
   const part = (t) => `<h2 class="part">${++n}. ${t}</h2>`;
+  const B = agmByItem(m, r);
+  const motionTable = (list) => `<table class="f ag"><tr><th class="b c" style="width:12mm">No.</th><th class="b">Motion</th><th class="b c" style="width:14mm">For</th><th class="b c" style="width:16mm">Against</th><th class="b c" style="width:16mm">Abstain</th><th class="b c" style="width:22mm">Result</th></tr>
+      ${list.map(({ x, n: k }) => `<tr><td class="c">${k}</td><td>${P(x.title)}</td><td class="c">${num(x.for)}</td><td class="c">${num(x.against)}</td><td class="c">${num(x.abstain)}</td><td class="c b">${AGM_RESULT[agmResult(x)][0]}</td></tr>`).join('')}</table>`;
+  const electTable = () => `<table class="f ag"><tr><th class="b" style="width:34mm">Position</th><th class="b">Candidates (votes)</th><th class="b" style="width:42mm">Elected</th></tr>
+      ${els.map(({ p, e }) => `<tr><td>${P(p.position)}</td><td>${arr(p.candidates).filter(c => str(c.name).trim()).map(c => `${P(c.name)}${e.status === 'unopposed' && str(c.votes) === '' ? '' : ' (' + num(c.votes) + ')'}`).join('<br>')}</td><td class="b">${e.elected ? P(e.elected) + (e.status === 'unopposed' ? '<br><span style="font-weight:400">(unopposed)</span>' : e.status === 'decided' ? '<br><span style="font-weight:400">(tie, decided)</span>' : '') : e.status === 'tie' ? '<span style="font-weight:400">Tie: to be decided</span>' : ''}</td></tr>`).join('')}</table>`;
   const sheet = `<div class="ag-head"><div class="club">${P(CLUB_FULL.toUpperCase())}</div><div>${P(COLLEGE_NAME)}</div></div>
     <h1 class="t ag">RESULTS OF THE ${L}</h1>
     <table class="kv" style="margin-left:0"><tr><td>Meeting</td><td>:</td><td>${P(m.title)}</td></tr><tr><td>Date</td><td>:</td><td>${P(longDate(m.date))}</td></tr>
@@ -12190,10 +12410,11 @@ function agmPrintHTML(m, r) {
       <tr><td>Active members in the club</td><td>${P(r.activeMembers ?? '')}</td></tr><tr><td>Members needed for a quorum</td><td>${P(q.need ?? '')}</td></tr>
       <tr><td class="b">Quorum</td><td class="b">${q.ok === true ? 'Met' : q.ok === false ? 'Not met' : 'Not determined'}</td></tr></table>
     <p style="font-size:9pt">${P(q.text)}</p>
-    ${arr(r.motions).length ? `${part('Motions')}<table class="f ag"><tr><th class="b c" style="width:8mm">No.</th><th class="b">Motion</th><th class="b c" style="width:14mm">For</th><th class="b c" style="width:16mm">Against</th><th class="b c" style="width:16mm">Abstain</th><th class="b c" style="width:22mm">Result</th></tr>
-      ${arr(r.motions).map((x, i) => `<tr><td class="c">${i + 1}</td><td>${P(x.title)}</td><td class="c">${num(x.for)}</td><td class="c">${num(x.against)}</td><td class="c">${num(x.abstain)}</td><td class="c b">${AGM_RESULT[agmResult(x)][0]}</td></tr>`).join('')}</table>` : ''}
-    ${els.length ? `${part('Election of the Executive Committee')}<table class="f ag"><tr><th class="b" style="width:34mm">Position</th><th class="b">Candidates (votes)</th><th class="b" style="width:42mm">Elected</th></tr>
-      ${els.map(({ p, e }) => `<tr><td>${P(p.position)}</td><td>${arr(p.candidates).filter(c => str(c.name).trim()).map(c => `${P(c.name)}${e.status === 'unopposed' && str(c.votes) === '' ? '' : ' (' + num(c.votes) + ')'}`).join('<br>')}</td><td class="b">${e.elected ? P(e.elected) + (e.status === 'unopposed' ? '<br><span style="font-weight:400">(unopposed)</span>' : e.status === 'decided' ? '<br><span style="font-weight:400">(tie, decided)</span>' : '') : e.status === 'tie' ? '<span style="font-weight:400">Tie: to be decided</span>' : ''}</td></tr>`).join('')}</table>` : ''}
+    ${B.items.length ? `${part('Agenda')}${B.items.map((it, k) => `<h3 class="ag-i">${n}.${k + 1} ${P(it.agenda)}</h3>
+      ${str(it.notes).trim() ? `<p class="pre ag-in">${PM(it.notes)}</p>` : ''}${it.motions.length ? motionTable(it.motions) : ''}${it.election && els.length ? electTable() : ''}
+      ${!str(it.notes).trim() && !it.motions.length && !(it.election && els.length) ? '<p class="ag-none">Nothing recorded.</p>' : ''}`).join('')}` : ''}
+    ${B.other.length ? `${part(B.items.length ? 'Other motions' : 'Motions')}${motionTable(B.other)}` : ''}
+    ${els.length && !B.electionPlaced ? `${part('Election of the Executive Committee')}${electTable()}` : ''}
     ${str(r.notes).trim() ? `${part('Notes')}<p class="pre">${PM(r.notes)}</p>` : ''}
     <div class="signs"><div><b>Prepared by:</b><div class="line"></div>${sec ? P(sec.name) : '(Name)'}<br>Secretary of ${P(CLUB_FULL)}<br>Date:</div>
       <div><b>Verified by:</b><div class="line"></div>${adv ? P(adv) : '(Name)'}<br>Advisor of ${P(CLUB_FULL)}<br>Date:</div></div>`;
@@ -12209,7 +12430,9 @@ HOOKS.seed.push((ctx) => {
   const adv = DEMO_ADMINS[0];
   const links = get('settings', 'links') || {};
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(links.termStart || '')) ? links.termStart : addDays(T, -200);
-  put('meetings', 'mt-agm', { title: 'Annual General Meeting 2025', meetingType: 'agm', date, time: '14:00', endTime: '16:30', venue: 'Auditorium', agenda: [], activityId: '',
+  const agenda = ['President’s address', 'Confirmation of the Annual General Meeting 2024 minutes', 'Annual report by the Secretary', 'Statement of accounts by the Treasurer',
+    'Election of the Executive Committee 2025-2026', 'Appointment of the auditor', 'Any other matters'];
+  put('meetings', 'mt-agm', { title: 'Annual General Meeting 2025', meetingType: 'agm', date, time: '14:00', endTime: '16:30', venue: 'Auditorium', agenda, activityId: '',
     noticeWriters: [], minuteWriters: [], status: 'held', legacy: true,
     links: { notice: 'https://drive.google.com/file/d/example-agm-notice/view', minutes: 'https://drive.google.com/file/d/example-agm-minutes/view' },
     initiatedBy: { uid: adv.uid, name: adv.name, role: 'Advisor' }, createdAt: t - 4 * D, updatedAt: t - 4 * D, lastEditedBy: adv.uid, lastEditedByName: adv.name });
@@ -12223,11 +12446,20 @@ HOOKS.seed.push((ctx) => {
     pos('Publicity Exco', [win('Publicity Exco', null)]), pos('Multimedia Exco', [win('Multimedia Exco', 20), lose('Priya Menon', 19)]), pos('Event Coordinator Exco', [win('Event Coordinator Exco', null)]),
   ];
   const motions = [
-    { title: 'To confirm the minutes of the Annual General Meeting 2024', for: 37, against: 0, abstain: 2, result: 'passed', manual: false },
-    { title: 'To adopt the audited statement of accounts 2024-2025', for: 35, against: 1, abstain: 3, result: 'passed', manual: false },
-    { title: 'To raise the membership fee to RM 15', for: 11, against: 24, abstain: 4, result: 'failed', manual: false },
+    { title: 'To confirm the minutes of the Annual General Meeting 2024', for: 37, against: 0, abstain: 2, result: 'passed', manual: false, agenda: agenda[1] },
+    { title: 'To adopt the audited statement of accounts 2024-2025', for: 35, against: 1, abstain: 3, result: 'passed', manual: false, agenda: agenda[3] },
+    { title: 'To raise the membership fee to RM 15', for: 11, against: 24, abstain: 4, result: 'failed', manual: false, agenda: agenda[6] },
   ];
-  const rec = { registered: 46, attended: 39, activeMembers: 72, attendees: [], motions, election, notes: 'Auditor appointed: Lim Mei Ling (Accounting Club). Any others: members asked for more open mic nights.',
+  const items = [
+    { agenda: agenda[0], notes: 'The President thanked the members and looked back on the year’s six events.' },
+    { agenda: agenda[1], notes: '' },
+    { agenda: agenda[2], notes: 'The Secretary presented the annual report; members accepted it.' },
+    { agenda: agenda[3], notes: 'The Treasurer presented the audited accounts: a surplus of RM 412.' },
+    { agenda: agenda[4], notes: 'Nominations read out; voting by ballot, position by position.' },
+    { agenda: agenda[5], notes: 'Lim Mei Ling (Accounting Club) appointed as auditor.' },
+    { agenda: agenda[6], notes: 'Members asked for more open mic nights.' },
+  ];
+  const rec = { registered: 46, attended: 39, activeMembers: 72, attendees: [], items, motions, election, electionAgenda: agenda[4], notes: '',
     createdAt: t - 4 * D, updatedAt: t - 4 * D, lastEditedBy: adv.uid, lastEditedByName: adv.name };
   const q = agmQuorum({ meetingType: 'agm' }, rec);
   put('meetings/mt-agm/agm', 'record', { ...rec, quorumNeed: q.need, quorumMet: q.ok, quorumText: q.text });
