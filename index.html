@@ -1192,6 +1192,38 @@ section > .agm-election{border:0;padding:0;background:none}
   .vmap-info{padding:12px 14px}
 }
 
+/* ---- street map (n2-clubmap.js): MapLibre markers, route, place search, campus location ---- */
+.vmap .maplibregl-map{font:inherit}
+.vmap > .vmap-canvas,.vmap .vmap-canvas.maplibregl-map{position:absolute;inset:0;width:100%;height:100%}
+.vmap-mk{display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.vmap-mk.still{pointer-events:none}
+.vmap-mk .vmap-pin{position:relative;left:auto;top:auto;transform:none}
+.vmap-pin.site .vmap-dot{background:#17151F}
+.vmap-pin.site .vmap-lbl{background:#17151F;color:#fff}
+.vmap-pin.start .vmap-dot{background:#2E9E6A}
+.vmap-pin.start .vmap-lbl{background:#2E9E6A;color:#fff}
+.vmap-pin.faint.site{opacity:.6}
+.vmap-route{height:340px;margin-top:12px}
+.vmap-route-body .vmap-route{border-radius:12px}
+.vmap-route-sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.vmap-route-sum > b{font-family:var(--font-display);font-size:24px;line-height:1}
+.vmap-route-foot{margin:10px 0 0}
+.vmap-sk-route{stroke:#5B3FD9;stroke-width:5;stroke-dasharray:10 8;stroke-linecap:round;fill:none}
+.vmap-search{display:flex;gap:8px;margin-bottom:8px}
+.vmap-search .input{flex:1;min-width:0}
+.vmap-results{margin-bottom:8px}
+.vmap-results:empty{display:none}
+.vmap-res-list{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.vmap-res{width:100%;text-align:left;background:var(--surface);border:0;border-top:1px solid var(--line);font:inherit;cursor:pointer;display:flex;gap:10px;align-items:center;padding:8px 12px}
+.vmap-res:first-child{border-top:0}
+.vmap-res:hover{background:var(--surface-2)}
+.vmap-res .li-title,.vmap-res .li-sub{display:block;white-space:normal;overflow-wrap:anywhere}
+.ven-site-row{display:flex;gap:10px;align-items:center}
+@media (max-width:560px){
+  .vmap-route{height:280px}
+  .vmap-search{flex-wrap:wrap}
+}
+
 /* ---- campus map (n3-campusmap.js): the college's own map picture with venue pins ---- */
 .cmap{position:relative;--mh:460px;background:var(--surface-2);min-width:0}
 .cmap-scroll{overflow:auto;max-height:var(--mh);overscroll-behavior:contain}
@@ -1405,7 +1437,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '5 Nov 2026 · 1';
+const HUB_VERSION = '5 Nov 2026 · 2';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -12631,12 +12663,14 @@ Object.assign(ACTS, {
 /* =====================================================================
    VENUES & MAPS (module "ven")
    The Advisor keeps a list of venues (campus rooms and outside places) with
-   map pins. Planners pick a venue in the idea, event-details and meeting
-   forms; event and meeting pages then show the map with Google Maps buttons.
+   map pins, and the campus location. Planners pick a venue in the idea, event-details
+   and meeting forms; event and meeting pages then show the map (free OpenStreetMap
+   maps, n2-clubmap.js) with Route, Google Maps and Waze.
    Data: settings/venues = { venues: [{ id, name, kind, place, address, lat?, lng?, tips, capacity?, cm?, cx?, cy? }],
-                             updatedAt, updatedBy, updatedByName }   (staff read, Advisors write)
-         settings/maps   = { key, updatedAt, updatedBy, updatedByName } (Maps Embed API key)
+                             campus?: { lat, lng, label }, updatedAt, updatedBy, updatedByName }   (staff read, Advisors write)
+         campus: where the college is; campus rooms without a pin of their own get their route there.
          cm, cx, cy: the venue's place on a campus map picture (n3-campusmap.js), 0–1 across and down.
+         settings/maps   = { key, … } the Google Maps key of earlier versions: no longer used (Club settings can remove it).
    Rules: src/rules/68-venues.rules.
    ===================================================================== */
 const VEN_MAX = 150;
@@ -12663,22 +12697,41 @@ const venSort = (a, b) => (a.kind === 'outside') - (b.kind === 'outside') || str
 function venFind(text) { const k = venNorm(text); return k ? venList().find(v => venNorm(v.name) === k) || null : null; }
 const venHasPin = (v) => typeof v.lat === 'number' && typeof v.lng === 'number' && Number.isFinite(v.lat) && Number.isFinite(v.lng);
 const venCampusPin = (v) => (typeof cmapPinOf === 'function' ? cmapPinOf(v) : null);
-// Google Maps buttons only when Google can find the place: a pin or an address (or no campus place either, as before).
-const venGoogleOk = (v) => venHasPin(v) || !!str(v.address).trim() || !venCampusPin(v);
-const venQuery = (v) => venHasPin(v) ? `${v.lat},${v.lng}` : (str(v.address).trim() || str(v.name).trim());
+// The campus location (settings/venues.campus), or null.
+function venCampusSite() {
+  const c = (S.data.venues || {}).campus;
+  return c && typeof c === 'object' && venHasPin(c) ? { lat: c.lat, lng: c.lng, label: str(c.label).trim() || 'Campus' } : null;
+}
+// Where a venue's route and map pin are: its own pin, else (a campus room) the campus location, else null (address only).
+function venTarget(v) {
+  if (!v) return null;
+  if (venHasPin(v)) return { lat: v.lat, lng: v.lng, label: str(v.name), site: false };
+  const c = v.kind !== 'outside' ? venCampusSite() : null;
+  return c ? { ...c, site: true } : null;
+}
+// Something a map app can find: a pin, the campus, or an address (or neither, for a room only on the campus picture).
+const venGoogleOk = (v) => !!venTarget(v) || !!str(v.address).trim() || !venCampusPin(v);
+const venQuery = (v) => { const t = venTarget(v); return t ? `${t.lat},${t.lng}` : (str(v.address).trim() || str(v.name).trim()); };
 const venSearchUrl = (q) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 const venDirUrl = (q) => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q);
-const venEmbedUrl = (q, key) => `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&zoom=17`;
+// The Google Maps key of earlier versions (settings/maps): kept only so Club settings can remove it.
 function venMapsKey() { const k = str((S.data.maps || {}).key).trim(); return VEN_KEY_RE.test(k) ? k : ''; }
-// Real maps only on the live Hub. Demo mode shows a placeholder box so nothing is fetched from Google.
+// Real maps only on the live Hub. Demo mode draws a sketch so nothing is fetched from any map service.
 function venLive() { return Backend.mode !== 'demo'; }
 // How many activities and meetings use this venue (by name).
 function venUses(name) {
   const k = venNorm(name);
   return S.data.activities.filter(a => venNorm(a.venue || a.proposedVenue) === k).length + S.data.meetings.filter(m => venNorm(m.venue) === k).length;
 }
-async function venSave(list) {
-  await Backend.setDoc('settings', 'venues', { venues: list, updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name });
+// settings/venues as written: the list, and the campus location kept as it is unless given.
+function venDocData(list, campus) {
+  const c = campus === undefined ? (S.data.venues || {}).campus : campus;
+  const d = { venues: list, updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name };
+  if (c && venHasPin(c)) d.campus = { lat: c.lat, lng: c.lng, label: str(c.label).trim().slice(0, 120) || 'Campus' };
+  return d;
+}
+async function venSave(list, campus) {
+  await Backend.setDoc('settings', 'venues', venDocData(list, campus));
 }
 
 /* ---------------- reading a Google Maps link or coordinates ----------------
@@ -12728,7 +12781,7 @@ function venPinHintHtml(r) {
   if (r.kind === 'pin') return `${ic('check', 13)} Pin found: <span class="mono">${esc(r.lat)}, ${esc(r.lng)}</span> · <a class="ext-link" href="${esc(venSearchUrl(r.lat + ',' + r.lng))}" target="_blank" rel="noopener noreferrer">Check on Google Maps</a>`;
   if (r.kind === 'name') return `No pin in this link, only the place name “${esc(r.text)}”. It is used as the address unless you type one. For an exact pin, right-click the spot in Google Maps and copy the coordinates.`;
   if (r.kind === 'error') return esc(VEN_PIN_ERR[r.code] || VEN_PIN_ERR.text);
-  return 'Open the place in Google Maps and paste the link from the address bar, or type coordinates such as 5.2765, 100.4321. Leave it empty to use the address.';
+  return 'Tap the map below, drag the pin, or search for the place. You can also paste a Google Maps link or type coordinates such as 5.2765, 100.4321. Leave it empty to use the address (a campus room without a pin uses the campus location).';
 }
 function venPinHint(input) {
   const h = document.getElementById('vn-pin-hint');
@@ -12772,37 +12825,31 @@ document.addEventListener('input', (e) => {
 /* ---------------- map cards on events and meetings ---------------- */
 const venExtBtn = (href, label, icon, cls = 'btn-ghost') => `<a class="btn ${cls} btn-sm" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${ic(icon, 14)} ${label}</a>`;
 function venMapBox(v) {
-  const q = venQuery(v);
-  const club = typeof vmapCardBox === 'function' ? vmapCardBox(v) : null;   // the club map (n2-clubmap.js) when it can
-  if (club) return club;
-  if (!venLive()) {
-    return `<div class="ven-map ven-ph" role="img" aria-label="${esc('Map placeholder for ' + v.name)}"><div>${ic('pin', 22)}<b>Map preview</b><span class="small">Demo mode: no map is loaded here.<br>${venHasPin(v) ? 'Pin ' + esc(v.lat + ', ' + v.lng) : 'Address: ' + esc(q)}</span></div></div>`;
+  const box = typeof vmapCardBox === 'function' ? vmapCardBox(v) : null;   // the campus picture, or the map (n2-clubmap.js)
+  if (box) return box;
+  if (!venLive() && str(v.address).trim()) {
+    return `<div class="ven-map ven-ph" role="img" aria-label="${esc('Map placeholder for ' + v.name)}"><div>${ic('pin', 22)}<b>Map preview</b><span class="small">Demo mode: no map is loaded here.<br>Address: ${esc(v.address)}</span></div></div>`;
   }
-  const key = venMapsKey();
-  if (!key) return '';
-  const src = venEmbedUrl(q, key);
-  // The iframe itself is added after each render (see the render wrapper below) so it isn't reloaded on every live update.
-  return `<div class="ven-map" data-ven-host data-ven-key="${esc(src)}" data-ven-src="${esc(src)}" data-ven-title="${esc('Map of ' + v.name)}"></div>`;
+  return '';
 }
 function venPlaceCard(v, label) {
-  const q = venQuery(v);
   const map = venMapBox(v);
-  const cp = venCampusPin(v), google = venGoogleOk(v);
-  const keyHint = !cp && venLive() && !venMapsKey() && isAdmin()
-    ? `<p class="small muted">Add a Google Maps key in <button class="link-btn" data-act="nav" data-view="settings">Club settings</button> to show the map here.</p>` : '';
+  const cp = venCampusPin(v), t = venTarget(v);
+  const keyHint = !t && !cp && isAdmin()
+    ? `<p class="small muted">No map pin yet${v.address ? ': Route finds it from the address' : ''}. <button class="link-btn" data-act="ven-edit" data-id="${esc(v.id)}">Edit the venue</button> to place it${v.kind !== 'outside' && !venCampusSite() ? ', or set the campus location on the Venues page' : ''}.</p>` : '';
   const meta = [
     v.place ? `<dt>${ic('pin', 15)} Where</dt><dd>${esc(v.place)}</dd>` : '',
     v.address ? `<dt>${ic('ven-map', 15)} Address</dt><dd>${esc(v.address)}</dd>` : '',
     v.capacity ? `<dt>${ic('users', 15)} Capacity</dt><dd>Up to ${esc(v.capacity)} people</dd>` : '',
   ].join('');
-  const where = cp ? ` · on ${esc(cmapMapLabel(cp.m))}` : venHasPin(v) ? '' : ' · map found by address';
-  const btns = (google ? venExtBtn(venSearchUrl(q), 'Open in Google Maps', 'external') + venExtBtn(venDirUrl(q), 'Directions', 'ven-dir', 'btn-primary') : '')
-    + (cp ? `<button class="btn ${google ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="cmap-full" data-id="${esc(cp.m.id)}" data-v="${esc(v.id)}">${ic('cmap-full', 14)} Campus map full size</button>` : '');
+  const where = cp ? ` · on ${esc(cmapMapLabel(cp.m))}` : t && t.site ? ' · route to the campus' : venHasPin(v) ? '' : v.address ? ' · found by address' : '';
+  const go = typeof vmapGoBtns === 'function' ? vmapGoBtns(v) : '';
+  const btns = go + (cp ? `<button class="btn ${go ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="cmap-full" data-id="${esc(cp.m.id)}" data-v="${esc(v.id)}">${ic('cmap-full', 14)} Campus map full size</button>` : '');
   return `<div class="card ven-card" data-ven-card="${esc(v.id)}"><div class="card-head"><div><h3>${esc(label)}: ${esc(v.name)}</h3><div class="sub">${esc(VEN_KINDS[v.kind] || VEN_KINDS.campus)}${where}</div></div></div>
     <div class="card-body ${map ? 'ven-body' : ''}">${map}<div class="ven-info">
       ${meta ? `<dl class="detail-meta">${meta}</dl>` : ''}
       ${v.tips ? `<div class="notice">${ic('info', 17)}<div><b>Tip:</b> ${esc(v.tips)}</div></div>` : ''}
-      <div class="ven-btns">${btns}</div>
+      ${btns ? `<div class="ven-btns">${btns}</div>` : ''}
       ${keyHint}
     </div></div></div>`;
 }
@@ -12833,45 +12880,11 @@ HOOKS.actCards.push((a, tab) => {
 });
 HOOKS.meetingCards.push((m) => m.status === 'cancelled' || m.legacy ? '' : venCard(m.venue));   // no directions for past records
 
-/* Keep embedded maps alive across re-renders. The whole page is rebuilt on every live update
-   (e.g. while someone's minutes autosave), which would reload each map and make it flicker.
-   Before a render, the map iframes are parked in a hidden holder with Element.moveBefore (which
-   keeps them loaded, Chrome/Edge 133+); afterwards they move into the new card. Browsers without
-   moveBefore simply load the map again. This wraps render() because no hook runs before it. */
-const venMoveOk = typeof Element !== 'undefined' && typeof Element.prototype.moveBefore === 'function';
-function venParkMaps() {
-  if (!venMoveOk) return null;
-  const frames = document.querySelectorAll('#app iframe[data-ven-key]');
-  if (!frames.length) return null;
-  let park = document.getElementById('ven-park');
-  if (!park) { park = document.createElement('div'); park.id = 'ven-park'; park.className = 'ven-park'; park.setAttribute('aria-hidden', 'true'); document.body.appendChild(park); }
-  const parked = new Map();
-  frames.forEach(f => { try { park.moveBefore(f, null); if (!parked.has(f.dataset.venKey)) parked.set(f.dataset.venKey, f); } catch (_) { /* reloads instead */ } });
-  return parked;
-}
-function venMountMaps(parked) {
-  document.querySelectorAll('#app [data-ven-host]').forEach(host => {
-    if (host.querySelector('iframe')) return;
-    const key = host.dataset.venKey;
-    const old = parked && parked.get(key);
-    if (old) { parked.delete(key); try { host.moveBefore(old, null); return; } catch (_) { old.remove(); } }
-    const f = document.createElement('iframe');
-    f.setAttribute('title', host.dataset.venTitle || 'Map');
-    f.setAttribute('loading', 'lazy');
-    f.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
-    f.setAttribute('allowfullscreen', '');
-    f.dataset.venKey = key;
-    f.setAttribute('src', host.dataset.venSrc);
-    host.appendChild(f);
-  });
-  if (parked) parked.forEach(f => f.remove());
-}
+// After every render, put the maps back into their places (n2-clubmap.js keeps them, so they aren't reloaded).
+// This wraps render() because the maps must also follow re-renders of pages with no hook of their own.
 const venRenderBase = render;
 render = function venRender(...args) {
-  let parked = null;
-  try { parked = venParkMaps(); } catch (_) { parked = null; }
   const out = venRenderBase.apply(this, args);
-  try { venMountMaps(parked); } catch (e) { console.error('venue maps', e); }
   try { if (typeof vmapMountAll === 'function') vmapMountAll(); } catch (e) { console.error('club map', e); }
   return out;
 };
@@ -12881,12 +12894,12 @@ function venRow(v, admin) {
   const uses = venUses(v.name);
   const cp = venCampusPin(v);
   const sub = [v.place, v.address && v.address !== v.place ? v.address : '', v.capacity ? `up to ${v.capacity} people` : '',
-    cp ? 'on ' + cmapMapLabel(cp.m) : venHasPin(v) ? '' : 'no pin, the map uses the address'].filter(Boolean).join(' · ');
+    cp ? 'on ' + cmapMapLabel(cp.m) : venHasPin(v) ? '' : venTarget(v) ? 'route to the campus location' : v.address ? 'no pin, found by address' : 'no pin yet'].filter(Boolean).join(' · ');
   return `<div class="li ven-li" data-ven-id="${esc(v.id)}"><span class="role-ic">${ic(v.kind === 'outside' ? 'ven-map' : 'pin', 16)}</span>
     <div class="li-main"><div class="li-title">${esc(v.name)}</div>${sub ? `<div class="li-sub">${esc(sub)}</div>` : ''}${v.tips ? `<div class="ven-tips small">${ic('info', 13)}<span>${esc(v.tips)}</span></div>` : ''}</div>
     <div class="li-side">${uses ? `<span class="chip plain" title="Activities and meetings with this venue">Used by ${uses}</span>` : ''}
       ${cp || (venHasPin(v) && !(v.kind !== 'outside' && typeof cmapActive === 'function' && cmapActive())) ? `<button class="btn btn-ghost btn-sm" data-act="vmap-focus" data-id="${esc(v.id)}" aria-label="${esc('Show ' + v.name + ' on the club map')}">${ic('pin', 14)} Show</button>` : ''}
-      ${venGoogleOk(v) ? `<a class="btn btn-ghost btn-sm" href="${esc(venSearchUrl(venQuery(v)))}" target="_blank" rel="noopener noreferrer" aria-label="${esc('Open ' + v.name + ' in Google Maps')}">${ic('external', 14)} Google Maps</a>` : ''}
+      ${venTarget(v) || str(v.address).trim() ? `<button class="btn btn-ghost btn-sm" data-act="vmap-route" data-id="${esc(v.id)}" aria-label="${esc('Route to ' + v.name)}">${ic('ven-dir', 14)} Route</button>` : ''}
       ${admin ? `<span class="row-btns"><button class="btn btn-ghost btn-icon btn-sm" data-act="ven-edit" data-id="${esc(v.id)}" aria-label="${esc('Edit ' + v.name)}">${ic('edit', 15)}</button><button class="btn btn-ghost btn-icon btn-sm" data-act="ven-del" data-id="${esc(v.id)}" aria-label="${esc('Remove ' + v.name)}">${ic('trash', 15)}</button></span>` : ''}</div></div>`;
 }
 function renderVenues() {
@@ -12894,21 +12907,21 @@ function renderVenues() {
   const list = venList().slice().sort(venSort);
   const doc = S.data.venues || {};
   const head = pageHead('Venues', admin
-    ? 'Campus rooms and outside places the club uses. Planners pick these when they set a venue, and events and meetings there show the map and directions.'
-    : 'Places the club uses. Pick one when you set a venue, and the event or meeting page shows the map and directions.',
+    ? 'Campus rooms and outside places the club uses. Planners pick these when they set a venue, and events and meetings there show the map and the route.'
+    : 'Places the club uses. Pick one when you set a venue, and the event or meeting page shows the map and the route.',
     admin ? `<button class="btn btn-primary" data-act="ven-add">${ic('plus', 16)} Add venue</button>` : '');
   let status = '';
-  if (admin && !venLive()) status = `<div class="notice info">${ic('info', 17)}<div>Demo mode: ${typeof cmapActive === 'function' && cmapActive() ? 'the campus maps are made-up pictures, the Google map is a sketch' : 'the club map is a sketch of the same pins'}, and nothing is loaded from Google.</div></div>`;
-  else if (admin && !venMapsKey()) status = `<div class="notice">${ic('info', 17)}<div><b>Maps aren’t shown yet.</b> Add a Google Maps key in <button class="link-btn" data-act="nav" data-view="settings">Club settings</button>. Until then, events show the Google Maps buttons only.</div></div>`;
+  if (admin && !venLive()) status = `<div class="notice info">${ic('info', 17)}<div>Demo mode: ${typeof cmapActive === 'function' && cmapActive() ? 'the campus maps are made-up pictures, the street map is a sketch' : 'the club map is a sketch of the same pins'}, and no map or route service is contacted.</div></div>`;
   if (!S.loaded.venues) return head + `<div class="card">${emptyState('pin', 'Loading venues…')}</div>`;
   const section = (kind, title) => {
     const rows = list.filter(v => (v.kind === 'outside' ? 'outside' : 'campus') === kind);
     return rows.length ? `<div class="section-title">${title} <span class="count-pill">${rows.length}</span></div><div class="card"><div class="list">${rows.map(v => venRow(v, admin)).join('')}</div></div>` : '';
   };
   const body = list.length ? section('campus', 'On campus') + section('outside', 'Outside places')
-    : `<div class="card">${emptyState('pin', 'No venues yet', admin ? 'Press Add venue and paste a Google Maps link for each room or place the club uses.' : 'The Advisor hasn’t added any venues yet.')}</div>`;
+    : `<div class="card">${emptyState('pin', 'No venues yet', admin ? 'Set the campus location, then press Add venue for each room or place the club uses.' : 'The Advisor hasn’t added any venues yet.')}</div>`;
   const cmaps = typeof cmapManageCard === 'function' ? cmapManageCard() : '';
-  return head + `${status ? `<div style="margin-bottom:16px">${status}</div>` : ''}${list.length && typeof vmapClubCard === 'function' ? `<div style="margin-bottom:6px">${vmapClubCard()}</div>` : ''}${cmaps ? `<div style="margin:16px 0 6px">${cmaps}</div>` : ''}${body}
+  const site = admin || venCampusSite() ? venSiteCard(admin) : '';
+  return head + `${status ? `<div style="margin-bottom:16px">${status}</div>` : ''}${list.length && typeof vmapClubCard === 'function' ? `<div style="margin-bottom:6px">${vmapClubCard()}</div>` : ''}${site ? `<div style="margin:16px 0 6px">${site}</div>` : ''}${cmaps ? `<div style="margin:16px 0 6px">${cmaps}</div>` : ''}${body}
     ${doc.updatedByName ? `<p class="small muted" style="margin-top:12px">Last changed by ${esc(doc.updatedByName)}, ${esc(fmtStamp(doc.updatedAt))}. ${list.length} of ${VEN_MAX} venues.</p>` : ''}`;
 }
 HOOKS.views.venues = { title: 'Venues', render: renderVenues, crew: false };
@@ -12921,8 +12934,8 @@ function venOpenForm(v, preset = {}) {
   const x = v || { name: preset.name || '', kind: 'campus', place: '', address: '', tips: '', capacity: '' };
   const pin = v && venHasPin(v) ? `${v.lat}, ${v.lng}` : '';
   const uses = v ? venUses(v.name) : 0;
-  // With a campus map, a campus room is placed on that picture; the Google map to place a pin is for outside places
-  // (drawn when the kind changes to Outside, so Google isn't loaded for a room).
+  // With a campus map, a campus room is placed on that picture; the street map to place a pin is for outside places
+  // (drawn when the kind changes to Outside).
   const campus = typeof cmapActive === 'function' && cmapActive(), kindNow = x.kind === 'outside' ? 'outside' : 'campus';
   const gpick = typeof vmapPickerHtml !== 'function' ? null : campus && kindNow === 'campus' ? '' : vmapPickerHtml(v);
   openModal(`${modalHead(v ? 'Edit venue' : 'Add a venue')}
@@ -12932,8 +12945,8 @@ function venOpenForm(v, preset = {}) {
       <div class="field"><label for="vn-cap">Capacity</label><input class="input" id="vn-cap" name="capacity" type="number" min="1" max="100000" step="1" inputmode="numeric" value="${esc(x.capacity || '')}" placeholder="Optional"></div>
       <div class="field full"><label for="vn-place">Building and room, or area</label><input class="input" id="vn-place" name="place" maxlength="120" value="${esc(x.place)}" placeholder="e.g. Block B, level 2"></div>
       ${campus ? cmapPickerField(v, kindNow) : ''}
-      <div class="field full"><label for="vn-pin">${campus ? 'Google Maps pin' : 'Map pin'}</label><input class="input mono" id="vn-pin" name="pin" maxlength="2000" autocomplete="off" spellcheck="false" value="${esc(pin)}" placeholder="Click the map below, paste a Google Maps link, or type 5.2765, 100.4321"><span class="help" id="vn-pin-hint" aria-live="polite">${venPinHintHtml(venParsePin(pin))}</span></div>
-      ${gpick !== null ? `<div class="field full" data-gpick-field${gpick ? '' : ' hidden'}><span class="label">Place the pin</span><div data-gpick>${gpick}</div><span class="help">Click where the venue is; click again to move the pin. The other venues are shown faintly.</span></div>` : ''}
+      <div class="field full"><label for="vn-pin">Map pin${campus ? ' (street map)' : ''}</label><input class="input mono" id="vn-pin" name="pin" maxlength="2000" autocomplete="off" spellcheck="false" value="${esc(pin)}" placeholder="Tap the map below, search, or paste a Google Maps link or 5.2765, 100.4321"><span class="help" id="vn-pin-hint" aria-live="polite">${venPinHintHtml(venParsePin(pin))}</span></div>
+      ${gpick !== null ? `<div class="field full" data-gpick-field${gpick ? '' : ' hidden'}><span class="label">Place the pin</span>${typeof vmapSearchHtml === 'function' ? vmapSearchHtml('vn-pin') : ''}<div data-gpick>${gpick}</div><span class="help">Tap where the venue is, or drag the pin. The other venues${venCampusSite() ? ' and the campus' : ''} are shown faintly.</span></div>` : ''}
       <div class="field full"><label for="vn-addr">Address</label><input class="input" id="vn-addr" name="address" maxlength="200" value="${esc(x.address)}" placeholder="Street address"><span class="help">Used for the map when there’s no pin.</span></div>
       <div class="field full"><label for="vn-tips">Tips for planners</label><textarea class="input" id="vn-tips" name="tips" maxlength="300" rows="3" placeholder="e.g. Switch the alarm off a day before">${esc(x.tips)}</textarea><span class="help">Shown under the venue field and on event and meeting pages.</span></div>
       ${uses ? `<div class="notice info full">${ic('info', 17)}<div>${uses === 1 ? 'One activity or meeting uses' : uses + ' activities and meetings use'} this venue. They match it by name, so a new name only applies to the ones you change.</div></div>` : ''}
@@ -12965,10 +12978,11 @@ Object.assign(FORMS, {
     if (pin.kind === 'error') return formErr(form, VEN_PIN_ERR[pin.code] || VEN_PIN_ERR.text);
     if (!address && pin.kind === 'name') address = pin.text;
     const cpin = typeof cmapFormPin === 'function' ? cmapFormPin(fd, kind) : null;
-    if (pin.kind !== 'pin' && !address && !cpin) {
+    if (pin.kind !== 'pin' && !address && !cpin && !(kind === 'campus' && venCampusSite())) {
       return formErr(form, kind === 'campus' && typeof cmapActive === 'function' && cmapActive()
-        ? 'Click where it is on the campus map, or add a Google Maps pin or an address.'
-        : 'Add a map pin (a Google Maps link or coordinates) or an address, so the map knows where to look.');
+        ? 'Click where it is on the campus map, or place a map pin or add an address.'
+        : kind === 'campus' ? 'Place its pin on the map or add an address, or set the campus location on the Venues page first.'
+        : 'Place its pin on the map (tap the map or search), or add an address, so the map knows where to look.');
     }
     const v = { id: id || rid(), name, kind, place, address, tips };
     if (pin.kind === 'pin') { v.lat = pin.lat; v.lng = pin.lng; }
@@ -13001,50 +13015,72 @@ Object.assign(ACTS, {
   },
 });
 
-/* ---------------- Club settings: Google Maps key (Advisor) ---------------- */
+/* ---------------- the campus location (Advisor): where every campus room's route goes ---------------- */
+function venSiteCard(admin) {
+  const c = venCampusSite();
+  const body = c
+    ? `<div class="card-body ven-site-body"><div class="ven-site-row"><span class="role-ic">${ic('grad', 16)}</span><div style="min-width:0"><b>${esc(c.label)}</b><div class="small muted mono">${esc(c.lat)}, ${esc(c.lng)}</div></div></div>
+        <p class="small muted" style="margin:8px 0 0">Campus rooms without a map pin of their own get their map and Route here, so you don’t need a pin for every room.</p>
+        <div class="ven-btns" style="margin-top:10px">${typeof vmapRouteOpen === 'function' ? `<button class="btn btn-ghost btn-sm" data-act="ven-site-route">${ic('ven-dir', 14)} Route</button>` : ''}${admin ? `<button class="btn btn-ghost btn-sm" data-act="ven-site-edit">${ic('edit', 14)} Change</button>` : ''}</div></div>`
+    : `<div class="card-body"><p class="small" style="margin:0 0 10px;color:var(--ink-2)">Set where the college is once: tap the map or search for it. Every campus room then gets a map and a <b>Route</b> to the campus, with Google Maps and Waze, without a pin of its own.</p>
+        <button class="btn btn-primary btn-sm" data-act="ven-site-edit">${ic('pin', 14)} Set the campus location</button></div>`;
+  return `<div class="card" data-ven-site><div class="card-head"><div><h3>Campus location</h3><div class="sub">Where the route to a campus room goes</div></div></div>${body}</div>`;
+}
+function venSiteForm() {
+  if (!isAdmin()) return toast('Only an Advisor can set the campus location.', true);
+  const c = venCampusSite();
+  const pin = c ? `${c.lat}, ${c.lng}` : '';
+  openModal(`${modalHead(c ? 'Change the campus location' : 'Set the campus location')}
+    <form data-form="ven-site" novalidate><div class="modal-body"><div class="form-grid">
+      <div class="field full"><label for="vs-label">Name</label><input class="input" id="vs-label" name="label" maxlength="120" value="${esc(c ? c.label : (typeof COLLEGE_NAME !== 'undefined' ? COLLEGE_NAME : 'Campus'))}" placeholder="e.g. ViTrox College, main entrance"></div>
+      <div class="field full"><span class="label">Place the pin</span>${typeof vmapSearchHtml === 'function' ? vmapSearchHtml('vs-pin') : ''}${typeof vmapPickerHtml === 'function' ? vmapPickerHtml(null, { inputId: 'vs-pin', cur: c ? { lat: c.lat, lng: c.lng } : null, name: c ? c.label : '' }) : ''}
+        <span class="help">Tap the main entrance or the car park visitors use, or drag the pin. Routes end here.</span></div>
+      <div class="field full"><label for="vs-pin">Pin</label><input class="input mono" id="vs-pin" name="pin" maxlength="2000" autocomplete="off" spellcheck="false" value="${esc(pin)}" placeholder="Tap the map, search, or paste a Google Maps link or 5.2765, 100.4321"></div>
+      <div class="form-error full" data-err hidden></div>
+    </div></div>
+    <div class="modal-foot">${c ? '<button type="button" class="btn btn-ghost" data-act="ven-site-clear" style="margin-right:auto">Remove</button>' : ''}<button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></form>`, { wide: true });
+  if (typeof vmapMountAll === 'function') { try { vmapMountAll(); } catch (e) { console.error('club map', e); } }
+}
+
+/* ---------------- Club settings: maps (nothing to set up now) ---------------- */
 function venMapsCard() {
-  const m = S.data.maps || {};
-  const key = venMapsKey();
-  const site = /^https:\/\//.test(location.origin) ? location.origin + '/*' : '';
-  const n = venList().length;
-  const status = key
-    ? `<div class="notice ${typeof VMAP !== 'undefined' && VMAP.state === 'failed' ? '' : 'info'}">${ic(typeof VMAP !== 'undefined' && VMAP.state === 'failed' ? 'alert' : 'check', 17)}<div><b>Set up.</b> The Venues page shows the club map, and events and meetings at a saved venue show it too${venLive() ? '' : ' (a sketch in demo mode)'}.${typeof VMAP !== 'undefined' && VMAP.state === 'failed' ? ' <b>' + esc(vmapErrText()) + '</b>' : ''}${m.updatedByName ? ` Saved by ${esc(m.updatedByName)}, ${esc(fmtStamp(m.updatedAt))}.` : ''}</div></div>`
-    : `<div class="notice">${ic('info', 17)}<div><b>Not set up.</b> Without a key, events and meetings show the Open in Google Maps and Directions buttons only.</div></div>`;
-  return `<div class="card" data-ven-settings><div class="card-head"><div><h3>Google Maps</h3><div class="sub">The club map in club colours on the Venues page, and on events and meetings held at a saved venue. ${n} venue${n === 1 ? '' : 's'} saved · <button class="link-btn" data-act="nav" data-view="venues">Manage venues</button></div></div></div>
-    <div class="card-body stack" style="gap:14px">${status}
-      <div><div class="label small" style="font-weight:600;color:var(--ink-2);margin-bottom:6px">How to get the key</div>
-      <ol class="ven-steps small">
-        <li>Open the Google Cloud console and choose the project <b>mpachub</b>.</li>
-        <li>APIs &amp; Services → Library: enable <b>Maps JavaScript API</b> (the club map) and <b>Maps Embed API</b> (the fallback map).</li>
-        <li>APIs &amp; Services → Credentials → Create credentials → API key.</li>
-        <li>Edit the key. Application restrictions: <b>Websites</b>, and add the Hub’s address${site ? ` (<span class="mono">${esc(site)}</span>)` : ''}. API restrictions: <b>Restrict key</b> → tick <b>Maps JavaScript API</b> and <b>Maps Embed API</b>. Save.</li>
-        <li>Copy the key (it starts with AIza) and paste it below.</li>
-      </ol>
-      <p class="small muted" style="margin-top:8px">Google may ask you to set up billing on the project before these APIs work. The club map (Maps JavaScript API) counts each map loaded against a free monthly amount and charges beyond it; check Google’s Maps Platform pricing page first. Use a separate key from the Drive key so each stays limited to its own APIs.</p></div>
-      <form data-form="ven-maps" novalidate><div class="form-grid">
-        <div class="field full"><label for="vm-key">Google Maps key</label><input class="input mono" id="vm-key" name="key" maxlength="60" autocomplete="off" spellcheck="false" value="${esc(str(m.key))}" placeholder="AIza…"><span class="help">39 characters, starting with AIza. Not a password: Google limits it to the Hub’s address.</span></div>
-        <div class="form-error full" data-err hidden></div>
-        <div class="full row row-wrap"><button class="btn btn-primary" type="submit">Save Maps key</button>${m.key ? '<button type="button" class="btn btn-ghost" data-act="ven-maps-clear">Remove key</button>' : ''}</div>
-      </div></form></div></div>`;
+  const c = venCampusSite(), n = venList().length, oldKey = !!str((S.data.maps || {}).key).trim();
+  return `<div class="card" data-ven-settings><div class="card-head"><div><h3>Maps</h3><div class="sub">Free OpenStreetMap maps: no key or billing. ${n} venue${n === 1 ? '' : 's'} saved · <button class="link-btn" data-act="nav" data-view="venues">Manage venues</button></div></div></div>
+    <div class="card-body stack" style="gap:12px">
+      <div class="notice info">${ic('check', 17)}<div><b>Nothing to set up.</b> The Venues page and events show the club map, and <b>Route</b> draws the way there with the time; Google Maps and Waze take over for turn-by-turn. ${c ? `Campus location: <b>${esc(c.label)}</b>.` : 'Set the campus location on the Venues page so every campus room gets a route.'}</div></div>
+      ${oldKey ? `<div class="notice">${ic('info', 17)}<div>A Google Maps key from an earlier version is still saved. The Hub no longer uses it: remove it here, then delete the key (and the Maps APIs, if nothing else uses them) in the Google Cloud console so it can’t be billed.<div class="row row-wrap" style="margin-top:8px"><button type="button" class="btn btn-ghost btn-sm" data-act="ven-maps-clear">Remove the old key</button></div></div></div>` : ''}
+      <p class="small muted" style="margin:0">Map data © OpenStreetMap contributors · tiles OpenFreeMap · routes OSRM · search Photon. A person’s location is used only to draw their route, on their device, and is never saved.</p>
+    </div></div>`;
 }
 HOOKS.settingsCards.push(() => venMapsCard());
 const venStamp = () => ({ updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name });
 Object.assign(FORMS, {
-  async 'ven-maps'(form, fd, btn) {
-    if (!isAdmin()) return formErr(form, 'Only the Advisor can change the Maps key.');
-    const key = val(fd, 'key').replace(/\s+/g, '');
-    if (!key) return formErr(form, 'Paste the key first, or use Remove key.');
-    if (!VEN_KEY_RE.test(key)) return formErr(form, 'That key looks wrong. It starts with AIza and has 39 characters. Copy it again from APIs & Services → Credentials.');
+  async 'ven-site'(form, fd, btn) {
+    if (!isAdmin()) return formErr(form, 'Only an Advisor can set the campus location.');
+    const label = val(fd, 'label').replace(/\s+/g, ' ').slice(0, 120) || 'Campus';
+    const pin = venParsePin(val(fd, 'pin'));
+    if (pin.kind === 'empty') return formErr(form, 'Tap the map where the campus is, or search for it.');
+    if (pin.kind !== 'pin') return formErr(form, pin.kind === 'name' ? 'That link has no pin in it. Tap the map or search instead.' : VEN_PIN_ERR[pin.code] || VEN_PIN_ERR.text);
     await withBusy(btn, async () => {
-      try { await Backend.setDoc('settings', 'maps', { key, ...venStamp() }); toast(!venLive() ? 'Maps key saved. Demo mode still shows a sketch.' : typeof VMAP !== 'undefined' && VMAP.state !== 'idle' ? 'Maps key saved. Reload the page to load the club map with it.' : 'Maps key saved. The club map loads on the Venues page.'); }
+      try { await venSave(venList(), { lat: pin.lat, lng: pin.lng, label }); closeModal(); toast('Campus location saved'); }
       catch (e) { formErr(form, friendlyError(e)); }
     });
   },
 });
 Object.assign(ACTS, {
+  'ven-site-edit': () => venSiteForm(),
+  'ven-site-route'() {
+    const c = venCampusSite(); if (!c || typeof vmapRouteOpen !== 'function') return;
+    vmapRouteOpen('__campus', { id: '__campus', name: c.label, kind: 'campus', lat: c.lat, lng: c.lng });   // the campus itself (not a saved venue)
+  },
+  async 'ven-site-clear'() {
+    if (!isAdmin()) return;
+    if (!(await confirmDialog({ title: 'Remove the campus location?', body: 'Campus rooms without a pin of their own lose their map and Route until you set it again.', confirm: 'Remove', danger: true }))) return;
+    try { await venSave(venList(), null); toast('Campus location removed'); } catch (e) { toast(friendlyError(e), true); }
+  },
   async 'ven-maps-clear'() {
-    if (!(await confirmDialog({ title: 'Remove the Maps key?', body: 'Event and meeting pages stop showing the map. The Open in Google Maps and Directions buttons stay.', confirm: 'Remove', danger: true }))) return;
-    try { await Backend.setDoc('settings', 'maps', { key: '', ...venStamp() }); toast('Maps key removed'); } catch (e) { toast(friendlyError(e), true); }
+    if (!(await confirmDialog({ title: 'Remove the old Google Maps key?', body: 'The Hub no longer uses it. Delete the key in the Google Cloud console too.', confirm: 'Remove', danger: true }))) return;
+    try { await Backend.setDoc('settings', 'maps', { key: '', ...venStamp() }); toast('Old Maps key removed'); } catch (e) { toast(friendlyError(e), true); }
   },
 });
 
@@ -13059,135 +13095,146 @@ HOOKS.seed.push((ctx) => {
     { id: 'ven-lab3', name: 'Computer Lab 3', kind: 'campus', place: 'Block C, level 3', address: '', lat: 5.27597, lng: 100.43262, capacity: 40, tips: 'No food or drinks. Ask IT two days ahead to install software.' },
     { id: 'ven-harmony', name: 'Harmony Hall, Bandar Cassia', kind: 'outside', place: 'Community hall', address: '12 Jalan Seruling, 14110 Bandar Cassia, Pulau Pinang', tips: 'Hire includes chairs for 120. Parking at the back.' },
   ];
-  ctx.put('settings', 'venues', { venues, updatedAt: ctx.t - 20 * ctx.D, updatedBy: adv.uid, updatedByName: adv.name });
+  ctx.put('settings', 'venues', { venues, campus: { lat: 5.27604, lng: 100.43128, label: 'Campus main entrance (demo)' }, updatedAt: ctx.t - 20 * ctx.D, updatedBy: adv.uid, updatedByName: adv.name });
 });
 
 /* =====================================================================
-   CLUB MAP (module "ven") — the club's own map on Google Maps (Maps JavaScript API): club colours,
-   custom pins for every saved venue, a details panel with tips and directions; the Advisor places a
-   venue's pin by clicking the map. It uses the same Maps key (settings/maps) with the Maps JavaScript
-   API turned on for it. If Google refuses the key for that API, event and meeting cards fall back to
-   the embedded map (Maps Embed API) and the Venues page keeps the list. Demo mode never contacts
-   Google: it draws a sketch of the same pins. With a campus map picture (n3-campusmap.js), rooms placed on
-   it are shown there instead, and this Google map only shows the other places (Outside).
+   CLUB MAP (module "ven") — free OpenStreetMap maps, the way a driving app such as Lapan does it: no Google
+   key, no billing. The map is MapLibre GL JS (loaded from jsDelivr on first use) drawing OpenFreeMap tiles
+   in light colours, with the Hub's own pins for every venue. The Advisor places a pin by tapping the map,
+   dragging the pin or searching for the place (Photon, OpenStreetMap data).
+   Route: from the viewer's location (or a point they tap) to the venue, drawn on the map with the time and
+   distance (OSRM, by car or on foot), then Google Maps or Waze for turn-by-turn. A campus room without a pin
+   of its own goes to the campus location (settings/venues.campus, n-venues.js). The viewer's location is used
+   only on this device for that route (sent to the route service as two numbers) and is never saved.
+   Demo mode never contacts these services: it draws a sketch of the same pins.
    ===================================================================== */
-const VMAP_DEFAULT = { lat: 5.2765, lng: 100.4321 };   // only when no venue has a pin yet: zoom in and click
-const VMAP_STYLE = [
-  { elementType: 'geometry', stylers: [{ color: '#f4f2ee' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#55516a' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#ffffff' }, { weight: 3 }] },
-  { featureType: 'poi', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-  { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
-  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#dcebd9' }] },
-  { featureType: 'landscape.man_made', elementType: 'geometry', stylers: [{ color: '#ebe6f7' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
-  { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#f1ecff' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#d9ccff' }] },
-  { featureType: 'road', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#c9d6f4' }] },
-];
+const VMAP_VER = '5.24.0';
+const VMAP_JS = `https://cdn.jsdelivr.net/npm/maplibre-gl@${VMAP_VER}/dist/maplibre-gl.js`;
+const VMAP_CSS = `https://cdn.jsdelivr.net/npm/maplibre-gl@${VMAP_VER}/dist/maplibre-gl.css`;
+const VMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+// OSRM: the OpenStreetMap community servers (car, foot), then the OSRM demo server for cars.
+const VMAP_ROUTERS = {
+  car: ['https://routing.openstreetmap.de/routed-car/route/v1/driving/', 'https://router.project-osrm.org/route/v1/driving/'],
+  foot: ['https://routing.openstreetmap.de/routed-foot/route/v1/driving/'],
+};
+const VMAP_SEARCH = 'https://photon.komoot.io/api/';
+const VMAP_MODES = { car: ['Car', 'by car', 'driving'], foot: ['Walk', 'on foot', 'walking'] };
+const VMAP_DEFAULT = { lat: 5.2765, lng: 100.4321 };   // only when nothing has a pin yet: zoom in and tap
 const VMAP_FILTERS = { all: 'All', campus: 'On campus', outside: 'Outside' };
-// Map state lives here (not in S): the Google map objects must survive the app's re-renders.
-const VMAP = { state: 'idle', err: '', promise: null, lib: null, Pin: null, inst: new Map(), filter: 'all', focus: '', panTo: '' };
-
-/* ---------------- loading the Maps JavaScript API (live Hub only) ---------------- */
-const vmapLive = () => venLive() || window.__vmapTestLive === true;   // the test flag lets tests use a stand-in for Google
-function vmapLoad() {
-  if (VMAP.state === 'ready') return Promise.resolve(VMAP.lib);
-  if (VMAP.promise) return VMAP.promise;
-  const key = venMapsKey();
-  if (!key) return Promise.reject(new Error('nokey'));
-  VMAP.state = 'loading';
-  VMAP.promise = new Promise((resolve, reject) => {
-    const fail = (why) => { VMAP.state = 'failed'; VMAP.err = why; VMAP.promise = null; reject(new Error(why)); scheduleRender(); };
-    window.gm_authFailure = () => { VMAP.state = 'failed'; VMAP.err = 'auth'; scheduleRender(); };   // Google calls this when it refuses the key
-    window.__vmapReady = async () => {
-      try {
-        const g = window.google && window.google.maps;
-        const lib = async (n) => (g.importLibrary ? g.importLibrary(n) : g);
-        const [maps, core] = await Promise.all([lib('maps'), lib('core')]);
-        VMAP.lib = { Map: maps.Map || g.Map, OverlayView: maps.OverlayView || g.OverlayView, LatLng: core.LatLng || g.LatLng, LatLngBounds: core.LatLngBounds || g.LatLngBounds };
-        VMAP.Pin = vmapPinClass(VMAP.lib);
-        VMAP.state = 'ready'; resolve(VMAP.lib); scheduleRender();
-      } catch (e) { console.error('club map', e); fail('load'); }
-    };
-    const s = document.createElement('script');
-    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&callback=__vmapReady`;
-    s.async = true;
-    s.onerror = () => fail('load');
-    document.head.appendChild(s);
-  });
-  return VMAP.promise;
-}
+// Map state lives here (not in S): the map objects must survive the app's re-renders.
+const VMAP = { state: 'idle', err: '', promise: null, inst: new Map(), filter: 'all', focus: '', panTo: '', route: null, search: {} };
+Object.assign(ICONS, { 'ven-search': '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>' });
 const vmapRound = (x) => Math.round(x * 1e6) / 1e6;
 const vmapPinned = () => venList().filter(venHasPin);
-function vmapCentre(list = vmapPinned()) {
-  if (!list.length) return { ...VMAP_DEFAULT };
-  return { lat: list.reduce((a, v) => a + v.lat, 0) / list.length, lng: list.reduce((a, v) => a + v.lng, 0) / list.length };
+
+/* ---------------- loading MapLibre (live Hub only) ---------------- */
+const vmapLive = () => venLive() || window.__vmapTestLive === true;   // the test flag lets tests use the map without Firebase
+const vmapStyle = () => window.__vmapStyle || VMAP_STYLE;            // tests give a small style of their own (no tiles)
+function vmapLoad() {
+  if (VMAP.state === 'ready') return Promise.resolve();
+  if (VMAP.promise) return VMAP.promise;
+  VMAP.state = 'loading';
+  if (!document.querySelector('link[data-vmap-css]')) {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = VMAP_CSS; l.dataset.vmapCss = '1'; document.head.appendChild(l);
+  }
+  VMAP.promise = (window.maplibregl ? Promise.resolve() : loadScript(VMAP_JS))
+    .then(() => { if (!window.maplibregl || !window.maplibregl.Map) throw new Error('lib'); VMAP.state = 'ready'; scheduleRender(); setTimeout(vmapMountAll, 0); })
+    .catch((e) => { VMAP.state = 'failed'; VMAP.err = 'load'; VMAP.promise = null; console.error('club map', e); scheduleRender(); vmapFailModal(); });
+  return VMAP.promise;
+}
+const vmapErrText = () => VMAP.err === 'webgl'
+  ? 'This browser can’t draw the map (WebGL is off). The Route, Google Maps and Waze buttons still work.'
+  : 'The map couldn’t load. Check the connection and reload the page. The Google Maps and Waze buttons still work.';
+// Pop-ups aren't re-rendered with the page: say so in any map box there when the map can't load.
+function vmapFailModal() {
+  document.querySelectorAll('#modal-root [data-vmap-host]').forEach(h => { h.innerHTML = `<div class="vmap-empty small">${esc(vmapErrText())}</div>`; });
 }
 
-/* ---------------- custom pins (an overlay, so the club's own pin design and styled base map both work) ---------------- */
-function vmapPinHtml(v, o = {}) {
-  return `<span class="vmap-lbl">${esc(v.name)}</span><span class="vmap-dot">${ic(v.kind === 'outside' ? 'ven-map' : 'music', 14)}</span>`;
+/* ---------------- pins (the Hub's own markers) ---------------- */
+function vmapPinHtml(v) {
+  const icon = v.kind === 'outside' ? 'ven-map' : v.kind === 'site' ? 'grad' : v.kind === 'start' ? 'user' : 'music';
+  return `<span class="vmap-lbl">${esc(v.name)}</span><span class="vmap-dot">${ic(icon, 14)}</span>`;
 }
-function vmapPinClass(L) {
-  return class VmapPin extends L.OverlayView {
-    constructor(v, o = {}) { super(); this.v = v; this.o = o; this.el = null; }
-    onAdd() {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `vmap-pin ${this.v.kind === 'outside' ? 'out' : ''} ${this.o.drop ? 'drop' : ''} ${this.o.on ? 'on' : ''} ${this.o.faint ? 'faint' : ''}`;
-      if (this.o.faint) b.tabIndex = -1;
-      b.innerHTML = vmapPinHtml(this.v);
-      b.setAttribute('aria-label', this.o.drop ? 'Pin for this venue' : 'Show ' + this.v.name);
-      if (this.o.id) b.dataset.vmapPin = this.o.id;
-      b.addEventListener('click', (e) => { e.stopPropagation(); if (this.o.onClick) this.o.onClick(this); });
-      if (L.OverlayView.preventMapHitsAndGesturesFrom) L.OverlayView.preventMapHitsAndGesturesFrom(b);
-      this.el = b;
-      this.getPanes().overlayMouseTarget.appendChild(b);
-    }
-    draw() {
-      const pr = this.el && this.getProjection(); if (!pr) return;
-      const pt = pr.fromLatLngToDivPixel(new L.LatLng(this.v.lat, this.v.lng));
-      if (pt) { this.el.style.left = pt.x + 'px'; this.el.style.top = pt.y + 'px'; }
-    }
-    onRemove() { if (this.el) this.el.remove(); this.el = null; }
-    // Google adds the pin to the page a moment after setMap, so the state is kept and applied in onAdd too.
-    setOn(on) { this.o.on = !!on; if (this.el) this.el.classList.toggle('on', !!on); }
-    moveTo(lat, lng) { this.v = { ...this.v, lat, lng }; this.draw(); }
-  };
+const vmapPinCls = (v, o = {}) => `vmap-pin ${v.kind === 'outside' ? 'out' : ''} ${v.kind === 'site' ? 'site' : ''} ${v.kind === 'start' ? 'start' : ''} ${o.drop ? 'drop' : ''} ${o.on ? 'on' : ''} ${o.faint ? 'faint' : ''}`;
+function vmapMarker(v, o = {}) {
+  const wrap = document.createElement('div');
+  wrap.className = 'vmap-mk';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = vmapPinCls(v, o);
+  b.innerHTML = vmapPinHtml(v);
+  b.setAttribute('aria-label', o.drop ? 'Pin for this place: drag it, or tap the map' : 'Show ' + v.name);
+  if (o.faint || o.still) { b.tabIndex = -1; wrap.classList.add('still'); }
+  if (v.id) b.dataset.vmapPin = v.id;
+  if (o.onClick) b.addEventListener('click', (e) => { e.stopPropagation(); o.onClick(v); });
+  wrap.appendChild(b);
+  const mk = new window.maplibregl.Marker({ element: wrap, anchor: 'bottom', draggable: !!o.draggable }).setLngLat([v.lng, v.lat]);
+  mk.v = v; mk.btn = b;
+  return mk;
 }
 
 /* ---------------- one map per place on screen, kept across re-renders ---------------- */
-function vmapMake(key, opts) {
-  const L = VMAP.lib;
+function vmapMake(key, host, o) {
+  const L = window.maplibregl;
   const el = document.createElement('div');
   el.className = 'vmap-canvas';
-  const map = new L.Map(el, { center: opts.center, zoom: opts.zoom || 17, styles: VMAP_STYLE, mapTypeControl: false, streetViewControl: false,
-    fullscreenControl: true, clickableIcons: false, gestureHandling: 'cooperative' });
-  const inst = { key, el, map, pins: [], sig: '', pick: null };
+  host.querySelectorAll('.vmap-empty').forEach(x => x.remove());
+  host.appendChild(el);
+  let map;
+  try {
+    map = new L.Map({ container: el, style: vmapStyle(), center: [o.center.lng, o.center.lat], zoom: o.zoom || 15,
+      attributionControl: { compact: true }, cooperativeGestures: !!o.coop, dragRotate: false, pitchWithRotate: false, touchPitch: false });
+  } catch (e) {
+    el.remove(); console.warn('club map: no WebGL', e);   // the browser's doing, not the Hub's
+    VMAP.state = 'failed'; VMAP.err = 'webgl'; scheduleRender(); vmapFailModal();
+    return null;
+  }
+  if (map.touchZoomRotate && map.touchZoomRotate.disableRotation) map.touchZoomRotate.disableRotation();
+  map.addControl(new L.NavigationControl({ showCompass: false }), 'top-right');
+  const inst = { key, el, map, pins: [], sig: '', loaded: false, onLoad: [] };
+  map.on('load', () => { inst.loaded = true; inst.onLoad.splice(0).forEach(f => { try { f(); } catch (e) { console.error('club map', e); } }); });
+  map.on('error', (e) => console.warn('map', e && e.error ? e.error.message : e));
   VMAP.inst.set(key, inst);
-  if (VMAP.inst.size > 8) { const old = [...VMAP.inst.keys()].find(k => k !== key && !document.contains(VMAP.inst.get(k).el)); if (old) VMAP.inst.delete(old); }
+  // Keep at most 8 maps: drop ones no longer on the page.
+  if (VMAP.inst.size > 8) [...VMAP.inst.keys()].filter(k => k !== key && !document.contains(VMAP.inst.get(k).el)).slice(0, VMAP.inst.size - 8).forEach(k => { try { VMAP.inst.get(k).map.remove(); } catch (_) { /* gone */ } VMAP.inst.delete(k); });
   return inst;
 }
+const vmapWhenLoaded = (inst, f) => (inst.loaded ? f() : inst.onLoad.push(f));
+function vmapAttach(inst, h) {
+  h.querySelectorAll('.vmap-empty').forEach(x => x.remove());
+  if (inst.el.parentNode !== h) h.appendChild(inst.el);
+  inst.map.resize();
+}
+function vmapGet(key, h, o) {
+  const inst = VMAP.inst.get(key);
+  if (inst) { vmapAttach(inst, h); return inst; }
+  return vmapMake(key, h, o);
+}
 function vmapSetPins(inst, list, o = {}) {
-  const sig = list.map(v => `${v.id}:${v.lat},${v.lng}:${v.name}:${v.kind}`).join('|');
+  const sig = list.map(v => `${v.id}:${v.lat},${v.lng}:${v.name}:${v.kind}`).join('|') + (o.faint ? ':f' : '');
   if (sig === inst.sig) return false;
-  inst.pins.forEach(p => p.setMap(null));
-  inst.pins = list.map(v => { const p = new VMAP.Pin(v, { id: v.id, onClick: o.onClick, faint: o.faint }); p.setMap(inst.map); return p; });
+  inst.pins.forEach(p => p.remove());
+  inst.pins = list.map(v => vmapMarker(v, { onClick: o.onClick, faint: o.faint, still: v.kind === 'site' || v.kind === 'start' }).addTo(inst.map));
   inst.sig = sig;
   return true;
 }
 function vmapFit(inst, list) {
   if (!list.length) return;
-  if (list.length === 1) { inst.map.setCenter({ lat: list[0].lat, lng: list[0].lng }); inst.map.setZoom(17); return; }
-  const b = new VMAP.lib.LatLngBounds();
-  list.forEach(v => b.extend({ lat: v.lat, lng: v.lng }));
-  inst.map.fitBounds(b, 48);
+  if (list.length === 1) { inst.map.jumpTo({ center: [list[0].lng, list[0].lat], zoom: 16 }); return; }
+  const b = new window.maplibregl.LngLatBounds();
+  list.forEach(v => b.extend([v.lng, v.lat]));
+  inst.map.fitBounds(b, { padding: 56, maxZoom: 17, duration: 0 });
 }
+function vmapCentre(list = vmapPinned()) {
+  if (!list.length) { const s = venCampusSite(); return s ? { lat: s.lat, lng: s.lng } : { ...VMAP_DEFAULT }; }
+  return { lat: list.reduce((a, v) => a + v.lat, 0) / list.length, lng: list.reduce((a, v) => a + v.lng, 0) / list.length };
+}
+// The campus location as a pin (not a venue): shown with the outside places, and as the end of a campus room's route.
+const vmapSitePin = () => { const s = venCampusSite(); return s ? { id: '__campus', name: s.label, kind: 'site', lat: s.lat, lng: s.lng } : null; };
+
 // With a campus map (n3-campusmap.js) the club map has two views: On campus (the picture, rooms placed on it) and
-// Outside (Google Maps, outside places with a pin). Without one: All | On campus | Outside, all on Google Maps.
+// Outside (the map, outside places with a pin). Without one: All | On campus | Outside, all on the map.
 const vmapCampus = () => typeof cmapActive === 'function' && cmapActive();
 function vmapFilterNow() {
   if (vmapCampus()) return VMAP.filter === 'outside' ? 'outside' : 'campus';
@@ -13198,83 +13245,147 @@ function vmapClubList() {
   if (vmapCampus()) return f === 'outside' ? vmapPinned().filter(v => v.kind === 'outside') : venList().filter(v => cmapPinOf(v));
   return vmapPinned().filter(v => f === 'all' || (v.kind === 'outside' ? 'outside' : 'campus') === f);
 }
-// After every render (and when a form with a map opens): put each map into its place on the page.
+const vmapShowSite = () => vmapFilterNow() !== 'campus' && !!vmapSitePin();
+
+// After every render (and when a pop-up with a map opens): put each map into its place on the page.
 function vmapMountAll() {
   const hosts = [...document.querySelectorAll('[data-vmap-host]')];
   if (!hosts.length || !vmapLive()) return;
-  if (VMAP.state !== 'ready') { if (VMAP.state === 'idle' && venMapsKey()) vmapLoad().catch(() => {}); return; }
+  if (VMAP.state !== 'ready') { if (VMAP.state === 'idle') vmapLoad(); return; }
   hosts.forEach(h => {
-    const kind = h.dataset.vmapHost;
     try {
-      if (kind === 'club') {
-        const list = vmapClubList();
-        const inst = VMAP.inst.get('club') || vmapMake('club', { center: vmapCentre(list), zoom: 16 });
-        if (vmapSetPins(inst, list, { onClick: (p) => { VMAP.focus = p.v.id; VMAP.panTo = ''; scheduleRender(); } })) vmapFit(inst, list);
-        inst.pins.forEach(p => p.setOn(p.v.id === VMAP.focus));
-        if (VMAP.panTo) { const v = list.find(x => x.id === VMAP.panTo); if (v) { inst.map.panTo({ lat: v.lat, lng: v.lng }); if (inst.map.getZoom() < 16) inst.map.setZoom(17); } VMAP.panTo = ''; }
-        if (inst.el.parentNode !== h) h.appendChild(inst.el);
-      } else if (kind === 'card') {
-        const v = venList().find(x => x.id === h.dataset.vid);
-        if (!v || !venHasPin(v)) return;
-        const key = `card:${v.id}:${v.lat},${v.lng}`;
-        const inst = VMAP.inst.get(key) || vmapMake(key, { center: { lat: v.lat, lng: v.lng }, zoom: 17 });
-        vmapSetPins(inst, [v]);
-        inst.pins.forEach(p => p.setOn(true));
-        if (inst.el.parentNode !== h) h.appendChild(inst.el);
-      } else if (kind === 'pick') {
-        vmapMountPicker(h);
-      }
+      const kind = h.dataset.vmapHost;
+      if (kind === 'club') vmapMountClub(h);
+      else if (kind === 'card') vmapMountCard(h);
+      else if (kind === 'pick') vmapMountPicker(h);
+      else if (kind === 'route') vmapMountRoute(h);
     } catch (e) { console.error('club map', e); }
   });
 }
+function vmapMountClub(h) {
+  const list = vmapClubList().filter(venHasPin), site = vmapShowSite() ? vmapSitePin() : null;
+  const inst = vmapGet('club', h, { center: vmapCentre(list), zoom: 15, coop: true }); if (!inst) return;
+  const all = site ? [...list, site] : list;
+  if (vmapSetPins(inst, all, { onClick: (v) => { if (v.kind === 'site') return; VMAP.focus = v.id; VMAP.panTo = ''; render(); } })) vmapFit(inst, all);
+  inst.pins.forEach(p => p.btn.classList.toggle('on', p.v.id === VMAP.focus));
+  if (VMAP.panTo) {
+    const v = list.find(x => x.id === VMAP.panTo);
+    if (v) inst.map.easeTo({ center: [v.lng, v.lat], zoom: Math.max(inst.map.getZoom(), 16), duration: 300 });
+    VMAP.panTo = '';
+  }
+}
+function vmapMountCard(h) {
+  const v = venList().find(x => x.id === h.dataset.vid); const t = v && venTarget(v);
+  if (!t) return;
+  const key = `card:${v.id}:${t.lat},${t.lng}`;
+  const inst = vmapGet(key, h, { center: t, zoom: 16, coop: true }); if (!inst) return;
+  if (vmapSetPins(inst, [{ id: v.id, name: t.site ? `${v.name} (${t.label})` : v.name, kind: t.site ? 'site' : v.kind, lat: t.lat, lng: t.lng }])) vmapFit(inst, [t]);
+  inst.pins.forEach(p => p.btn.classList.add('on'));
+}
 
-/* ---------------- placing a venue's pin (venue form) ---------------- */
-function vmapPickValue() { const r = venParsePin((document.getElementById('vn-pin') || {}).value); return r.kind === 'pin' ? r : null; }
-function vmapSetPickInput(lat, lng) {
-  const inp = document.getElementById('vn-pin'); if (!inp) return;
+/* ---------------- placing a pin: venue form (#vn-pin) and campus location (#vs-pin) ---------------- */
+function vmapPickValue(inputId = 'vn-pin') { const r = venParsePin((document.getElementById(inputId) || {}).value); return r.kind === 'pin' ? r : null; }
+function vmapSetPickInput(lat, lng, inputId = 'vn-pin') {
+  const inp = document.getElementById(inputId); if (!inp) return;
   inp.value = `${vmapRound(lat)}, ${vmapRound(lng)}`;
   inp.dispatchEvent(new Event('input', { bubbles: true }));
 }
 function vmapMountPicker(h) {
-  const cur = vmapPickValue();
-  let inst = VMAP.inst.get('pick');
-  const centre = cur || vmapCentre();
-  if (!inst) {
-    inst = vmapMake('pick', { center: centre, zoom: cur ? 18 : 16 });
-    inst.map.addListener('click', (e) => { if (e && e.latLng) vmapSetPickInput(e.latLng.lat(), e.latLng.lng()); });
-  } else { inst.map.setCenter(centre); inst.map.setZoom(cur ? 18 : 16); }
-  // the other venues, faint, for orientation
-  const name = str((document.getElementById('vn-name') || {}).value).trim() || 'This venue';
-  const others = vmapPinned().filter(v => v.id !== (h.dataset.vid || ''));
-  vmapSetPins(inst, others, { faint: true });
-  if (inst.pick) { inst.pick.setMap(null); inst.pick = null; }
-  if (cur) { inst.pick = new VMAP.Pin({ id: 'pick', name, kind: (document.getElementById('vn-kind') || {}).value, lat: cur.lat, lng: cur.lng }, { drop: true, on: true }); inst.pick.setMap(inst.map); }
-  if (inst.el.parentNode !== h) h.appendChild(inst.el);
+  const inputId = h.dataset.pinInput || 'vn-pin', cur = vmapPickValue(inputId);
+  const key = 'pick:' + inputId;
+  const others = inputId === 'vn-pin' ? vmapPinned().filter(v => v.id !== (h.dataset.vid || '')) : [];
+  const site = inputId === 'vn-pin' ? vmapSitePin() : null;
+  const centre = cur || (others.length ? vmapCentre(others) : site || VMAP_DEFAULT);
+  let inst = VMAP.inst.get(key);
+  if (!inst || inst.el.parentNode !== h) {
+    const fresh = !inst;
+    inst = vmapGet(key, h, { center: centre, zoom: cur ? 17 : 15 }); if (!inst) return;
+    if (fresh) inst.map.on('click', (e) => { if (e && e.lngLat) vmapSetPickInput(e.lngLat.lat, e.lngLat.lng, inst.inputId); });
+    inst.inputId = inputId;
+    if (inst.drop) { inst.drop.remove(); inst.drop = null; }
+    inst.map.jumpTo({ center: [centre.lng, centre.lat], zoom: cur ? 17 : 15 });
+  }
+  vmapSetPins(inst, site ? [...others, site] : others, { faint: true });
+  vmapPickDraw(inst, cur, h.dataset.pinName);
 }
-// The pin field changed (pasted link, typed coordinates, or a click on the map): move the pin.
-function vmapPickerSync() {
-  const h = document.querySelector('[data-vmap-host="pick"]');
-  if (h && vmapLive() && VMAP.state === 'ready') {
-    const inst = VMAP.inst.get('pick'); const cur = vmapPickValue();
-    if (!inst) return vmapMountPicker(h);
-    if (cur) {
-      if (inst.pick) inst.pick.moveTo(cur.lat, cur.lng);
-      else { inst.pick = new VMAP.Pin({ id: 'pick', name: str((document.getElementById('vn-name') || {}).value).trim() || 'This venue', kind: 'campus', lat: cur.lat, lng: cur.lng }, { drop: true, on: true }); inst.pick.setMap(inst.map); }
-      inst.map.panTo({ lat: cur.lat, lng: cur.lng });
-    } else if (inst.pick) { inst.pick.setMap(null); inst.pick = null; }
+// The pin being placed: draggable; dropping it fills the field.
+function vmapPickDraw(inst, cur, name) {
+  if (!cur) { if (inst.drop) { inst.drop.remove(); inst.drop = null; } return; }
+  if (inst.drop) { inst.drop.setLngLat([cur.lng, cur.lat]); return; }
+  const isSite = inst.inputId === 'vs-pin';
+  const label = str(name || (document.getElementById(isSite ? 'vs-label' : 'vn-name') || {}).value).trim() || (isSite ? 'Campus' : 'This venue');
+  inst.drop = vmapMarker({ id: 'pick', name: label, kind: isSite ? 'site' : 'campus', lat: cur.lat, lng: cur.lng }, { drop: true, on: true, draggable: true }).addTo(inst.map);
+  inst.drop.on('dragend', () => { const ll = inst.drop.getLngLat(); vmapSetPickInput(ll.lat, ll.lng, inst.inputId); });
+}
+// The pin field changed (search result, pasted link, typed coordinates, a tap or a drag): move the pin.
+function vmapPickerSync(inputId = 'vn-pin') {
+  const h = document.querySelector(`[data-vmap-host="pick"][data-pin-input="${inputId}"]`);
+  if (h && vmapLive()) {
+    const inst = VMAP.inst.get('pick:' + inputId), cur = vmapPickValue(inputId);
+    if (!inst || VMAP.state !== 'ready') return vmapMountAll();
+    vmapPickDraw(inst, cur);
+    if (cur) inst.map.easeTo({ center: [cur.lng, cur.lat], duration: 250 });
     return;
   }
-  const sk = document.querySelector('[data-vmap-pickarea]');
-  if (sk) sk.outerHTML = vmapSketch(vmapPinned().filter(v => v.id !== (sk.dataset.vid || '')), { pick: vmapPickValue(), vid: sk.dataset.vid || '', h: 240 });
+  const sk = document.querySelector(`[data-vmap-pickarea][data-pin-input="${inputId}"]`);
+  if (sk) sk.outerHTML = vmapSketch(inputId === 'vn-pin' ? vmapPinned().filter(v => v.id !== (sk.dataset.vid || '')) : [], { pick: vmapPickValue(inputId), vid: sk.dataset.vid || '', h: 240, inputId, pickName: sk.dataset.pinName || '', site: inputId === 'vn-pin' ? vmapSitePin() : null });
 }
-document.addEventListener('input', (e) => { if (e.target && e.target.id === 'vn-pin') vmapPickerSync(); });
+document.addEventListener('input', (e) => { if (e.target && (e.target.id === 'vn-pin' || e.target.id === 'vs-pin')) vmapPickerSync(e.target.id); });
+// The map to place a pin: the live map, or the sketch in demo mode.
+function vmapPickerHtml(v, o = {}) {
+  const inputId = o.inputId || 'vn-pin';
+  const cur = o.cur !== undefined ? o.cur : v && venHasPin(v) ? { lat: v.lat, lng: v.lng } : null;
+  const name = o.name || (v ? v.name : '');
+  if (!vmapLive()) return vmapSketch(inputId === 'vn-pin' ? vmapPinned().filter(x => !v || x.id !== v.id) : [], { pick: cur, vid: v ? v.id : '', h: 240, pickName: name, inputId, site: inputId === 'vn-pin' ? vmapSitePin() : null });
+  if (VMAP.state === 'failed') return `<p class="small muted">${esc(vmapErrText())} Paste a link or coordinates above instead.</p>`;
+  return `<div class="vmap vmap-pick" data-vmap-host="pick" data-pin-input="${esc(inputId)}" data-pin-name="${esc(name)}" data-vid="${esc(v ? v.id : '')}">${VMAP.state === 'ready' ? '' : '<div class="vmap-empty small">Loading the map…</div>'}</div>`;
+}
 
-/* ---------------- demo sketch: the same pins without Google ---------------- */
-// Equirectangular projection fitted to the pins. data-vb keeps it so a click can be turned back into coordinates.
+/* ---------------- finding a place by name (Photon, OpenStreetMap data) ---------------- */
+function vmapSearchHtml(inputId) {
+  return `<div class="vmap-search" data-vmap-search="${esc(inputId)}"><input class="input" type="search" id="${esc(inputId)}-q" maxlength="120" autocomplete="off" placeholder="Search for a place, e.g. Dewan Batu Kawan" aria-label="Search for a place">
+    <button type="button" class="btn btn-ghost" data-act="vmap-search" data-for="${esc(inputId)}">${ic('ven-search', 15)} Search</button></div>
+    <div class="vmap-results" data-vmap-results="${esc(inputId)}" aria-live="polite"></div>`;
+}
+function vmapAddr(pr) {
+  return [pr.housenumber && pr.street ? `${pr.housenumber} ${pr.street}` : pr.street, pr.district || pr.locality, pr.city || pr.county, pr.postcode, pr.state]
+    .filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', ');
+}
+async function vmapSearch(inputId) {
+  const q = str((document.getElementById(inputId + '-q') || {}).value).trim();
+  const box = document.querySelector(`[data-vmap-results="${inputId}"]`); if (!box) return;
+  if (q.length < 2) { box.innerHTML = '<p class="small muted">Type at least two letters.</p>'; return; }
+  if (!vmapLive()) { box.innerHTML = '<p class="small muted">Demo mode doesn’t search online: tap the sketch instead.</p>'; return; }
+  box.innerHTML = '<p class="small muted">Searching…</p>';
+  const near = vmapPickValue(inputId) || venCampusSite() || VMAP_DEFAULT;
+  try {
+    const r = await fetch(`${VMAP_SEARCH}?q=${encodeURIComponent(q)}&limit=6&lang=en&lat=${near.lat}&lon=${near.lng}`);
+    if (!r.ok) throw new Error('http ' + r.status);
+    const j = await r.json();
+    const list = arr(j && j.features).filter(f => f && f.geometry && Array.isArray(f.geometry.coordinates)).slice(0, 6).map(f => {
+      const pr = f.properties || {}, [lng, lat] = f.geometry.coordinates;
+      return { name: str(pr.name || pr.street || q).slice(0, 120), addr: vmapAddr(pr).slice(0, 200), lat: vmapRound(Number(lat)), lng: vmapRound(Number(lng)) };
+    }).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lng));
+    VMAP.search[inputId] = list;
+    box.innerHTML = list.length ? `<div class="list vmap-res-list">${list.map((x, i) => `<button type="button" class="li vmap-res" data-act="vmap-search-use" data-for="${esc(inputId)}" data-i="${i}"><span class="role-ic">${ic('pin', 15)}</span><span class="li-main"><span class="li-title">${esc(x.name)}</span>${x.addr ? `<span class="li-sub">${esc(x.addr)}</span>` : ''}</span></button>`).join('')}</div><p class="small muted" style="margin:6px 0 0">Search by Photon · © OpenStreetMap contributors</p>`
+      : '<p class="small muted">Nothing found. Try another name, or tap the map.</p>';
+  } catch (e) {
+    console.warn('place search', e);
+    box.innerHTML = '<p class="small muted">The search couldn’t be reached. Tap the map, or paste a link or coordinates instead.</p>';
+  }
+}
+document.addEventListener('keydown', (e) => {
+  const el = e.target;
+  if (e.key !== 'Enter' || !el || !el.id || !/-q$/.test(el.id) || !el.closest('[data-vmap-search]')) return;
+  e.preventDefault(); vmapSearch(el.id.slice(0, -2));
+});
+
+/* ---------------- demo sketch: the same pins without any map service ---------------- */
+// Equirectangular projection fitted to the pins. data-vb keeps it so a tap can be turned back into coordinates.
 function vmapFrame(pts, W, H) {
   const pad = 46;
   const lats = pts.map(p => p.lat), lngs = pts.map(p => p.lng);
-  let minLat = Math.min(...lats), maxLat = Math.max(...lats), minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+  const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
   const mid = (minLat + maxLat) / 2, k = Math.cos(mid * Math.PI / 180);
   const spanLat = Math.max(maxLat - minLat, 0.0016), spanLng = Math.max((maxLng - minLng) * k, 0.0016);
   const sc = Math.min((W - 2 * pad) / spanLng, (H - 2 * pad) / spanLat);
@@ -13283,80 +13394,241 @@ function vmapFrame(pts, W, H) {
 }
 const vmapXY = (f, lat, lng) => ({ x: f.W / 2 + (lng - f.cLng) * f.k * f.sc, y: f.H / 2 - (lat - f.cLat) * f.sc });
 function vmapSketch(list, o = {}) {
-  const W = 640, H = o.h || 300;
+  const W = 640, H = o.h || 300, picking = o.pick !== undefined;
   const pts = list.filter(venHasPin);
-  const all = o.pick ? [...pts, o.pick] : pts;
-  const cls = `vmap vmap-sketch ${o.club ? 'vmap-club' : ''} ${o.pick !== undefined ? 'vmap-pick' : ''}`;
-  const attrs = o.pick !== undefined ? ` data-vmap-pickarea data-vid="${esc(o.vid || '')}"` : '';
+  const site = o.site || null, start = o.start || null;
+  const all = [...pts, ...(o.pick ? [o.pick] : []), ...(site ? [site] : []), ...(start ? [start] : [])];
+  const cls = `vmap vmap-sketch ${o.club ? 'vmap-club' : ''} ${picking ? 'vmap-pick' : ''} ${o.cls || ''}`;
+  const attrs = picking ? ` data-vmap-pickarea data-pin-input="${esc(o.inputId || 'vn-pin')}" data-pin-name="${esc(o.pickName || '')}" data-vid="${esc(o.vid || '')}"` : '';
+  const note = `<span class="vmap-note">${esc(o.note || 'Demo sketch: the live Hub draws this on the OpenStreetMap map')}</span>`;
   if (!all.length) {
     const f0 = vmapFrame([VMAP_DEFAULT], W, H);
-    return `<div class="${cls}"${attrs} data-vb="${esc(JSON.stringify(f0))}" style="height:${H}px"><div class="vmap-empty small">${o.pick !== undefined ? 'Click to drop the pin' : esc(o.empty || 'No venue has a pin yet')}</div><span class="vmap-note">Demo sketch: the live Hub draws this on Google Maps</span></div>`;
+    return `<div class="${cls}"${attrs} data-vb="${esc(JSON.stringify(f0))}" style="height:${H}px"><div class="vmap-empty small">${picking ? 'Tap to drop the pin' : esc(o.empty || 'No venue has a pin yet')}</div>${note}</div>`;
   }
   const f = vmapFrame(all, W, H);
-  const pin = (v, extra) => { const p = vmapXY(f, v.lat, v.lng); return `<button type="button" class="vmap-pin ${v.kind === 'outside' ? 'out' : ''} ${extra}" style="left:${(p.x / W * 100).toFixed(2)}%;top:${(p.y / H * 100).toFixed(2)}%" ${o.club ? `data-act="vmap-focus" data-id="${esc(v.id)}"` : 'tabindex="-1"'} aria-label="${esc('Show ' + v.name)}">${vmapPinHtml(v)}</button>`; };
+  const at = (v) => { const p = vmapXY(f, v.lat, v.lng); return `left:${(p.x / W * 100).toFixed(2)}%;top:${(p.y / H * 100).toFixed(2)}%`; };
+  const pin = (v, extra, act) => `<button type="button" class="${vmapPinCls(v)} ${extra}" style="${at(v)}" ${act ? `data-act="vmap-focus" data-id="${esc(v.id)}"` : 'tabindex="-1"'} aria-label="${esc('Show ' + v.name)}">${vmapPinHtml(v)}</button>`;
+  const line = start && o.line ? (() => { const a = vmapXY(f, start.lat, start.lng), b = vmapXY(f, o.line.lat, o.line.lng); return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="vmap-sk-route"/>`; })() : '';
   return `<div class="${cls}"${attrs} data-vb="${esc(JSON.stringify(f))}" style="height:${H}px">
-    <svg class="vmap-sk-bg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${H * 0.62} C ${W * 0.3} ${H * 0.55}, ${W * 0.55} ${H * 0.78}, ${W} ${H * 0.66}" class="vmap-sk-road"/><path d="M${W * 0.34} 0 L ${W * 0.4} ${H}" class="vmap-sk-road thin"/></svg>
-    ${pts.map(v => pin(v, `${o.pick !== undefined ? 'faint' : ''} ${v.id === o.focus ? 'on' : ''}`)).join('')}
-    ${o.pick ? pin({ id: 'pick', name: o.pickName || 'This venue', kind: 'campus', lat: o.pick.lat, lng: o.pick.lng }, 'drop on') : ''}
-    <span class="vmap-note">Demo sketch: the live Hub draws this on Google Maps in club colours</span></div>`;
+    <svg class="vmap-sk-bg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${H * 0.62} C ${W * 0.3} ${H * 0.55}, ${W * 0.55} ${H * 0.78}, ${W} ${H * 0.66}" class="vmap-sk-road"/><path d="M${W * 0.34} 0 L ${W * 0.4} ${H}" class="vmap-sk-road thin"/>${line}</svg>
+    ${pts.map(v => pin(v, `${picking ? 'faint' : ''} ${v.id === o.focus ? 'on' : ''}`, o.club)).join('')}
+    ${site ? pin(site, `${picking ? 'faint' : ''} ${o.siteOn ? 'on' : ''}`, false) : ''}
+    ${start ? pin(start, 'on', false) : ''}
+    ${o.pick ? pin({ id: 'pick', name: o.pickName || (o.inputId === 'vs-pin' ? 'Campus' : 'This venue'), kind: o.inputId === 'vs-pin' ? 'site' : 'campus', lat: o.pick.lat, lng: o.pick.lng }, 'drop on', false) : ''}
+    ${note}</div>`;
 }
-// Demo picker: a click on the sketch becomes coordinates.
+// Demo picker: a tap on the sketch becomes coordinates.
 document.addEventListener('click', (e) => {
   const area = e.target && e.target.closest && e.target.closest('[data-vmap-pickarea]');
   if (!area || e.target.closest('.vmap-pin:not(.faint)')) return;
   let f; try { f = JSON.parse(area.dataset.vb); } catch (_) { return; }
   const r = area.getBoundingClientRect();
   const x = (e.clientX - r.left) / r.width * f.W, y = (e.clientY - r.top) / r.height * f.H;
-  vmapSetPickInput(f.cLat - (y - f.H / 2) / f.sc, f.cLng + (x - f.W / 2) / (f.k * f.sc));
+  vmapSetPickInput(f.cLat - (y - f.H / 2) / f.sc, f.cLng + (x - f.W / 2) / (f.k * f.sc), area.dataset.pinInput || 'vn-pin');
 });
 
+/* ---------------- the route (like a driving app: from where I am to the venue) ---------------- */
+function vmapRouteOpen(vid, obj) {
+  const v = obj || venList().find(x => x.id === vid);
+  if (!v) return toast('That venue no longer exists.', true);
+  const t = venTarget(v);
+  VMAP.route = { vid: v.id, v, mode: 'car', from: null, res: null, err: '', busy: '', picking: false, dest: t, geo: t ? 'ok' : !str(v.address).trim() ? 'none' : vmapLive() ? 'todo' : 'demo' };
+  openModal(`${modalHead('Route to ' + esc(v.name))}<div class="modal-body vmap-route-body" data-vmap-routebox><div data-route-top>${vmapRouteTop()}</div>${t ? vmapRouteMapHtml() : ''}<p class="small muted vmap-route-foot">${vmapLive() ? 'Your location is used only to draw this route, on this device, and isn’t saved. Times are without live traffic. Map © OpenStreetMap contributors · OpenFreeMap; route by OSRM.' : 'Demo mode: no map or route service is contacted.'}</p></div>`,
+    { wide: true, noFocus: true, onClose: () => { VMAP.route = null; } });
+  vmapMountAll();
+  if (VMAP.route.geo === 'todo' && vmapLive()) vmapGeocodeDest(v);
+}
+function vmapRouteMapHtml() {
+  const R = VMAP.route; if (!R) return '';
+  if (!vmapLive()) return `<div data-route-sketch>${vmapRouteSketch()}</div>`;
+  if (VMAP.state === 'failed') return `<div class="vmap vmap-route"><div class="vmap-empty small">${esc(vmapErrText())}</div></div>`;
+  return `<div class="vmap vmap-route" data-vmap-host="route">${VMAP.state === 'ready' ? '' : '<div class="vmap-empty small">Loading the map…</div>'}</div>`;
+}
+function vmapRouteSketch() {
+  const R = VMAP.route, d = R && R.dest; if (!d) return '';
+  const end = { id: 'dest', name: d.site ? d.label : (R.v || {}).name || 'Venue', kind: d.site ? 'site' : 'outside', lat: d.lat, lng: d.lng };
+  return vmapSketch([], { h: 260, site: end, siteOn: true, start: R.from ? { id: 'start', name: 'Start', kind: 'start', lat: R.from.lat, lng: R.from.lng } : null, line: d, cls: 'vmap-route', note: 'Demo sketch: the live Hub draws the road route here' });
+}
+const vmapGmUrl = (R) => `https://www.google.com/maps/dir/?api=1${R.from ? `&origin=${R.from.lat},${R.from.lng}` : ''}&destination=${R.dest.lat},${R.dest.lng}&travelmode=${VMAP_MODES[R.mode][2]}`;
+const vmapWazeUrl = (d) => `https://waze.com/ul?ll=${d.lat},${d.lng}&navigate=yes&zoom=17`;
+const vmapFmtTime = (s) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`; };
+const vmapFmtDist = (m) => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
+function vmapRouteTop() {
+  const R = VMAP.route; if (!R) return '';
+  const v = R.v || {};
+  const c = typeof cmapPinOf === 'function' ? cmapPinOf(v) : null;
+  const where = R.dest && R.dest.site ? `<p class="small" style="margin:0;color:var(--ink-2)">${ic('grad', 14)} Goes to the campus (${esc(R.dest.label)}).${c ? ` <button type="button" class="link-btn" data-act="cmap-full" data-id="${esc(c.m.id)}" data-v="${esc(v.id)}">Where ${esc(v.name)} is on campus</button>` : ''}</p>`
+    : R.dest && R.dest.guessed ? `<p class="small muted" style="margin:0">Found from the address: check the pin is in the right place.</p>` : '';
+  if (!R.dest) {
+    const msg = R.geo === 'todo' || R.geo === 'busy' ? 'Finding the address on the map…' : R.geo === 'none' ? 'This venue has no map pin or address yet.' : R.geo === 'demo' ? 'Demo mode doesn’t look addresses up on the map.' : 'The address couldn’t be found on the map.';
+    const q = str(v.address).trim() || str(v.name);
+    return `<div class="notice">${ic('info', 17)}<div>${esc(msg)}${q && R.geo !== 'todo' && R.geo !== 'busy' ? ' Google Maps and Waze can still look it up.' : ''}${isAdmin() && R.geo !== 'todo' && R.geo !== 'busy' ? ' Edit the venue to place its pin.' : ''}</div></div>
+      ${q ? `<div class="ven-btns" style="margin-top:10px">${venExtBtn(venDirUrl(q), 'Google Maps', 'external', 'btn-primary')}${venExtBtn(`https://waze.com/ul?q=${encodeURIComponent(q)}&navigate=yes`, 'Waze', 'external')}</div>` : ''}`;
+  }
+  const seg = `<div class="seg" role="group" aria-label="Travel by">${Object.entries(VMAP_MODES).map(([k, m]) => `<button type="button" class="${R.mode === k ? 'on' : ''}" data-act="vmap-route-mode" data-m="${k}" aria-pressed="${R.mode === k}">${m[0]}</button>`).join('')}</div>`;
+  const from = `<div class="row row-wrap" style="gap:8px">
+      <button type="button" class="btn ${R.from && R.from.me ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="vmap-route-me">${ic('pin', 14)} ${R.from && R.from.me ? 'Update my location' : 'From my location'}</button>
+      <button type="button" class="btn ${R.picking ? 'btn-subtle' : 'btn-ghost'} btn-sm" data-act="vmap-route-pick" aria-pressed="${!!R.picking}">${ic('flag', 14)} ${R.picking ? 'Tap the map for the start…' : 'Choose start on the map'}</button></div>`;
+  const sum = R.busy ? `<div class="vmap-route-sum small muted">${esc(R.busy)}</div>`
+    : R.err ? `<div class="notice">${ic('alert', 17)}<div>${esc(R.err)}</div></div>`
+    : R.res ? `<div class="vmap-route-sum" data-route-sum><b>${esc(vmapFmtTime(R.res.duration))}</b><span>${esc(VMAP_MODES[R.mode][1])} · ${esc(vmapFmtDist(R.res.distance))}</span><span class="small muted">${R.from && R.from.me ? 'from your location' : 'from the point you chose'}</span></div>`
+    : R.from && !vmapLive() ? `<div class="vmap-route-sum small muted">Demo mode: the live Hub shows the road route here with the time and distance.</div>`
+    : `<div class="vmap-route-sum small muted">Choose where you start: your location, or a point on the map.</div>`;
+  const btns = `<div class="ven-btns">${venExtBtn(vmapGmUrl(R), 'Google Maps', 'external', 'btn-primary')}${venExtBtn(vmapWazeUrl(R.dest), 'Waze', 'external')}</div>`;
+  return `<div class="stack" style="gap:10px">${where}<div class="row row-wrap" style="gap:10px;align-items:center">${seg}${from}</div>${sum}${btns}</div>`;
+}
+function vmapRouteRefresh() {
+  const top = document.querySelector('#modal-root [data-route-top]'); if (!top || !VMAP.route) return;
+  top.innerHTML = vmapRouteTop();
+  const sk = document.querySelector('#modal-root [data-route-sketch]'); if (sk) sk.innerHTML = vmapRouteSketch();
+  const inst = VMAP.inst.get('route'); if (inst && VMAP.route.dest && document.contains(inst.el)) vmapRouteDraw(inst);
+}
+function vmapMountRoute(h) {
+  const R = VMAP.route; if (!R || !R.dest) return;
+  const fresh = !VMAP.inst.get('route');
+  const inst = vmapGet('route', h, { center: R.dest, zoom: 15 }); if (!inst) return;
+  if (fresh) inst.map.on('click', (e) => { const r = VMAP.route; if (!r || !r.picking || !e || !e.lngLat) return; r.picking = false; r.from = { lat: vmapRound(e.lngLat.lat), lng: vmapRound(e.lngLat.lng), me: false }; vmapRouteGo(); });
+  if (inst.forRoute !== R) { inst.forRoute = R; inst.fitted = ''; inst.map.jumpTo({ center: [R.dest.lng, R.dest.lat], zoom: 15 }); }
+  vmapRouteDraw(inst);
+}
+// Markers for the start and the end, and the route line (a GeoJSON source added once the style has loaded).
+function vmapRouteDraw(inst) {
+  const R = VMAP.route; if (!R || !R.dest) return;
+  const v = R.v || {};
+  const end = { id: 'dest', name: R.dest.site ? R.dest.label : v.name || 'Venue', kind: R.dest.site ? 'site' : v.kind || 'outside', lat: R.dest.lat, lng: R.dest.lng };
+  const pts = [end, ...(R.from ? [{ id: 'start', name: R.from.me ? 'You' : 'Start', kind: 'start', lat: R.from.lat, lng: R.from.lng }] : [])];
+  if (vmapSetPins(inst, pts)) inst.pins.forEach(p => p.btn.classList.add('on'));
+  vmapWhenLoaded(inst, () => {
+    const map = inst.map, data = { type: 'FeatureCollection', features: R.res ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: R.res.coords } }] : [] };
+    if (map.getSource('route')) map.getSource('route').setData(data);
+    else {
+      map.addSource('route', { type: 'geojson', data });
+      map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 9 } });
+      map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#5B3FD9', 'line-width': 5 } });
+    }
+    const fitKey = R.res ? R.res.key : R.from ? `pts:${R.from.lat},${R.from.lng}` : '';
+    if (fitKey && inst.fitted !== fitKey) {
+      inst.fitted = fitKey;
+      const b = new window.maplibregl.LngLatBounds();
+      (R.res ? R.res.coords : pts.map(p => [p.lng, p.lat])).forEach(c => b.extend(c));
+      map.fitBounds(b, { padding: 56, maxZoom: 17, duration: 0 });
+    }
+  });
+}
+async function vmapRouteFetch(from, to, mode) {
+  let lastErr = null;
+  for (const base of VMAP_ROUTERS[mode] || VMAP_ROUTERS.car) {
+    try {
+      const r = await fetch(`${base}${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&alternatives=false&steps=false`);
+      if (r.status === 400) { const j = await r.json().catch(() => ({})); return { none: true, code: j.code }; }
+      if (!r.ok) throw new Error('http ' + r.status);
+      const j = await r.json();
+      const rt = j && j.code === 'Ok' && arr(j.routes)[0];
+      if (!rt || !rt.geometry || !arr(rt.geometry.coordinates).length) return { none: true, code: j && j.code };
+      return { coords: rt.geometry.coordinates, duration: num(rt.duration), distance: num(rt.distance), key: `${from.lat},${from.lng}>${to.lat},${to.lng}:${mode}` };
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('route');
+}
+async function vmapRouteGo() {
+  const R = VMAP.route; if (!R || !R.dest || !R.from) { vmapRouteRefresh(); return; }
+  if (!vmapLive()) { R.res = null; R.err = ''; R.busy = ''; vmapRouteRefresh(); return; }
+  R.busy = 'Finding the route…'; R.err = ''; R.res = null; vmapRouteRefresh();
+  const ask = `${R.from.lat},${R.from.lng}:${R.mode}:${R.vid}`; R.ask = ask;
+  try {
+    const res = await vmapRouteFetch(R.from, R.dest, R.mode);
+    if (VMAP.route !== R || R.ask !== ask) return;
+    R.busy = '';
+    if (res.none) { R.res = null; R.err = 'No road route was found between those points. Try another start, or Google Maps or Waze.'; }
+    else { R.res = res; R.err = ''; }
+  } catch (e) {
+    if (VMAP.route !== R || R.ask !== ask) return;
+    console.warn('route', e);
+    R.busy = ''; R.res = null; R.err = 'The route service couldn’t be reached. Google Maps and Waze below still work.';
+  }
+  vmapRouteRefresh();
+}
+async function vmapGeocodeDest(v) {
+  const R = VMAP.route; if (!R) return;
+  R.geo = 'busy'; vmapRouteRefresh();
+  try {
+    const near = venCampusSite() || VMAP_DEFAULT;
+    const r = await fetch(`${VMAP_SEARCH}?q=${encodeURIComponent(str(v.address).trim())}&limit=1&lang=en&lat=${near.lat}&lon=${near.lng}`);
+    const j = r.ok ? await r.json() : null;
+    const f = j && arr(j.features)[0];
+    if (VMAP.route !== R) return;
+    if (f && f.geometry && Array.isArray(f.geometry.coordinates)) {
+      R.dest = { lat: vmapRound(Number(f.geometry.coordinates[1])), lng: vmapRound(Number(f.geometry.coordinates[0])), label: v.name, site: false, guessed: true };
+      R.geo = 'ok';
+      const box = document.querySelector('#modal-root [data-vmap-routebox]');
+      if (box && !box.querySelector('.vmap-route')) box.querySelector('[data-route-top]').insertAdjacentHTML('afterend', vmapRouteMapHtml());
+      vmapMountAll();
+    } else R.geo = 'failed';
+  } catch (e) { if (VMAP.route === R) R.geo = 'failed'; console.warn('address search', e); }
+  vmapRouteRefresh();
+}
+function vmapRouteMe() {
+  const R = VMAP.route; if (!R) return;
+  if (!navigator.geolocation) { R.err = 'This browser can’t share your location. Choose the start on the map instead.'; return vmapRouteRefresh(); }
+  R.busy = 'Finding where you are…'; R.err = ''; R.picking = false; vmapRouteRefresh();
+  navigator.geolocation.getCurrentPosition((pos) => {
+    if (VMAP.route !== R) return;
+    R.from = { lat: vmapRound(pos.coords.latitude), lng: vmapRound(pos.coords.longitude), me: true };
+    vmapRouteGo();
+  }, (err) => {
+    if (VMAP.route !== R) return;
+    R.busy = '';
+    R.err = err && err.code === 1 ? 'Location is off for the Hub. Allow it in the browser’s site settings, or choose the start on the map.'
+      : 'Your location couldn’t be found just now. Try again, or choose the start on the map.';
+    vmapRouteRefresh();
+  }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
+}
+
 /* ---------------- what the pages show ---------------- */
-// The map box on an event or meeting card: the club map with this venue's pin (or the embedded map if Google
-// refused the key for the club map, or a sketch in demo mode).
+// Buttons for a venue: Route (in the Hub), then Google Maps and Waze for turn-by-turn.
+function vmapGoBtns(v, o = {}) {
+  const t = venTarget(v), q = venQuery(v);
+  if (!t && !str(v.address).trim()) return '';
+  const route = `<button class="btn ${o.primary === false ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="vmap-route" data-id="${esc(v.id)}">${ic('ven-dir', 14)} Route</button>`;
+  const gm = venExtBtn(t ? `https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}` : venDirUrl(q), 'Google Maps', 'external');
+  const wz = venExtBtn(t ? vmapWazeUrl(t) : `https://waze.com/ul?q=${encodeURIComponent(q)}&navigate=yes`, 'Waze', 'external');
+  return route + gm + wz;
+}
+// The map box on an event or meeting card: the campus picture for a room placed on it, else the map with its pin.
 function vmapCardBox(v) {
-  const campus = typeof cmapCardBox === 'function' ? cmapCardBox(v) : null;   // a campus venue placed on the campus map
+  const campus = typeof cmapCardBox === 'function' ? cmapCardBox(v) : null;
   if (campus) return campus;
-  if (!venHasPin(v)) return null;           // address only: the card uses the embedded map or the buttons
-  if (!vmapLive()) return vmapSketch([v], { h: 240 });
-  if (!venMapsKey() || VMAP.state === 'failed') return null;
+  const t = venTarget(v);
+  if (!t) return null;                       // address only: the Route button finds it
+  if (!vmapLive()) return vmapSketch([], { h: 240, site: { id: v.id, name: t.site ? `${v.name} (${t.label})` : v.name, kind: t.site ? 'site' : v.kind, lat: t.lat, lng: t.lng }, siteOn: true });
+  if (VMAP.state === 'failed') return null;
   return `<div class="vmap" data-vmap-host="card" data-vid="${esc(v.id)}">${VMAP.state === 'ready' ? '' : '<div class="vmap-empty small">Loading the map…</div>'}</div>`;
 }
-function vmapPickerHtml(v) {
-  const cur = v && venHasPin(v) ? { lat: v.lat, lng: v.lng } : null;
-  if (!vmapLive()) return vmapSketch(vmapPinned().filter(x => !v || x.id !== v.id), { pick: cur, vid: v ? v.id : '', h: 240, pickName: v ? v.name : '' });
-  if (!venMapsKey()) return '<p class="small muted">Add a Google Maps key in Club settings to place the pin on a map. Until then, paste a link or coordinates above.</p>';
-  if (VMAP.state === 'failed') return `<p class="small muted">${esc(vmapErrText())} Paste a link or coordinates above instead.</p>`;
-  return `<div class="vmap vmap-pick" data-vmap-host="pick" data-vid="${esc(v ? v.id : '')}">${VMAP.state === 'ready' ? '' : '<div class="vmap-empty small">Loading the map…</div>'}</div>`;
-}
-const vmapErrText = () => VMAP.err === 'auth'
-  ? 'Google refused the Maps key for the club map: turn on the Maps JavaScript API for it (Club settings → Google Maps).'
-  : 'The club map couldn’t load from Google. Check the connection and the Maps key.';
-// The Google part of the club card (or the demo sketch), for the given venues.
-function vmapGoogleBox(list, none) {
-  if (!vmapLive()) return `<div class="vmap-wrap">${vmapSketch(list, { club: true, focus: VMAP.focus, h: 360, empty: none })}</div>`;
-  if (!venMapsKey()) return `<div class="card-body"><p class="small muted">Add a Google Maps key in <button class="link-btn" data-act="nav" data-view="settings">Club settings</button> to show the club map.</p></div>`;
+// The map part of the club card (or the demo sketch), for the given venues.
+function vmapMapBox(list, none) {
+  const site = vmapShowSite() ? vmapSitePin() : null;
+  if (!vmapLive()) return `<div class="vmap-wrap">${vmapSketch(list, { club: true, focus: VMAP.focus, h: 360, empty: none, site })}</div>`;
   if (VMAP.state === 'failed') return `<div class="card-body"><div class="notice">${ic('alert', 17)}<div>${esc(vmapErrText())}</div></div></div>`;
-  return `<div class="vmap-wrap"><div class="vmap vmap-club" data-vmap-host="club">${VMAP.state === 'ready' ? '' : '<div class="vmap-empty small">Loading the club map…</div>'}</div></div>`;
+  return `<div class="vmap-wrap"><div class="vmap vmap-club" data-vmap-host="club">${VMAP.state === 'ready' ? '' : '<div class="vmap-empty small">Loading the map…</div>'}</div></div>`;
 }
-// Under the club map: the chosen venue (tips, directions, edit), or a hint (plain text).
+// Under the club map: the chosen venue (tips, route, edit), or a hint (plain text).
 function vmapInfoHtml(f, hint = '') {
   if (!f) return hint ? `<div class="vmap-info small muted">${esc(hint)}</div>` : '';
   const cp = typeof cmapPinOf === 'function' ? cmapPinOf(f) : null;
-  const google = venHasPin(f) || !!str(f.address).trim() || !cp;   // a room only on the campus map has nothing to look up on Google
   return `<div class="vmap-info"><div class="vmap-info-h"><span class="role-ic">${ic(f.kind === 'outside' ? 'ven-map' : 'pin', 16)}</span><div style="min-width:0"><b>${esc(f.name)}</b><div class="small muted">${esc(venDescribe(f))}</div></div>
       <button class="btn btn-ghost btn-icon btn-sm" data-act="vmap-focus" data-id="" aria-label="Close">${ic('x', 15)}</button></div>
       ${f.tips ? `<div class="ven-tips small">${ic('info', 13)}<span>${esc(f.tips)}</span></div>` : ''}
-      <div class="ven-btns">${google ? venExtBtn(venDirUrl(venQuery(f)), 'Directions', 'ven-dir', 'btn-primary') + venExtBtn(venSearchUrl(venQuery(f)), 'Open in Google Maps', 'external') : ''}${cp ? `<button class="btn ${google ? 'btn-subtle' : 'btn-primary'} btn-sm" data-act="cmap-full" data-id="${esc(cp.m.id)}" data-v="${esc(f.id)}">${ic('cmap-full', 14)} Full size</button>` : ''}${isAdmin() ? `<button class="btn btn-subtle btn-sm" data-act="ven-edit" data-id="${esc(f.id)}">${ic('edit', 14)} Edit</button>` : ''}</div></div>`;
+      <div class="ven-btns">${vmapGoBtns(f)}${cp ? `<button class="btn btn-subtle btn-sm" data-act="cmap-full" data-id="${esc(cp.m.id)}" data-v="${esc(f.id)}">${ic('cmap-full', 14)} Full size</button>` : ''}${isAdmin() ? `<button class="btn btn-subtle btn-sm" data-act="ven-edit" data-id="${esc(f.id)}">${ic('edit', 14)} Edit</button>` : ''}</div></div>`;
 }
 function vmapClubCard() {
   if (vmapCampus()) return cmapClubCard();
-  const pinned = vmapPinned(), unpinned = venList().length - pinned.length;
+  const pinned = vmapPinned(), unpinned = venList().filter(v => !venTarget(v)).length;
   const list = vmapClubList(), filter = vmapFilterNow();
   const seg = `<div class="seg vmap-seg" role="group" aria-label="Which venues">${Object.entries(VMAP_FILTERS).map(([k, l]) => `<button class="${filter === k ? 'on' : ''}" data-act="vmap-filter" data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>`;
   const none = filter === 'outside' ? 'No outside venue has a map pin yet.' : 'No campus venue has a map pin yet.';
-  const box = pinned.length ? vmapGoogleBox(list, none) : `<div class="card-body"><p class="small muted">No venue has a map pin yet. Add one, or edit a venue and click the map to place its pin.</p></div>`;
+  const box = pinned.length || vmapSitePin() ? vmapMapBox(list, none) : `<div class="card-body"><p class="small muted">No venue has a map pin yet. Set the campus location, or edit a venue and tap the map to place its pin.</p></div>`;
   const f = list.find(v => v.id === VMAP.focus) || null;
-  const info = f ? vmapInfoHtml(f) : pinned.length ? vmapInfoHtml(null, list.length ? 'Tap a pin to see the venue, its tips and directions.' : none) : '';
+  const info = f ? vmapInfoHtml(f) : pinned.length ? vmapInfoHtml(null, list.length ? 'Tap a pin to see the venue, its tips and the route.' : none) : '';
   return `<div class="card vmap-card"><div class="card-head"><div><h3>Club map</h3><div class="sub">${pinned.length} venue${pinned.length === 1 ? '' : 's'} on the map${unpinned ? ` · ${unpinned} found by address only` : ''}</div></div>${pinned.length ? seg : ''}</div>${box}${info}</div>`;
 }
 Object.assign(ACTS, {
@@ -13369,13 +13641,30 @@ Object.assign(ACTS, {
     render();
     if (d.id) { const card = document.querySelector('.vmap-card'); if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   },
+  'vmap-route': (d) => vmapRouteOpen(d.id),
+  'vmap-route-mode'(d) { const R = VMAP.route; if (!R || !VMAP_MODES[d.m] || R.mode === d.m) return; R.mode = d.m; R.res = null; if (R.from) vmapRouteGo(); else vmapRouteRefresh(); },
+  'vmap-route-me': () => vmapRouteMe(),
+  'vmap-route-pick'() {
+    const R = VMAP.route; if (!R) return;
+    if (!vmapLive()) { R.err = 'Demo mode: on the live Hub you tap the map to choose the start.'; return vmapRouteRefresh(); }
+    R.picking = !R.picking; R.err = ''; vmapRouteRefresh();
+  },
+  'vmap-search': (d) => vmapSearch(d.for),
+  'vmap-search-use'(d) {
+    const x = arr(VMAP.search[d.for])[Number(d.i)]; if (!x) return;
+    vmapSetPickInput(x.lat, x.lng, d.for);
+    // An outside venue with no address yet takes the one found.
+    const addr = d.for === 'vn-pin' ? document.getElementById('vn-addr') : null;
+    if (addr && !addr.value.trim() && x.addr) addr.value = x.addr.slice(0, 200);
+    const box = document.querySelector(`[data-vmap-results="${d.for}"]`); if (box) box.innerHTML = `<p class="small">${ic('check', 13)} Pin placed at <b>${esc(x.name)}</b>. Drag it to fine-tune.</p>`;
+  },
 });
 
 /* =====================================================================
-   CAMPUS MAP (module "ven") — the college's own map for rooms on campus, instead of Google Maps.
+   CAMPUS MAP (module "ven") — the college's own map for rooms on campus, inside the campus.
    An Advisor adds a picture of the campus map or a floor plan (photo, image or PDF; up to 6) and pins
    each campus venue on it with one click in the venue form. The Club map then shows that picture with
-   the pins (On campus) and keeps Google Maps for outside places (Outside); events and meetings at a
+   the pins (On campus) and keeps the street map for outside places (Outside); events and meetings at a
    campus venue show the picture with its pin, and open it full size with zoom.
    Data: campusMaps/{id}      = { name, w, h, order, ver, type, bytes, updatedAt, updatedBy, updatedByName }  (small, watched)
          campusMapImages/{id} = { type, data (base64, up to 950,000 characters), ver, updatedAt, updatedBy }  (read when shown)
@@ -13539,7 +13828,7 @@ document.addEventListener('scroll', (e) => {
   if (v) CMAP.scroll[v.dataset.cmapView] = { l: s.scrollLeft, t: s.scrollTop };
 }, true);
 
-/* ---------------- Club map card: On campus (the picture) | Outside (Google Maps) ---------------- */
+/* ---------------- Club map card: On campus (the picture) | Outside (the street map) ---------------- */
 function cmapFocus(v) {        // "Show" on a venue, or a pin: open the right view and map
   const p = cmapPinOf(v);
   if (p) { VMAP.filter = 'campus'; VMAP.panTo = ''; CMAP.tab = p.m.id; if ((CMAP.zoom['club:' + p.m.id] || 1) > 1) CMAP.center['club:' + p.m.id] = { x: p.x, y: p.y }; }
@@ -13552,7 +13841,7 @@ function cmapClubCard() {
   const unplaced = all.filter(v => v.kind !== 'outside' && !cmapPinOf(v));
   const f = vmapFilterNow();
   const seg = `<div class="seg vmap-seg" role="group" aria-label="Which venues">${[['campus', 'On campus'], ['outside', 'Outside']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-act="vmap-filter" data-f="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>`;
-  const sub = `${placed.length} on ${maps.length > 1 ? 'the campus maps' : 'the campus map'} · ${outside.length} on Google Maps`;
+  const sub = `${placed.length} on ${maps.length > 1 ? 'the campus maps' : 'the campus map'} · ${outside.length} on the street map`;
   let body = '', info = '', miss = '';
   if (f === 'campus') {
     const m = cmapCur(), list = cmapVenuesOn(m);
@@ -13564,10 +13853,11 @@ function cmapClubCard() {
   } else {
     const none = 'No outside place has a map pin yet.';
     const byAddr = all.filter(v => v.kind === 'outside' && !venHasPin(v)).length;
-    body = outside.length ? vmapGoogleBox(outside, none)
-      : `<div class="card-body"><p class="small muted">${none}${byAddr ? ` ${byAddr === 1 ? 'One is' : byAddr + ' are'} found by address only.` : ''}${isAdmin() ? ' Edit an outside venue and click the Google map to place its pin.' : ''}</p></div>`;
+    const hint = `${none}${byAddr ? ` ${byAddr === 1 ? 'One is' : byAddr + ' are'} found by address only.` : ''}${isAdmin() ? ' Edit an outside venue and tap the map to place its pin.' : ''}`;
+    body = outside.length || vmapSitePin() ? vmapMapBox(outside, none) : `<div class="card-body"><p class="small muted">${esc(hint)}</p></div>`;
     const focus = outside.find(v => v.id === VMAP.focus) || null;
-    info = focus ? vmapInfoHtml(focus) : outside.length ? vmapInfoHtml(null, 'Tap a pin to see the place, its tips and directions.') : '';
+    // With only the campus location on the map, the hint goes under it.
+    info = focus ? vmapInfoHtml(focus) : outside.length ? vmapInfoHtml(null, 'Tap a pin to see the place, its tips and the route.') : vmapSitePin() ? vmapInfoHtml(null, hint) : '';
   }
   return `<div class="card vmap-card cmap-card"><div class="card-head"><div><h3>Club map</h3><div class="sub">${esc(sub)}</div></div>${seg}</div>${body}${info}${miss}</div>`;
 }
@@ -13622,7 +13912,7 @@ function cmapPickerField(v, kind) {
   const hidden = `<input type="hidden" name="cm" id="vn-cm" value="${p ? esc(p.m.id) : ''}"><input type="hidden" name="cx" id="vn-cx" value="${p ? p.x : ''}"><input type="hidden" name="cy" id="vn-cy" value="${p ? p.y : ''}">`;
   return `<div class="field full" data-cmap-field${kind === 'outside' ? ' hidden' : ''}><span class="label">Place it on the campus map</span>${hidden}
     <div data-cmap-picker data-vid="${esc(v ? v.id : '')}">${cmapPickerInner(v ? v.id : '', v ? v.name : '', p)}</div>
-    <span class="help">Click where the room is; click again to move it. Zoom in with + on a floor plan. A room on the campus map needs no Google Maps pin or address.</span></div>`;
+    <span class="help">Click where the room is; click again to move it. Zoom in with + on a floor plan. A room on the campus map needs no map pin or address.</span></div>`;
 }
 function cmapPickRefresh() {
   const host = document.querySelector('[data-cmap-picker]');
@@ -13645,7 +13935,7 @@ document.addEventListener('click', (e) => {
   CMAP.pickTab = mid;
   cmapPickRefresh();
 });
-// Kind changes: a campus room gets the campus picture; an outside place gets the Google map to place its pin.
+// Kind changes: a campus room gets the campus picture; an outside place gets the street map to place its pin.
 document.addEventListener('change', (e) => {
   if (!e.target || e.target.id !== 'vn-kind') return;
   const campus = e.target.value !== 'outside';
@@ -13782,7 +14072,7 @@ function cmapManageCard() {
         <button class="btn btn-ghost btn-icon btn-sm" data-act="cmap-del" data-id="${esc(m.id)}" aria-label="${esc('Remove ' + m.name)}" title="Remove">${ic('trash', 15)}</button></span></div></div>`;
   }).join('');
   const body = maps.length ? `<div class="list">${rows}</div>`
-    : `<div class="card-body"><p class="small" style="color:var(--ink-2);margin:0">Add a picture of the college’s campus map or a floor plan (a photo, an image or a PDF), then edit each campus venue and click where it is. The club map and event pages then show your own map for rooms on campus, and Google Maps only for outside places.</p></div>`;
+    : `<div class="card-body"><p class="small" style="color:var(--ink-2);margin:0">Add a picture of the college’s campus map or a floor plan (a photo, an image or a PDF), then edit each campus venue and click where it is. The club map and event pages then show your own map for rooms on campus, and the street map for outside places.</p></div>`;
   return `<div class="card cmap-manage" data-cmap-manage><div class="card-head"><div><h3>Campus maps</h3><div class="sub">${maps.length ? `${maps.length} of ${CMAP_MAX}. The first one opens first.` : 'Your own map for rooms on campus'}</div></div>${add}</div>${body}
     ${maps.length ? `<p class="small muted cmap-foot">Pictures are kept in the Hub but not in the backup file, so keep the originals.</p>` : ''}</div>`;
 }
@@ -13846,7 +14136,7 @@ Object.assign(ACTS, {
     if (on.length) {
       const ids = new Set(on.map(v => v.id));
       const venues = venList().map(v => { if (!ids.has(v.id)) return v; const { cm, cx, cy, ...rest } = v; return rest; });
-      ops.push({ op: 'set', col: 'settings', id: 'venues', data: { venues, ...cmapStamp() } });
+      ops.push({ op: 'set', col: 'settings', id: 'venues', data: venDocData(venues) });
     }
     try { await Backend.batch(ops); if (CMAP.tab === m.id) CMAP.tab = ''; toast(`${m.name} removed`); }
     catch (e) { toast(friendlyError(e), true); }
