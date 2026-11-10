@@ -1481,7 +1481,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '6 Nov 2026 · 1';
+const HUB_VERSION = '10 Nov 2026 · 1';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -3308,10 +3308,10 @@ function docChip(d) {
 }
 function docSteps(d) {
   const done = (by, at, role) => by ? { who: by, when: at, role } : null;
-  if (d.type === 'notice') return [
-    { label: 'Prepared by Secretary', done: done(d.createdByName, d.createdAt) },
-    { label: 'Issued to attendees', done: d.status === 'issued' ? done(d.preparedByName || d.createdByName, d.issuedAt) : null },
-  ];
+  if (d.type === 'notice') { const sg = docSigner(d); return [
+    { label: `Prepared by ${sg.role}`, done: done(sg.name, d.createdAt) },
+    { label: 'Issued to attendees', done: d.status === 'issued' ? done(d.preparedByName || sg.name, d.issuedAt) : null },
+  ]; }
   const prepared = { label: 'Prepared by Secretary', done: ['submitted', 'checked', 'approved'].includes(d.status) ? done(d.preparedByName, d.preparedAt) : null };
   if (d.type === 'proposal') return [prepared,
     { label: 'Part C by Treasurer', done: (d.finance || {}).done ? done((d.finance || {}).doneByName, (d.finance || {}).doneAt) : null, parallel: true },
@@ -3486,7 +3486,54 @@ function editNotice(d) {
       : `<li><span class="n">${i + 1}.</span><span>${esc(a)}</span></li>`).join('')}</ol>
     ${ed ? `<div class="row row-wrap" style="margin-top:10px">${addRowBtn('body.agenda', 'text', 'Add item')}<button type="button" class="btn btn-ghost btn-sm" data-act="doc-preset-agenda">${ic('refresh', 14)} Use ${esc(t.label.toLowerCase())} agenda</button></div>` : ''}
   `, { sub: 'Numbered in the letter under “2. Meeting agenda”' })}
-  ${secCard('Signed by', 'Automatic', false, `<p>${esc(d.preparedByName || (docCan(d, 'body') && !isAdmin() ? S.me.name : secretaryName()))}<br><span class="muted small">(${esc(d.preparedByRole || (docCan(d, 'body') && !isAdmin() ? signerRole(d) : 'Secretary'))} of ${esc(CLUB_FULL)})</span></p>`)}`;
+  ${signerCard(d, b, ed)}`;
+}
+/* ---------------- who signs a notice / prepares minutes ----------------
+   One answer for the page, the preview and the PDF (docSigner). The writer can choose anyone on the committee, or
+   type a name (body.signer = { uid, name, role }); otherwise it's the event meeting's director for its notice (when
+   they're one of its writers), else the current Secretary (else the meeting's first writer). Issuing a notice or submitting minutes fixes it on the document, so the
+   record keeps who signed even after the committee changes. Older documents without it show who issued them. */
+function docDefaultSigner(d) {
+  const sec = holdersOf('Secretary')[0], secretary = { uid: sec ? sec.id : '', name: sec ? sec.name : '', role: 'Secretary' };
+  const m = d && d.linkId && (d.type === 'notice' || d.type === 'minutes') ? meetingById(d.linkId) : null;
+  if (!m) return secretary;
+  const writers = arr(d.type === 'notice' ? m.noticeWriters : m.minuteWriters).map(id => S.data.members.find(x => x.id === id)).filter(Boolean);
+  const a = m.activityId ? S.data.activities.find(x => x.id === m.activityId) : null;
+  const dir = a && a.director ? writers.find(x => x.id === a.director.uid && x.role !== 'Secretary') : null;
+  if (dir && d.type === 'notice') return { uid: dir.id, name: dir.name, role: 'Event Director' };   // an event meeting's notice
+  if (!writers.length || writers.some(x => x.role === 'Secretary')) return secretary;
+  if (dir) return { uid: dir.id, name: dir.name, role: 'Event Director' };
+  return { uid: writers[0].id, name: writers[0].name, role: docRoleFor(writers[0], d) };
+}
+function docRoleFor(member, d) {
+  const m = d && d.linkId ? meetingById(d.linkId) : null;
+  const a = m && m.activityId ? S.data.activities.find(x => x.id === m.activityId) : null;
+  return a && a.director && a.director.uid === member.id && member.role !== 'Secretary' ? 'Event Director' : (member.role || 'Secretary');
+}
+function docSigner(d, body) {
+  const b = body || (d && d.body) || {}, s = b.signer;
+  if (s && typeof s === 'object') return { name: str(s.name).trim(), role: str(s.role).trim() || 'Secretary', chosen: true };   // chosen (a name still to type prints “(Name)”)
+  if (d && ['submitted', 'checked', 'approved', 'issued'].includes(d.status) && d.preparedByName) return { name: d.preparedByName, role: d.preparedByRole || 'Secretary' };
+  const def = docDefaultSigner(d);
+  return { name: def.name, role: def.role };
+}
+function signerCard(d, b, ed) {
+  const minutes = d.type === 'minutes', title = minutes ? 'Prepared by' : 'Signed by';
+  const sg = docSigner(d, b), cur = b.signer && typeof b.signer === 'object' ? b.signer : null;
+  const line = `<p class="doc-signer-line"${ed ? ' style="margin-top:12px"' : ''}>${esc(sg.name || '(Name)')}<br><span class="muted small">(${esc(sg.role)} of ${esc(CLUB_FULL)})</span></p>`;
+  if (!ed) return secCard(title, sg.chosen ? 'Fixed' : 'Automatic', false, line);
+  const def = docDefaultSigner(d), members = S.data.members.slice().sort((x, y) => str(x.name).localeCompare(str(y.name)));
+  const sel = cur ? (cur.uid && members.some(m => m.id === cur.uid) ? cur.uid : 'other') : '';
+  return secCard(title, 'Secretary', true, `<div class="form-grid">
+      <div class="field full"><label for="doc-signer">${minutes ? 'Who prepared the minutes' : 'Who signs the letter'}</label>
+        <select class="input" id="doc-signer" data-change="doc-signer">
+          <option value=""${sel === '' ? ' selected' : ''}>Automatic: ${esc(def.name || 'the Secretary')} (${esc(def.role)})</option>
+          ${members.map(m => `<option value="${esc(m.id)}"${sel === m.id ? ' selected' : ''}>${esc(m.name)} (${esc(m.role)})</option>`).join('')}
+          <option value="other"${sel === 'other' ? ' selected' : ''}>Someone else…</option></select>
+        <span class="help">Printed ${minutes ? 'under “Prepared by”' : 'under “Best regards,”'}. Automatic is ${d.linkId ? 'the meeting’s writer or ' : ''}the current Secretary; ${minutes ? 'submitting' : 'issuing'} fixes it on the document.</span></div>
+      ${cur && sel === 'other' ? fIn('body.signer.name', 'Name', cur.name, { half: true, max: 80, req: true, rerender: true, ph: 'Full name' }) : ''}
+      ${cur ? fIn('body.signer.role', 'Position', cur.role, { half: true, max: 60, rerender: true, ph: 'e.g. Secretary' }) : ''}
+    </div>${line}`, { sub: 'Exactly as it prints' });
 }
 // How the person issuing a notice signs it: Secretary, or e.g. "Event Director" for an event meeting.
 function signerRole(d) {
@@ -3497,6 +3544,16 @@ function signerRole(d) {
   return myRole() || 'Secretary';
 }
 function secretaryName() { const s = holdersOf('Secretary')[0]; return s ? s.name : '(Secretary)'; }
+// Before issuing a notice or submitting minutes: keep the signer shown on the page on the document.
+function docFreezeSigner(d) {
+  if (!S.doc || !d || !(d.type === 'notice' || d.type === 'minutes') || !docCan(d, 'body')) return;
+  const b = S.doc.draft.body || (S.doc.draft.body = {});
+  if (b.signer && typeof b.signer === 'object' && str(b.signer.name).trim()) return;
+  const s = docDefaultSigner(d);
+  if (!s.name) return;
+  b.signer = { uid: s.uid || '', name: s.name, role: s.role };
+  markDirty('body');
+}
 
 function quorumInfo(b) {
   const t = meetingTypeOf(b.meetingType);
@@ -3561,7 +3618,8 @@ function editMinutes(d) {
   ${secCard('Close of meeting', 'Secretary', ed, `<div class="form-grid">
     ${fIn('body.adjournedAt', 'Meeting adjourned at', b.adjournedAt, { ro: !ed, type: 'time', half: true })}
     ${fIn('body.nextMeeting', 'Next meeting on', b.nextMeeting, { ro: !ed, half: true, ph: 'e.g. Friday, 16 October 2026, 8:00 pm' })}
-  </div>`)}`;
+  </div>`)}
+  ${signerCard(d, b, ed)}`;
 }
 
 function financeEditor(d, isReport) {
@@ -3920,7 +3978,7 @@ function blankRows(rows, min, cols) {
 function printNotice(d) {
   const b = d.body || {};
   const day = /^\d{4}-\d{2}-\d{2}$/.test(str(b.date)) ? DOW_LONG[parseDate(b.date).getDay()] : '';
-  const sign = OFFLINE_MODE ? (offlineSign(d, 'prepared').name || '_______________') : (d.preparedByName || d.createdByName || secretaryName());
+  const sg = docSigner(d), sign = OFFLINE_MODE ? (offlineSign(d, 'prepared').name || '_______________') : (sg.name || '(Name)');
   return printShell(docTitleFrom('notice', b), [`
     <div class="addr">${P(CLUB_FULL)}<br>${CLUB_ADDRESS.map(P).join('<br>')}</div>
     <p style="margin-top:20mm">Dear ${P(b.recipient) || '….'},</p>
@@ -3936,7 +3994,7 @@ function printNotice(d) {
     <div class="np" style="margin-top:12mm"><span>3.</span><div>Looking forward to your presence, support and participation.</div></div>
     <p style="margin-top:10mm">Thank you.</p>
     <p style="margin-top:8mm">Best regards,</p>
-    <div class="sig"><div class="line"></div>${P(sign)}<br>(${P(d.preparedByRole || 'Secretary')} of ${P(CLUB_FULL)})</div>
+    <div class="sig"><div class="line"></div>${P(sign)}<br>(${P(OFFLINE_MODE ? 'Secretary' : sg.role)} of ${P(CLUB_FULL)})</div>
   `], { watermark: OFFLINE_MODE ? offlineWatermark(d) : d.status === 'draft' });
 }
 
@@ -3970,7 +4028,7 @@ function printMinutes(d) {
     </table>
     <div class="ml"><p>Meeting adjourned at: ${P(fmtTime(b.adjournedAt))}</p><p>Next meeting on: ${P(b.nextMeeting)}</p></div>
     <div class="signs">
-      <div><b>Prepared by:</b><div class="line"></div>${OFFLINE_MODE ? P(offlineSign(d, 'prepared').name || '(Name)') : ['submitted', 'checked', 'approved'].includes(d.status) && d.preparedByName ? P(d.preparedByName) : P(d.createdByName || '(Name)')}<br>${P(d.preparedByRole || 'Secretary')} of ${P(CLUB_FULL)}</div>
+      <div><b>Prepared by:</b><div class="line"></div>${OFFLINE_MODE ? P(offlineSign(d, 'prepared').name || '(Name)') : P(docSigner(d).name || '(Name)')}<br>${P(OFFLINE_MODE ? 'Secretary' : docSigner(d).role)} of ${P(CLUB_FULL)}</div>
       <div><b>Checked by:</b><div class="line"></div>${checked ? P(d.checkedByName) : '(Name)'}<br>${checked ? checkedPos : 'President of ' + P(CLUB_FULL)}</div>
     </div>
     <div class="signs" style="grid-template-columns:1fr"><div><b>Approved by:</b><div class="line"></div>${OFFLINE_MODE ? P(offlineSign(d, 'approved').name || '(Name)') : d.status === 'approved' ? P(d.approvedByName) : '(Name)'}<br>Advisor of ${P(CLUB_FULL)}</div></div>
@@ -5569,6 +5627,7 @@ function validateDocBody(d) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(str(b.date))) return 'Enter the meeting date.';
     if (d.type === 'notice' && !arr(b.agenda).some(a => str(a).trim())) return 'Add at least one agenda item.';
     if (d.type === 'notice' && !str(b.venue).trim()) return 'Enter the venue.';
+    if (b.signer && typeof b.signer === 'object' && !str(b.signer.name).trim()) return d.type === 'notice' ? 'Type the name of who signs the letter, or choose Automatic.' : 'Type the name of who prepared the minutes, or choose Automatic.';
   } else if (!str(b.activityName).trim()) return 'Enter the activity name.';
   return '';
 }
@@ -5662,6 +5721,7 @@ Object.assign(ACTS, {
     const to = `the President to ${d.type === 'report' ? 'verify' : d.type === 'proposal' ? 'approve' : 'check'}`;
     const ok = await confirmDialog({ title: 'Submit this document?', body: `It goes to ${to}. You won’t be able to edit it unless you withdraw it or it’s returned.`, confirm: 'Submit' });
     if (!ok) return;
+    docFreezeSigner(d);
     try {
       await writeDoc(d, { status: 'submitted', preparedBy: S.me.uid, preparedByName: S.me.name, preparedByRole: isAdmin() ? 'Advisor' : d.type === 'minutes' ? signerRole(d) : 'Secretary', preparedAt: now(), checkedBy: null, checkedByName: null, checkedByRole: null, checkedAt: null, approvedBy: null, approvedByName: null, approvedAt: null, approveNote: '' });
       await Backend.batch(noteOps(holderUids(DOC_CHECK_ROLES), `${d.type === 'report' ? 'Verify' : d.type === 'proposal' ? 'Approve' : 'Check'}: ${d.title}`, `${S.me.name} submitted it.`, { view: 'doc', id: d.id })).catch(() => {});
@@ -5685,6 +5745,7 @@ Object.assign(ACTS, {
     const auto = typeof dsAutoNote === 'function' ? dsAutoNote(d, true) : '';
     const ok = await confirmDialog({ title: 'Issue this notice?', body: `${notes.length ? notes.join('<br><br>') + '<br><br>' : ''}Issuing records today as the notice date and locks the letter. ${auto ? esc(auto) : 'Send the PDF to everyone invited.'}`, confirm: short ? 'Issue anyway' : 'Issue notice', danger: short });
     if (!ok) return;
+    docFreezeSigner(d);
     const conn = typeof dsAutoConnect === 'function' ? dsAutoConnect(d) : null;   // still inside the click: Google's window may open
     if (conn) conn.catch(() => {});
     try {
@@ -5781,6 +5842,15 @@ ACTS.signout = async (dd, el, e) => { if (!(await leaveDocOk())) return; S.doc =
 Object.assign(CHANGES, {
   'doc-mine': (el) => { S.docFilter.mine = el.checked; render(); },
   'doc-rerender': () => render(),
+  'doc-signer'(el) {
+    if (!S.doc) return;
+    const b = S.doc.draft.body || (S.doc.draft.body = {}), v = el.value, d = docById(S.doc.id);
+    if (!v) delete b.signer;
+    else if (v === 'other') b.signer = { uid: '', name: b.signer && !b.signer.uid ? str(b.signer.name) : '', role: str(b.signer && b.signer.role) || 'Secretary' };
+    else { const m = S.data.members.find(x => x.id === v); if (m) b.signer = { uid: m.id, name: str(m.name), role: docRoleFor(m, d) }; }
+    markDirty('body'); render();
+    if (v === 'other') { const n = document.getElementById(fid('body.signer.name')); if (n) n.focus(); }
+  },
   async 'doc-mtype'(el) {
     const b = S.doc.draft.body; const d = docById(S.doc.id); const t = meetingTypeOf(el.value);
     if (d && d.type === 'notice') {
