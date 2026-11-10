@@ -1223,6 +1223,10 @@ section > .agm-election{border:0;padding:0;background:none}
   .vmap-route{height:280px}
   .vmap-search{flex-wrap:wrap}
 }
+/* the route's "where you start" search */
+.vmap-start .vmap-search{margin-bottom:0}
+.vmap-start .vmap-results:not(:empty){margin-top:8px}
+.vmap-start .vmap-res-list{max-height:220px;overflow:auto}
 
 /* ---- campus map (n3-campusmap.js): the college's own map picture with venue pins ---- */
 .cmap{position:relative;--mh:460px;background:var(--surface-2);min-width:0}
@@ -1278,6 +1282,37 @@ section > .agm-election{border:0;padding:0;background:none}
   .cmap-foot{padding:10px 14px 12px}
 }
 
+/* ---- campus walks (n4-campuswalk.js): walking routes on the campus map picture, and drawing the walkways ---- */
+.cwalk-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
+.cwalk-casing{fill:none;stroke:#ffffff;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.cwalk-line{fill:none;stroke:#5B3FD9;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.cwalk-from{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cwalk-from > span{margin-right:2px}
+.cwalk-view .vmap-pin{pointer-events:none}
+/* the editor */
+.cwalk-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.cwalk-tools{flex-wrap:wrap;max-width:100%}
+.cwalk-help p{margin:0 0 6px;color:var(--ink-2)}
+.cwalk-state{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-weight:600}
+.cwalk-name{width:200px;max-width:100%;height:32px}
+.cwalk-metres{width:110px;height:32px}
+.cwalk-ed .cmap-in{cursor:crosshair}
+.cwalk-layer{position:absolute;inset:0;pointer-events:none;z-index:2}
+.cwalk-layer .vmap-pin{pointer-events:none}
+.cwalk-ed-line{stroke:#5B3FD9;stroke-width:4;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.cwalk-ed-line.sel{stroke:#d4380d;stroke-width:6}
+.cwalk-ed-scale{stroke:#c27a00;stroke-width:3;stroke-dasharray:8 6;vector-effect:non-scaling-stroke}
+.cwalk-dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#ffffff;border:3px solid #5B3FD9;box-sizing:border-box;z-index:3}
+.cwalk-dot.end{background:#5B3FD9;box-shadow:0 0 0 4px rgba(91,63,217,.28)}
+.cwalk-dot.sel{border-color:#d4380d;background:#ffd8cc;width:16px;height:16px;margin:-8px 0 0 -8px}
+.cwalk-dot.lone{border-style:dashed}
+.cwalk-mark{position:absolute;transform:translate(-50%,-50%);min-width:20px;height:20px;padding:0 4px;border-radius:999px;background:#c27a00;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;z-index:4}
+@media (max-width:600px){ .cwalk-name{width:100%} }
+/* the editor: rooms as small faint markers (no labels), so the walkways stay readable */
+.cwalk-layer .vmap-pin.faint{opacity:.5}
+.cwalk-layer .vmap-pin.faint .vmap-lbl{display:none}
+@media (max-width:600px){ .cwalk-layer .vmap-lbl,.cwalk-view .vmap-lbl{font-size:10px;padding:1px 5px} .cwalk-layer .vmap-pin.start:not(.on) .vmap-lbl{display:none} }
+
 /* ---------- new term: carry over, handover (p-term.js); finished documents (q-docshare.js) ---------- */
 .sec-h{font-size:15px;font-weight:700;margin:22px 0 10px;color:var(--ink-2)}
 .carry-row{align-items:flex-start}
@@ -1330,6 +1365,15 @@ a.btn.disabled{opacity:.45;pointer-events:none}
   .hop-read .li-side{flex-basis:100%;justify-content:flex-start}
 }
 .hop-addnote{display:inline-flex;align-items:center;gap:3px;padding:5px 4px;color:var(--accent);font-weight:600}
+
+/* ---- sending finished documents (q2-docsend.js): the signature preview and the review pop-up ---- */
+.dsend-sig{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#ffffff;color:#222222;overflow-wrap:anywhere;max-width:100%}
+.dsend-sig a{color:#1155cc}
+.dsend-foot{flex-wrap:wrap;gap:8px}
+.ds-check{display:flex;gap:8px;align-items:flex-start;font-size:13.5px}
+.ds-check input{margin-top:3px}
+.ds-sent{margin:0}
+@media (max-width:600px){ .dsend-foot .btn{flex:1 1 auto} }
 
 /* ---------- AGM page (r-agm.js) ---------- */
 .agmp-hero-body{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
@@ -1437,7 +1481,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '5 Nov 2026 · 2';
+const HUB_VERSION = '6 Nov 2026 · 1';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -5576,6 +5620,7 @@ function openDocDecision(kind) {
       ${skipped ? `<div class="notice" style="margin-bottom:12px">${ic('alert', 17)}<div>The President hasn’t ${d.type === 'report' ? 'verified' : 'checked'} this yet. The template expects their sign-off first.</div></div>` : ''}
       <div class="field"><label for="dd-note">${approve ? (d.type === 'proposal' ? 'Remarks (printed in Part D)' : 'Remarks (optional)') : 'What needs to change?<span class="req">*</span>'}</label>
       <textarea class="input" id="dd-note" name="note" maxlength="1000" rows="4" placeholder="${approve ? 'Optional' : 'Tell the Secretary what to fix'}"></textarea></div>
+      ${approve && typeof dsAutoNote === 'function' && dsAutoNote(d) ? `<p class="small muted" style="margin:10px 0 0">${ic('folder', 13)} ${esc(dsAutoNote(d))}</p>` : ''}
       <div class="form-error" data-err hidden style="margin-top:10px"></div></div>
     <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button type="submit" class="btn ${approve ? 'btn-approve' : 'btn-danger'}">${approve ? ic('check', 14) + ' ' : ''}${verb}</button></div></form>`);
 }
@@ -5637,10 +5682,16 @@ Object.assign(ACTS, {
     const notes = [];
     if (short) notes.push('<b>This is short notice.</b> Art. 7.1.2 and 7.3.2 ask for the notice to go out at least 7 days before the meeting.');
     if (link && link.status === 'cancelled') notes.push('The linked meeting has been cancelled.');
-    const ok = await confirmDialog({ title: 'Issue this notice?', body: `${notes.length ? notes.join('<br><br>') + '<br><br>' : ''}Issuing records today as the notice date and locks the letter. Send the PDF to everyone invited.`, confirm: short ? 'Issue anyway' : 'Issue notice', danger: short });
+    const auto = typeof dsAutoNote === 'function' ? dsAutoNote(d, true) : '';
+    const ok = await confirmDialog({ title: 'Issue this notice?', body: `${notes.length ? notes.join('<br><br>') + '<br><br>' : ''}Issuing records today as the notice date and locks the letter. ${auto ? esc(auto) : 'Send the PDF to everyone invited.'}`, confirm: short ? 'Issue anyway' : 'Issue notice', danger: short });
     if (!ok) return;
-    try { await writeDoc(d, { status: 'issued', issuedAt: now(), preparedBy: S.me.uid, preparedByName: S.me.name, preparedByRole: isAdmin() ? 'Advisor' : signerRole(d), preparedAt: now() }); toast('Notice issued. Preview it to save the PDF, and send it to everyone invited and to the Advisor (Art. 13.3).'); render(); }
-    catch (e) { toast(friendlyError(e), true); }
+    const conn = typeof dsAutoConnect === 'function' ? dsAutoConnect(d) : null;   // still inside the click: Google's window may open
+    if (conn) conn.catch(() => {});
+    try {
+      await writeDoc(d, { status: 'issued', issuedAt: now(), preparedBy: S.me.uid, preparedByName: S.me.name, preparedByRole: isAdmin() ? 'Advisor' : signerRole(d), preparedAt: now() });
+      toast(conn ? 'Notice issued. Saving the PDF to Google Drive…' : 'Notice issued. Preview it to save the PDF, and send it to everyone invited and to the Advisor (Art. 13.3).'); render();
+      if (conn) dsAutoSave(d.id, conn);
+    } catch (e) { toast(friendlyError(e), true); }
   },
   async 'doc-revise'() {
     const d = currentDoc(); if (!d) return;
@@ -5765,6 +5816,8 @@ Object.assign(FORMS, {
     const note = val(fd, 'note');
     const approve = form.dataset.kind === 'approve';
     if (!approve && !note) return formErr(form, 'Say what needs to change so it can be fixed.');
+    const conn = approve && typeof dsAutoConnect === 'function' ? dsAutoConnect(d) : null;   // inside the click: Google's window may open
+    if (conn) conn.catch(() => {});
     await withBusy(btn, async () => {
       try {
         const t = now();
@@ -5773,7 +5826,8 @@ Object.assign(FORMS, {
           : { status: 'returned', returnNote: note, returnedBy: S.me.uid, returnedByName: S.me.name, returnedByRole: isAdmin() ? 'Advisor' : S.me.role, returnedAt: t, ...docStamp() };
         const tell = [d.preparedBy || d.createdBy, ...(approve ? [] : [])];
         await Backend.batch([{ op: 'update', col: 'documents', id: d.id, data: upd }, ...noteOps(tell, `${approve ? (d.type === 'proposal' ? 'Confirmed' : d.type === 'report' ? 'Reviewed' : 'Approved') : 'Returned'}: ${d.title}`, approve ? (note || 'By the Advisor.') : `${S.me.name}: ${note}`, { view: 'doc', id: d.id })]);
-        closeModal(); toast(approve ? 'Done. The names and date now print in the sign-off boxes.' : 'Returned for changes');
+        closeModal(); toast(approve ? (conn ? 'Done. Saving the approved copy to Google Drive…' : 'Done. The names and date now print in the sign-off boxes.') : 'Returned for changes');
+        if (conn) dsAutoSave(d.id, conn);
       } catch (e) { formErr(form, friendlyError(e)); }
     });
   },
@@ -12844,7 +12898,8 @@ function venPlaceCard(v, label) {
   ].join('');
   const where = cp ? ` · on ${esc(cmapMapLabel(cp.m))}` : t && t.site ? ' · route to the campus' : venHasPin(v) ? '' : v.address ? ' · found by address' : '';
   const go = typeof vmapGoBtns === 'function' ? vmapGoBtns(v) : '';
-  const btns = go + (cp ? `<button class="btn ${go ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="cmap-full" data-id="${esc(cp.m.id)}" data-v="${esc(v.id)}">${ic('cmap-full', 14)} Campus map full size</button>` : '');
+  const walk = typeof cwalkBtn === 'function' ? cwalkBtn(v) : '';
+  const btns = go + walk + (cp ? `<button class="btn ${go || walk ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="cmap-full" data-id="${esc(cp.m.id)}" data-v="${esc(v.id)}">${ic('cmap-full', 14)} Campus map full size</button>` : '');
   return `<div class="card ven-card" data-ven-card="${esc(v.id)}"><div class="card-head"><div><h3>${esc(label)}: ${esc(v.name)}</h3><div class="sub">${esc(VEN_KINDS[v.kind] || VEN_KINDS.campus)}${where}</div></div></div>
     <div class="card-body ${map ? 'ven-body' : ''}">${map}<div class="ven-info">
       ${meta ? `<dl class="detail-meta">${meta}</dl>` : ''}
@@ -13342,8 +13397,8 @@ function vmapPickerHtml(v, o = {}) {
 }
 
 /* ---------------- finding a place by name (Photon, OpenStreetMap data) ---------------- */
-function vmapSearchHtml(inputId) {
-  return `<div class="vmap-search" data-vmap-search="${esc(inputId)}"><input class="input" type="search" id="${esc(inputId)}-q" maxlength="120" autocomplete="off" placeholder="Search for a place, e.g. Dewan Batu Kawan" aria-label="Search for a place">
+function vmapSearchHtml(inputId, o = {}) {
+  return `<div class="vmap-search" data-vmap-search="${esc(inputId)}"><input class="input" type="search" id="${esc(inputId)}-q" maxlength="120" autocomplete="off" value="${esc(o.value || '')}" placeholder="${esc(o.placeholder || 'Search for a place, e.g. Dewan Batu Kawan')}" aria-label="${esc(o.label || 'Search for a place')}">
     <button type="button" class="btn btn-ghost" data-act="vmap-search" data-for="${esc(inputId)}">${ic('ven-search', 15)} Search</button></div>
     <div class="vmap-results" data-vmap-results="${esc(inputId)}" aria-live="polite"></div>`;
 }
@@ -13355,7 +13410,7 @@ async function vmapSearch(inputId) {
   const q = str((document.getElementById(inputId + '-q') || {}).value).trim();
   const box = document.querySelector(`[data-vmap-results="${inputId}"]`); if (!box) return;
   if (q.length < 2) { box.innerHTML = '<p class="small muted">Type at least two letters.</p>'; return; }
-  if (!vmapLive()) { box.innerHTML = '<p class="small muted">Demo mode doesn’t search online: tap the sketch instead.</p>'; return; }
+  if (!vmapLive()) { box.innerHTML = `<p class="small muted">Demo mode doesn’t search online${inputId === 'vr-start' ? '' : ': tap the sketch instead'}.</p>`; return; }
   box.innerHTML = '<p class="small muted">Searching…</p>';
   const near = vmapPickValue(inputId) || venCampusSite() || VMAP_DEFAULT;
   try {
@@ -13368,7 +13423,7 @@ async function vmapSearch(inputId) {
     }).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lng));
     VMAP.search[inputId] = list;
     box.innerHTML = list.length ? `<div class="list vmap-res-list">${list.map((x, i) => `<button type="button" class="li vmap-res" data-act="vmap-search-use" data-for="${esc(inputId)}" data-i="${i}"><span class="role-ic">${ic('pin', 15)}</span><span class="li-main"><span class="li-title">${esc(x.name)}</span>${x.addr ? `<span class="li-sub">${esc(x.addr)}</span>` : ''}</span></button>`).join('')}</div><p class="small muted" style="margin:6px 0 0">Search by Photon · © OpenStreetMap contributors</p>`
-      : '<p class="small muted">Nothing found. Try another name, or tap the map.</p>';
+      : `<p class="small muted">Nothing found. Try another name${inputId === 'vr-start' ? ' or a nearby town' : ''}, or tap the map.</p>`;
   } catch (e) {
     console.warn('place search', e);
     box.innerHTML = '<p class="small muted">The search couldn’t be reached. Tap the map, or paste a link or coordinates instead.</p>';
@@ -13433,7 +13488,7 @@ function vmapRouteOpen(vid, obj) {
   if (!v) return toast('That venue no longer exists.', true);
   const t = venTarget(v);
   VMAP.route = { vid: v.id, v, mode: 'car', from: null, res: null, err: '', busy: '', picking: false, dest: t, geo: t ? 'ok' : !str(v.address).trim() ? 'none' : vmapLive() ? 'todo' : 'demo' };
-  openModal(`${modalHead('Route to ' + esc(v.name))}<div class="modal-body vmap-route-body" data-vmap-routebox><div data-route-top>${vmapRouteTop()}</div>${t ? vmapRouteMapHtml() : ''}<p class="small muted vmap-route-foot">${vmapLive() ? 'Your location is used only to draw this route, on this device, and isn’t saved. Times are without live traffic. Map © OpenStreetMap contributors · OpenFreeMap; route by OSRM.' : 'Demo mode: no map or route service is contacted.'}</p></div>`,
+  openModal(`${modalHead('Route to ' + esc(v.name))}<div class="modal-body vmap-route-body" data-vmap-routebox><div data-route-top>${vmapRouteTop()}</div>${t ? vmapRouteMapHtml() : ''}<p class="small muted vmap-route-foot">${vmapLive() ? 'Your location is used only to draw this route, on this device, and isn’t saved. The Hub shows the shortest of the routes found; times are without live traffic. Map © OpenStreetMap contributors · OpenFreeMap; route by OSRM.' : 'Demo mode: no map or route service is contacted.'}</p></div>`,
     { wide: true, noFocus: true, onClose: () => { VMAP.route = null; } });
   vmapMountAll();
   if (VMAP.route.geo === 'todo' && vmapLive()) vmapGeocodeDest(v);
@@ -13457,7 +13512,8 @@ function vmapRouteTop() {
   const R = VMAP.route; if (!R) return '';
   const v = R.v || {};
   const c = typeof cmapPinOf === 'function' ? cmapPinOf(v) : null;
-  const where = R.dest && R.dest.site ? `<p class="small" style="margin:0;color:var(--ink-2)">${ic('grad', 14)} Goes to the campus (${esc(R.dest.label)}).${c ? ` <button type="button" class="link-btn" data-act="cmap-full" data-id="${esc(c.m.id)}" data-v="${esc(v.id)}">Where ${esc(v.name)} is on campus</button>` : ''}</p>`
+  const walk = typeof cwalkFor === 'function' && cwalkFor(v);
+  const where = R.dest && R.dest.site ? `<p class="small" style="margin:0;color:var(--ink-2)">${ic('grad', 14)} Goes to the campus (${esc(R.dest.label)}).${walk ? ` <button type="button" class="link-btn" data-act="cwalk-open" data-v="${esc(v.id)}">Then walk to ${esc(v.name)} on the campus map</button>` : c ? ` <button type="button" class="link-btn" data-act="cmap-full" data-id="${esc(c.m.id)}" data-v="${esc(v.id)}">Where ${esc(v.name)} is on campus</button>` : ''}</p>`
     : R.dest && R.dest.guessed ? `<p class="small muted" style="margin:0">Found from the address: check the pin is in the right place.</p>` : '';
   if (!R.dest) {
     const msg = R.geo === 'todo' || R.geo === 'busy' ? 'Finding the address on the map…' : R.geo === 'none' ? 'This venue has no map pin or address yet.' : R.geo === 'demo' ? 'Demo mode doesn’t look addresses up on the map.' : 'The address couldn’t be found on the map.';
@@ -13469,13 +13525,15 @@ function vmapRouteTop() {
   const from = `<div class="row row-wrap" style="gap:8px">
       <button type="button" class="btn ${R.from && R.from.me ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="vmap-route-me">${ic('pin', 14)} ${R.from && R.from.me ? 'Update my location' : 'From my location'}</button>
       <button type="button" class="btn ${R.picking ? 'btn-subtle' : 'btn-ghost'} btn-sm" data-act="vmap-route-pick" aria-pressed="${!!R.picking}">${ic('flag', 14)} ${R.picking ? 'Tap the map for the start…' : 'Choose start on the map'}</button></div>`;
+  // Or type where you start (a town, a road, a building): for computers that can't tell where they are.
+  const typed = `<div class="vmap-start">${vmapSearchHtml('vr-start', { value: R.q || '', placeholder: 'Or type where you start, e.g. Bukit Mertajam', label: 'Where you start' })}</div>`;
   const sum = R.busy ? `<div class="vmap-route-sum small muted">${esc(R.busy)}</div>`
-    : R.err ? `<div class="notice">${ic('alert', 17)}<div>${esc(R.err)}</div></div>`
-    : R.res ? `<div class="vmap-route-sum" data-route-sum><b>${esc(vmapFmtTime(R.res.duration))}</b><span>${esc(VMAP_MODES[R.mode][1])} · ${esc(vmapFmtDist(R.res.distance))}</span><span class="small muted">${R.from && R.from.me ? 'from your location' : 'from the point you chose'}</span></div>`
+    : R.err ? `<div class="notice">${ic('alert', 17)}<div>${esc(R.err)}${R.errMore ? `<div class="small muted" style="margin-top:4px">The browser said: ${esc(R.errMore)}</div>` : ''}</div></div>`
+    : R.res ? `<div class="vmap-route-sum" data-route-sum><b>${esc(vmapFmtTime(R.res.duration))}</b><span>${esc(VMAP_MODES[R.mode][1])} · ${esc(vmapFmtDist(R.res.distance))}</span><span class="small muted">${R.from && R.from.me ? 'from your location' : R.from && R.from.label ? 'from ' + esc(R.from.label) : 'from the point you chose'}</span></div>`
     : R.from && !vmapLive() ? `<div class="vmap-route-sum small muted">Demo mode: the live Hub shows the road route here with the time and distance.</div>`
     : `<div class="vmap-route-sum small muted">Choose where you start: your location, or a point on the map.</div>`;
   const btns = `<div class="ven-btns">${venExtBtn(vmapGmUrl(R), 'Google Maps', 'external', 'btn-primary')}${venExtBtn(vmapWazeUrl(R.dest), 'Waze', 'external')}</div>`;
-  return `<div class="stack" style="gap:10px">${where}<div class="row row-wrap" style="gap:10px;align-items:center">${seg}${from}</div>${sum}${btns}</div>`;
+  return `<div class="stack" style="gap:10px">${where}<div class="row row-wrap" style="gap:10px;align-items:center">${seg}${from}</div>${typed}${sum}${btns}</div>`;
 }
 function vmapRouteRefresh() {
   const top = document.querySelector('#modal-root [data-route-top]'); if (!top || !VMAP.route) return;
@@ -13519,13 +13577,15 @@ async function vmapRouteFetch(from, to, mode) {
   let lastErr = null;
   for (const base of VMAP_ROUTERS[mode] || VMAP_ROUTERS.car) {
     try {
-      const r = await fetch(`${base}${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&alternatives=false&steps=false`);
+      const r = await fetch(`${base}${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&alternatives=3&steps=false`);
       if (r.status === 400) { const j = await r.json().catch(() => ({})); return { none: true, code: j.code }; }
       if (!r.ok) throw new Error('http ' + r.status);
       const j = await r.json();
-      const rt = j && j.code === 'Ok' && arr(j.routes)[0];
-      if (!rt || !rt.geometry || !arr(rt.geometry.coordinates).length) return { none: true, code: j && j.code };
-      return { coords: rt.geometry.coordinates, duration: num(rt.duration), distance: num(rt.distance), key: `${from.lat},${from.lng}>${to.lat},${to.lng}:${mode}` };
+      // The shortest of the routes offered (the service puts the fastest first).
+      const all = j && j.code === 'Ok' ? arr(j.routes).filter(x => x && x.geometry && arr(x.geometry.coordinates).length && Number.isFinite(Number(x.distance))) : [];
+      if (!all.length) return { none: true, code: j && j.code };
+      const rt = all.reduce((a, b) => (num(b.distance) < num(a.distance) ? b : a));
+      return { coords: rt.geometry.coordinates, duration: num(rt.duration), distance: num(rt.distance), count: all.length, key: `${from.lat},${from.lng}>${to.lat},${to.lng}:${mode}` };
     } catch (e) { lastErr = e; }
   }
   throw lastErr || new Error('route');
@@ -13567,22 +13627,46 @@ async function vmapGeocodeDest(v) {
   } catch (e) { if (VMAP.route === R) R.geo = 'failed'; console.warn('address search', e); }
   vmapRouteRefresh();
 }
+// What to say when the browser can't give a position (code 2: unavailable, 3: too slow). A computer usually gets it
+// from the operating system's location service, which is often off on work PCs; a phone from its GPS.
+function vmapGeoHelp(code) {
+  const ua = navigator.userAgent || '';
+  const phone = /Android|iPhone|iPad|Mobile/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
+  const then = ' Or type where you start, or choose it on the map.';
+  if (code === 1) return 'Location is off for the Hub. Allow it for this site in the browser (the icon next to the web address).' + then;
+  const slow = code === 3 ? 'Finding your location took too long. ' : '';
+  if (phone) return `${slow || 'Your location couldn’t be found. '}Turn on Location (GPS) on the phone and try again, or step outside or near a window.${then}`;
+  if (/Windows/.test(ua)) return `${slow}This computer couldn’t work out where it is. In Windows Settings → Privacy & security → Location, turn on Location services and “Let desktop apps access your location”, then try again. A college-managed PC may have it turned off.${then}`;
+  if (/Macintosh|Mac OS/.test(ua)) return `${slow}This Mac couldn’t work out where it is. In System Settings → Privacy & Security → Location Services, turn it on for this browser, then try again.${then}`;
+  return `${slow || 'Your location couldn’t be found just now. '}Check that the device’s location service is on, then try again.${then}`;
+}
 function vmapRouteMe() {
   const R = VMAP.route; if (!R) return;
-  if (!navigator.geolocation) { R.err = 'This browser can’t share your location. Choose the start on the map instead.'; return vmapRouteRefresh(); }
-  R.busy = 'Finding where you are…'; R.err = ''; R.picking = false; vmapRouteRefresh();
-  navigator.geolocation.getCurrentPosition((pos) => {
+  if (!navigator.geolocation) { R.err = 'This browser can’t share your location. Type where you start, or choose it on the map.'; R.errMore = ''; return vmapRouteRefresh(); }
+  R.busy = 'Finding where you are…'; R.err = ''; R.errMore = ''; R.picking = false; vmapRouteRefresh();
+  const got = (pos) => {
     if (VMAP.route !== R) return;
     R.from = { lat: vmapRound(pos.coords.latitude), lng: vmapRound(pos.coords.longitude), me: true };
     vmapRouteGo();
-  }, (err) => {
+  };
+  const failed = (err, again) => {
     if (VMAP.route !== R) return;
+    const code = err && err.code;
+    console.warn('location', code, err && err.message);
+    // One more go for "unavailable" or "too slow": GPS allowed, a longer wait, an older position is fine.
+    if (code !== 1 && !again) {
+      R.busy = 'Still looking for where you are…'; vmapRouteRefresh();
+      return navigator.geolocation.getCurrentPosition(got, (e) => failed(e, true), { enableHighAccuracy: true, timeout: 20000, maximumAge: 600000 });
+    }
     R.busy = '';
-    R.err = err && err.code === 1 ? 'Location is off for the Hub. Allow it in the browser’s site settings, or choose the start on the map.'
-      : 'Your location couldn’t be found just now. Try again, or choose the start on the map.';
+    R.err = vmapGeoHelp(code);
+    R.errMore = code === 1 ? '' : str(err && err.message).trim().slice(0, 160);
     vmapRouteRefresh();
-  }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
+  };
+  navigator.geolocation.getCurrentPosition(got, (e) => failed(e, false), { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
 }
+// Remember what is typed in "where you start" (the pop-up's top part is redrawn when the route changes).
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'vr-start-q' && VMAP.route) VMAP.route.q = e.target.value; });
 
 /* ---------------- what the pages show ---------------- */
 // Buttons for a venue: Route (in the Hub), then Google Maps and Waze for turn-by-turn.
@@ -13618,7 +13702,7 @@ function vmapInfoHtml(f, hint = '') {
   return `<div class="vmap-info"><div class="vmap-info-h"><span class="role-ic">${ic(f.kind === 'outside' ? 'ven-map' : 'pin', 16)}</span><div style="min-width:0"><b>${esc(f.name)}</b><div class="small muted">${esc(venDescribe(f))}</div></div>
       <button class="btn btn-ghost btn-icon btn-sm" data-act="vmap-focus" data-id="" aria-label="Close">${ic('x', 15)}</button></div>
       ${f.tips ? `<div class="ven-tips small">${ic('info', 13)}<span>${esc(f.tips)}</span></div>` : ''}
-      <div class="ven-btns">${vmapGoBtns(f)}${cp ? `<button class="btn btn-subtle btn-sm" data-act="cmap-full" data-id="${esc(cp.m.id)}" data-v="${esc(f.id)}">${ic('cmap-full', 14)} Full size</button>` : ''}${isAdmin() ? `<button class="btn btn-subtle btn-sm" data-act="ven-edit" data-id="${esc(f.id)}">${ic('edit', 14)} Edit</button>` : ''}</div></div>`;
+      <div class="ven-btns">${vmapGoBtns(f)}${typeof cwalkBtn === 'function' ? cwalkBtn(f) : ''}${cp ? `<button class="btn btn-subtle btn-sm" data-act="cmap-full" data-id="${esc(cp.m.id)}" data-v="${esc(f.id)}">${ic('cmap-full', 14)} Full size</button>` : ''}${isAdmin() ? `<button class="btn btn-subtle btn-sm" data-act="ven-edit" data-id="${esc(f.id)}">${ic('edit', 14)} Edit</button>` : ''}</div></div>`;
 }
 function vmapClubCard() {
   if (vmapCampus()) return cmapClubCard();
@@ -13652,6 +13736,11 @@ Object.assign(ACTS, {
   'vmap-search': (d) => vmapSearch(d.for),
   'vmap-search-use'(d) {
     const x = arr(VMAP.search[d.for])[Number(d.i)]; if (!x) return;
+    if (d.for === 'vr-start') {   // the route's start, typed
+      const R = VMAP.route; if (!R) return;
+      R.from = { lat: x.lat, lng: x.lng, me: false, label: x.name }; R.picking = false; R.q = x.name;
+      return vmapRouteGo();
+    }
     vmapSetPickInput(x.lat, x.lng, d.for);
     // An outside venue with no address yet takes the one found.
     const addr = d.for === 'vn-pin' ? document.getElementById('vn-addr') : null;
@@ -13798,14 +13887,14 @@ function cmapImgTag(m, e) {
     + (!e.url || e.state === 'failed' ? `<div class="cmap-wait small">${cmapWaitHtml(m.id, e)}</div>` : '');
 }
 const cmapPinBtn = (p) => `<button type="button" class="vmap-pin cmap-pin ${p.cls || ''}" style="left:${(p.x * 100).toFixed(3)}%;top:${(p.y * 100).toFixed(3)}%" ${p.attrs || ''}>${vmapPinHtml(p.v)}</button>`;
-// o: { key, cls, pins: [{ v, x, y, cls, attrs }], zoom (buttons), full (venue id, or true), inAttrs, note }
+// o: { key, cls, pins: [{ v, x, y, cls, attrs }], zoom (buttons), full (venue id, or true), inAttrs, note, layer (HTML over the picture) }
 function cmapView(m, o = {}) {
   const e = cmapImg(m);
   const z = o.zoom ? (CMAP.zoom[o.key] || 1) : 1;
   const zb = o.zoom ? `<button type="button" class="btn btn-subtle btn-icon btn-sm" data-act="cmap-z" data-d="1" aria-label="Zoom in" title="Zoom in"${z >= CMAP_ZOOMS[CMAP_ZOOMS.length - 1] ? ' disabled' : ''}>${ic('plus', 15)}</button>`
     + `<button type="button" class="btn btn-subtle btn-icon btn-sm" data-act="cmap-z" data-d="-1" aria-label="Zoom out" title="Zoom out"${z <= 1 ? ' disabled' : ''}>${ic('cmap-minus', 15)}</button>` : '';
   const fb = o.full ? `<button type="button" class="btn btn-subtle btn-icon btn-sm" data-act="cmap-full" data-id="${esc(m.id)}" data-v="${esc(o.full === true ? '' : o.full)}" aria-label="Show the campus map full size" title="Full size">${ic('cmap-full', 15)}</button>` : '';
-  return `<div class="cmap ${o.cls || ''}${z === 1 ? ' cmap-fit' : ''}" data-cmap-view="${esc(o.key)}" style="--z:${z}"><div class="cmap-scroll"><div class="cmap-in" style="--ar:${(m.w / m.h).toFixed(5)}"${o.inAttrs || ''}>${cmapImgTag(m, e)}${(o.pins || []).map(cmapPinBtn).join('')}</div></div>`
+  return `<div class="cmap ${o.cls || ''}${z === 1 ? ' cmap-fit' : ''}" data-cmap-view="${esc(o.key)}" style="--z:${z}"><div class="cmap-scroll"><div class="cmap-in" style="--ar:${(m.w / m.h).toFixed(5)}"${o.inAttrs || ''}>${cmapImgTag(m, e)}${o.layer || ''}${(o.pins || []).map(cmapPinBtn).join('')}</div></div>`
     + `${fb || zb ? `<div class="cmap-tools">${fb}${zb}</div>` : ''}${o.note ? `<span class="vmap-note">${esc(o.note)}</span>` : ''}</div>`;
 }
 function cmapTabs(maps, cur, act) {
@@ -13879,7 +13968,8 @@ function cmapOpenFull(mapId, vid) {
   if (CMAP.zoom[key] === undefined && window.innerWidth < 600 && m.w >= m.h) CMAP.zoom[key] = 2;   // a phone: open bigger than the card
   if ((CMAP.zoom[key] || 1) > 1) { if (f) CMAP.center[key] = { x: f.cx, y: f.cy }; else if (!CMAP.scroll[key]) CMAP.center[key] = { x: 0.5, y: 0.5 }; }
   const pins = list.map(v => ({ v, x: v.cx, y: v.cy, cls: f && v.id === f.id ? 'on' : '', attrs: `data-act="cmap-full" data-id="${esc(m.id)}" data-v="${esc(v.id)}" aria-label="${esc(v.name)}"` }));
-  const line = f ? `<b>${esc(f.name)}</b> · ${esc(venDescribe(f))}${f.tips ? `<div class="ven-tips">${ic('info', 13)}<span>${esc(f.tips)}</span></div>` : ''}`
+  const walk = f && typeof cwalkBtn === 'function' ? cwalkBtn(f) : '';
+  const line = f ? `<b>${esc(f.name)}</b> · ${esc(venDescribe(f))}${f.tips ? `<div class="ven-tips">${ic('info', 13)}<span>${esc(f.tips)}</span></div>` : ''}${walk ? `<div class="ven-btns" style="margin-top:8px">${walk}</div>` : ''}`
     : `<span class="muted">${list.length ? 'Tap a pin to see which venue it is. Zoom in with +.' : 'No venue is pinned on this map yet.'}</span>`;
   openModal(`${modalHead(esc(m.name))}<div class="modal-body cmap-lb-body">${cmapTabs(maps, m, 'cmap-full')}${cmapView(m, { key, cls: 'cmap-lb', pins, zoom: true })}<div class="cmap-lb-info small">${line}</div></div>`, { xwide: true, noFocus: true });
   const view = document.querySelector('#modal-root [data-cmap-view]');
@@ -14065,9 +14155,10 @@ function cmapManageCard() {
   const rows = maps.map((m, i) => {
     const e = cmapImg(m), n = cmapVenuesOn(m).length;
     return `<div class="li cmap-li" data-cmap-id="${esc(m.id)}"><span class="cmap-thumb">${e.url ? `<img src="${esc(e.url)}" alt="">` : ic('image', 18)}</span>
-      <div class="li-main"><div class="li-title">${esc(m.name)}</div><div class="li-sub">${n} venue${n === 1 ? '' : 's'} pinned · ${esc(m.w)} × ${esc(m.h)} pixels · ${esc(cmapKB(m.bytes))}${e.state === 'failed' ? ' · <b>picture missing</b>' : ''}</div></div>
+      <div class="li-main"><div class="li-title">${esc(m.name)}</div><div class="li-sub">${n} venue${n === 1 ? '' : 's'} pinned · ${typeof cwalkSummary === 'function' ? esc(cwalkSummary(m)) + ' · ' : ''}${esc(m.w)} × ${esc(m.h)} pixels · ${esc(cmapKB(m.bytes))}${e.state === 'failed' ? ' · <b>picture missing</b>' : ''}</div></div>
       <div class="li-side"><span class="row-btns">${i ? `<button class="btn btn-ghost btn-icon btn-sm" data-act="cmap-up" data-id="${esc(m.id)}" aria-label="${esc('Move ' + m.name + ' up')}" title="Move up">${ic('cmap-up', 15)}</button>` : ''}
         <button class="btn btn-ghost btn-icon btn-sm" data-act="cmap-full" data-id="${esc(m.id)}" aria-label="${esc('View ' + m.name)}" title="View">${ic('eye', 15)}</button>
+        ${typeof cwalkEdit === 'function' ? `<button class="btn btn-ghost btn-icon btn-sm" data-act="cwalk-edit" data-id="${esc(m.id)}" aria-label="${esc('Walkways on ' + m.name)}" title="Walkways: draw the paths, start points and scale">${ic('cwalk', 15)}</button>` : ''}
         <button class="btn btn-ghost btn-icon btn-sm" data-act="cmap-edit" data-id="${esc(m.id)}" aria-label="${esc('Edit ' + m.name)}" title="Rename or replace the picture">${ic('edit', 15)}</button>
         <button class="btn btn-ghost btn-icon btn-sm" data-act="cmap-del" data-id="${esc(m.id)}" aria-label="${esc('Remove ' + m.name)}" title="Remove">${ic('trash', 15)}</button></span></div></div>`;
   }).join('');
@@ -14088,7 +14179,7 @@ function cmapOpenForm(m) {
       <div class="field full"><span class="label">Picture${m ? '' : '<span class="req">*</span>'}</span>
         <div class="cmap-prev" data-cmap-prev>${m && cur && cur.url ? `<img class="cmap-prev-img" src="${esc(cur.url)}" alt="The current picture"><p class="small muted">${esc(m.w)} × ${esc(m.h)} pixels · ${esc(cmapKB(m.bytes))}</p>` : `<p class="small muted">${m ? 'The current picture is kept unless you choose a new one.' : 'No picture chosen yet.'}</p>`}</div>
         <label class="btn btn-ghost btn-sm cmap-file">${ic('upload', 14)} ${m ? 'Replace the picture' : 'Choose a picture or PDF'}<input type="file" id="cm-file" accept="image/*,.pdf,application/pdf" hidden></label>
-        <span class="help">A photo or screenshot of the campus map, a floor plan, or a PDF (its first page). It is made smaller to fit the Hub, up to ${CMAP_MAX_PX} pixels across.${n ? ` ${n === 1 ? 'One venue is' : n + ' venues are'} pinned on this map: if a new picture is laid out differently, move ${n === 1 ? 'its pin' : 'their pins'} afterwards.` : ''}</span></div>
+        <span class="help">A photo or screenshot of the campus map, a floor plan, or a PDF (its first page). It is made smaller to fit the Hub, up to ${CMAP_MAX_PX} pixels across.${n ? ` ${n === 1 ? 'One venue is' : n + ' venues are'} pinned on this map: if a new picture is laid out differently, move ${n === 1 ? 'its pin' : 'their pins'} afterwards.` : ''}${m && typeof cwalkDoc === 'function' && cwalkDoc(m.id) ? ' Its walkways stay where they are on the picture: redraw them if the new picture is laid out differently.' : ''}</span></div>
       <div class="form-error full" data-err hidden></div>
     </div></div>
     <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">${m ? 'Save' : 'Add campus map'}</button></div></form>`,
@@ -14131,8 +14222,9 @@ Object.assign(ACTS, {
     const m = cmapById(d.id);
     if (!m) return toast('That campus map no longer exists.', true);
     const on = cmapVenuesOn(m);
-    if (!(await confirmDialog({ title: `Remove ${m.name}?`, body: `${on.length ? `${on.length === 1 ? 'One venue is' : on.length + ' venues are'} pinned on it (${on.map(v => esc(v.name)).join(', ')}). ${on.length === 1 ? 'It loses that pin' : 'They lose those pins'}: edit ${on.length === 1 ? 'it' : 'them'} afterwards to place ${on.length === 1 ? 'it' : 'them'} on another map. ` : ''}The picture is deleted from the Hub.`, confirm: 'Remove', danger: true }))) return;
+    if (!(await confirmDialog({ title: `Remove ${m.name}?`, body: `${on.length ? `${on.length === 1 ? 'One venue is' : on.length + ' venues are'} pinned on it (${on.map(v => esc(v.name)).join(', ')}). ${on.length === 1 ? 'It loses that pin' : 'They lose those pins'}: edit ${on.length === 1 ? 'it' : 'them'} afterwards to place ${on.length === 1 ? 'it' : 'them'} on another map. ` : ''}The picture${typeof cwalkDoc === 'function' && cwalkDoc(m.id) ? ' and its walkways are' : ' is'} deleted from the Hub.`, confirm: 'Remove', danger: true }))) return;
     const ops = [{ op: 'delete', col: 'campusMaps', id: m.id }, { op: 'delete', col: 'campusMapImages', id: m.id }];
+    if (typeof cwalkDoc === 'function' && cwalkDoc(m.id)) ops.push({ op: 'delete', col: 'campusWalks', id: m.id });
     if (on.length) {
       const ids = new Set(on.map(v => v.id));
       const venues = venList().map(v => { if (!ids.has(v.id)) return v; const { cm, cx, cy, ...rest } = v; return rest; });
@@ -14215,6 +14307,405 @@ HOOKS.seed.push((ctx) => {
   const pins = { 'ven-lounge': ['cmap-campus', 0.1469, 0.4], 'ven-atrium': ['cmap-campus', 0.3594, 0.43], 'ven-music': ['cmap-campus', 0.6063, 0.36], 'ven-lab3': ['cmap-campus', 0.8313, 0.36], 'ven-audi': ['cmap-main', 0.3, 0.6222] };
   const doc = ctx.get('settings', 'venues');
   if (doc && Array.isArray(doc.venues)) ctx.put('settings', 'venues', { ...doc, venues: doc.venues.map(v => (pins[v.id] ? { ...v, cm: pins[v.id][0], cx: pins[v.id][1], cy: pins[v.id][2] } : v)) });
+});
+
+/* =====================================================================
+   CAMPUS WALKS (module "ven") — walking routes on the college's own campus map pictures.
+   An Advisor draws the walkways on each campus map once: tap along a corridor or path, and tap a point or
+   line already there to join paths. They mark named start points (Main gate, Car park…) and set the scale
+   (two points and the real distance between them). The Hub then finds the shortest way along the walkways
+   from a start point to a room placed on that picture (Dijkstra on the walkway network; each end walks
+   straight to the nearest spot on a walkway), draws it on the picture and gives the distance and walking time.
+   One picture at a time: a route stays on the picture where the room is placed.
+   Data: campusWalks/{mapId} = { p: [x0, y0, x1, y1, …] (0–1 across and down the picture), e: [a0, b0, a1, b1, …]
+         (point numbers, one line each), g: [{ n, x, y }] (start points, ≤ 12), scale?: { ax, ay, bx, by, m },
+         updatedAt, updatedBy, updatedByName }   (staff read, Advisors write: src/rules/69-campusmaps.rules)
+   ===================================================================== */
+const CWALK_MAXP = 800, CWALK_MAXE = 1600, CWALK_MAXG = 12;
+const CWALK_SPEED = 1.25;          // metres a second: an easy walk, about 75 m a minute
+const CWALK_TOOLS = { draw: 'Draw paths', start: 'Start points', scale: 'Scale', fix: 'Fix' };
+// ed: the walkways being drawn (kept if the pop-up is closed unsaved); start: the start point chosen per map.
+const CWALK = { ed: null, start: {}, cache: new Map() };
+Object.assign(ICONS, {
+  cwalk: '<path d="M7.5 3C9 3 9.7 4.7 9.7 6.6S9 10 7.5 10 5.3 8.5 5.3 6.6 6 3 7.5 3z"/><path d="M5.8 12.5h3.4l-.3 2.7a1.7 1.7 0 0 1-3.4 0z"/><path d="M16.5 8c1.5 0 2.2 1.7 2.2 3.6s-.7 3.4-2.2 3.4-2.2-1.5-2.2-3.4S15 8 16.5 8z"/><path d="M14.8 17.5h3.4l-.3 2.7a1.7 1.7 0 0 1-3.4 0z"/>',
+});
+
+/* ---------------- data ---------------- */
+HOOKS.data.campusWalks = () => [];
+HOOKS.watch.push(({ w, me }) => {
+  if (me.type === 'crew') return;          // crew pages have no venue cards
+  w('campusWalks', 'campusWalks', undefined, { quiet: true });
+});
+const cwalkNum = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1;
+const cwalkClamp = (n) => cmapR(Math.min(1, Math.max(0, n)));
+function cwalkDoc(mapId) { return arr(S.data.campusWalks).find(d => d && d.id === mapId) || null; }
+// A saved document, checked: { p: [{ x, y } | null], e: [[a, b]], g: [{ n, x, y }], scale | null }. Bad entries are left out.
+function cwalkParse(d) {
+  const p = [], e = [], g = [], seen = new Set();
+  const fp = arr(d && d.p), fe = arr(d && d.e);
+  for (let i = 0; i + 1 < fp.length && p.length < CWALK_MAXP; i += 2) p.push(cwalkNum(fp[i]) && cwalkNum(fp[i + 1]) ? { x: fp[i], y: fp[i + 1] } : null);
+  for (let i = 0; i + 1 < fe.length && e.length < CWALK_MAXE; i += 2) {
+    const a = fe[i], b = fe[i + 1];
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a === b || !p[a] || !p[b]) continue;
+    const k = Math.min(a, b) + ',' + Math.max(a, b);
+    if (!seen.has(k)) { seen.add(k); e.push([a, b]); }
+  }
+  arr(d && d.g).slice(0, CWALK_MAXG).forEach(s => { if (s && cwalkNum(s.x) && cwalkNum(s.y)) g.push({ n: str(s.n).trim().slice(0, 40) || 'Start point', x: s.x, y: s.y }); });
+  const sc = d && d.scale;
+  const scale = sc && ['ax', 'ay', 'bx', 'by'].every(k => cwalkNum(sc[k])) && typeof sc.m === 'number' && sc.m > 0 && sc.m <= 100000 ? { ax: sc.ax, ay: sc.ay, bx: sc.bx, by: sc.by, m: sc.m } : null;
+  return { p, e, g, scale };
+}
+// Distance in pixels of the picture (so a wide picture isn't squashed).
+const cwalkPx = (m, a, b) => Math.hypot((a.x - b.x) * m.w, (a.y - b.y) * m.h);
+// The walkways of a campus map, ready for routes (cached until they or the picture change), or null.
+function cwalkOf(m) {
+  const d = m && cwalkDoc(m.id);
+  if (!d) return null;
+  const key = `${d.updatedAt}:${m.w}x${m.h}`, c = CWALK.cache.get(m.id);
+  if (c && c.key === key) return c;
+  const w = cwalkParse(d);
+  const px = w.scale ? cwalkPx(m, { x: w.scale.ax, y: w.scale.ay }, { x: w.scale.bx, y: w.scale.by }) : 0;
+  const r = { key, m, ...w, mpp: px > 0 ? w.scale.m / px : 0, ok: w.e.length > 0 };
+  CWALK.cache.set(m.id, r);
+  return r;
+}
+function cwalkSummary(m) {
+  const wk = cwalkOf(m);
+  if (!wk || !wk.ok) return 'no walkways yet';
+  return `walkways drawn, ${wk.g.length} start point${wk.g.length === 1 ? '' : 's'}${wk.mpp ? '' : ', no scale'}`;
+}
+
+/* ---------------- the shortest way along the walkways ---------------- */
+// From s to t (both 0–1 on the picture): each end walks straight to the nearest spot on the nearest walkway, then the
+// walkways are followed (Dijkstra). → { pts: [{ x, y }], px, m } | { none: true } (not joined) | null (no walkways)
+function cwalkRoute(wk, s, t) {
+  if (!wk || !wk.ok) return null;
+  const m = wk.m, P = wk.p;
+  const near = (q) => {
+    let best = null;
+    wk.e.forEach(([a, b], ei) => {
+      const ax = P[a].x * m.w, ay = P[a].y * m.h, dx = P[b].x * m.w - ax, dy = P[b].y * m.h - ay, L2 = dx * dx + dy * dy;
+      const qx = q.x * m.w, qy = q.y * m.h;
+      const u = L2 ? Math.max(0, Math.min(1, ((qx - ax) * dx + (qy - ay) * dy) / L2)) : 0;
+      const x = ax + u * dx, y = ay + u * dy, d = Math.hypot(qx - x, qy - y);
+      if (!best || d < best.d) best = { ei, u, d, x: x / m.w, y: y / m.h };
+    });
+    return best;
+  };
+  const ns = near(s), nt = near(t);
+  // The network: the walkway points, then the two spots; a line with a spot on it is split there.
+  const nodes = P.slice(), iS = nodes.push({ x: ns.x, y: ns.y }) - 1, iT = nodes.push({ x: nt.x, y: nt.y }) - 1;
+  const adj = nodes.map(() => []);
+  const link = (a, b) => { const w = cwalkPx(m, nodes[a], nodes[b]); adj[a].push([b, w]); adj[b].push([a, w]); };
+  wk.e.forEach(([a, b], ei) => {
+    const on = [[ns, iS], [nt, iT]].filter(([n]) => n.ei === ei).sort((x, y) => x[0].u - y[0].u);
+    let prev = a;
+    on.forEach(([, i]) => { link(prev, i); prev = i; });
+    link(prev, b);
+  });
+  const n = nodes.length, dist = new Array(n).fill(Infinity), from = new Array(n).fill(-1), done = new Array(n).fill(false);
+  dist[iS] = 0;
+  for (;;) {
+    let u = -1;
+    for (let i = 0; i < n; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+    if (u < 0 || u === iT) break;
+    done[u] = true;
+    for (const [v, w] of adj[u]) if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; from[v] = u; }
+  }
+  if (dist[iT] === Infinity) return { none: true };
+  const chain = [];
+  for (let i = iT; i >= 0; i = from[i]) chain.unshift({ x: nodes[i].x, y: nodes[i].y });
+  const px = ns.d + dist[iT] + nt.d;
+  const pts = [{ x: s.x, y: s.y }, ...chain, { x: t.x, y: t.y }].filter((q, i, a) => !i || Math.abs(q.x - a[i - 1].x) > 1e-6 || Math.abs(q.y - a[i - 1].y) > 1e-6);
+  return { pts, px, m: wk.mpp ? px * wk.mpp : 0 };
+}
+const cwalkDist = (metres) => (metres < 1000 ? `${Math.max(5, Math.round(metres / 5) * 5)} m` : `${(metres / 1000).toFixed(1)} km`);
+const cwalkMins = (metres) => Math.max(1, Math.round(metres / CWALK_SPEED / 60));
+// The route as a line over the picture (the picture's own pixels, stretched with it).
+function cwalkSvg(m, pts) {
+  const d = pts.map((q, i) => `${i ? 'L' : 'M'}${(q.x * m.w).toFixed(1)} ${(q.y * m.h).toFixed(1)}`).join(' ');
+  return `<svg class="cwalk-svg" viewBox="0 0 ${m.w} ${m.h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" class="cwalk-casing"/><path d="${d}" class="cwalk-line"/></svg>`;
+}
+
+/* ---------------- Walk here (for everyone) ---------------- */
+// A walking route needs the room on a campus map, walkways on that map and a start point.
+function cwalkFor(v) {
+  const p = typeof cmapPinOf === 'function' ? cmapPinOf(v) : null;
+  if (!p) return null;
+  const wk = cwalkOf(p.m);
+  return wk && wk.ok && wk.g.length ? { p, wk } : null;
+}
+function cwalkBtn(v, cls = 'btn-ghost') {
+  return v && cwalkFor(v) ? `<button class="btn ${cls} btn-sm" data-act="cwalk-open" data-v="${esc(v.id)}" aria-label="${esc('Walk to ' + v.name + ' on the campus map')}">${ic('cwalk', 14)} Walk here</button>` : '';
+}
+function cwalkOpen(vid, gi) {
+  const v = venList().find(x => x.id === vid);
+  if (!v) return toast('That venue no longer exists.', true);
+  const f = cwalkFor(v);
+  if (!f) return toast('There’s no walking route to this room on the campus map yet.', true);
+  const { p, wk } = f, m = p.m;
+  let i = gi !== undefined ? Number(gi) : CWALK.start[m.id];
+  if (!(Number.isInteger(i) && i >= 0 && i < wk.g.length)) i = 0;
+  CWALK.start[m.id] = i;
+  const st = wk.g[i], r = cwalkRoute(wk, st, { x: p.x, y: p.y });
+  const key = 'walk:' + m.id;
+  const from = wk.g.length > 1
+    ? `<div class="cwalk-from" role="group" aria-label="Start from"><span class="small muted">From</span>${wk.g.map((g, k) => `<button type="button" class="btn ${k === i ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="cwalk-open" data-v="${esc(v.id)}" data-g="${k}" aria-pressed="${k === i}">${esc(g.n)}</button>`).join('')}</div>`
+    : '';
+  const sum = r && r.none
+    ? `<div class="notice">${ic('alert', 17)}<div>No walkway joins ${esc(st.n)} and ${esc(v.name)} yet.${isAdmin() ? ' Join the paths under Venues → Campus maps → Walkways.' : ' An Advisor can join the paths.'}</div></div>`
+    : r.m ? `<div class="vmap-route-sum" data-walk-sum><b>${esc(cwalkDist(r.m))}</b><span>about ${cwalkMins(r.m)} min walk</span><span class="small muted">from ${esc(st.n)}, the shortest way</span></div>`
+    : `<div class="vmap-route-sum" data-walk-sum><b>Shortest way</b><span class="small muted">from ${esc(st.n)}${isAdmin() ? '. Set the scale in Walkways to show metres and minutes.' : ''}</span></div>`;
+  const pins = [{ v: { id: 'start', name: st.n, kind: 'start' }, x: st.x, y: st.y, cls: 'on start', attrs: 'tabindex="-1" aria-hidden="true"' },
+    { v, x: p.x, y: p.y, cls: 'on', attrs: 'tabindex="-1" aria-hidden="true"' }];
+  // Zoomed in: start centred on the route.
+  if ((CMAP.zoom[key] || 1) > 1 && r && r.pts) { const xs = r.pts.map(q => q.x), ys = r.pts.map(q => q.y); CMAP.center[key] = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }; }
+  openModal(`${modalHead('Walk to ' + esc(v.name))}<div class="modal-body cwalk-body"><div class="stack" style="gap:10px">${from}${sum}
+      ${cmapView(m, { key, cls: 'cmap-lb cwalk-view', pins, zoom: true, layer: r && r.pts ? cwalkSvg(m, r.pts) : '', note: m.name })}
+      <p class="small muted" style="margin:0">The shortest way along the walkways drawn on the campus map${wk.mpp ? ', at an easy walking pace' : ''}. ${v.place ? `${esc(v.name)}: ${esc(v.place)}.` : ''}</p></div></div>`,
+    { xwide: true, noFocus: true });
+  const view = document.querySelector('#modal-root [data-cmap-view]');
+  if (view) requestAnimationFrame(() => cmapRestore(view));
+}
+
+/* ---------------- drawing the walkways (Advisor) ---------------- */
+// Editable copy: points without gaps, lines as pairs.
+function cwalkEditable(w) {
+  const map = new Map(), p = [];
+  w.p.forEach((q, i) => { if (q && w.e.some(([a, b]) => a === i || b === i)) { map.set(i, p.length); p.push({ x: q.x, y: q.y }); } });
+  return { p, e: w.e.map(([a, b]) => [map.get(a), map.get(b)]), g: w.g.map(s => ({ ...s })), scale: w.scale ? { ...w.scale } : null };
+}
+const cwalkSnap = (E) => JSON.stringify({ p: E.p, e: E.e, g: E.g, scale: E.scale, last: E.last });
+function cwalkPush(E) { E.undo.push(cwalkSnap(E)); if (E.undo.length > 60) E.undo.shift(); E.dirty = true; }
+function cwalkEdit(mapId, fresh) {
+  if (!isAdmin()) return toast('Only an Advisor can draw the walkways.', true);
+  const m = cmapById(mapId);
+  if (!m) return toast('That campus map no longer exists.', true);
+  const d = cwalkDoc(m.id);
+  const keep = !fresh && CWALK.ed && CWALK.ed.mapId === m.id && CWALK.ed.dirty;
+  if (!keep) CWALK.ed = { mapId: m.id, ...cwalkEditable(cwalkParse(d)), tool: 'draw', last: -1, sel: null, scaleNext: 'a', undo: [], dirty: false, base: d ? d.updatedAt || 0 : 0 };
+  const E = CWALK.ed;
+  E.sel = null; E.last = -1;
+  const draft = keep ? `<div class="notice info">${ic('info', 17)}<div>These are your unsaved walkways from before. <button type="button" class="link-btn" data-act="cwalk-discard" data-id="${esc(m.id)}">Start again from the saved ones</button></div></div>` : '';
+  openModal(`${modalHead('Walkways: ' + esc(m.name))}<div class="modal-body cwalk-ed-body"><div class="stack" style="gap:10px">${draft}
+      <div class="cwalk-bar" data-cwalk-bar>${cwalkBar()}</div>
+      <div class="cwalk-help small" data-cwalk-help>${cwalkHelp(m)}</div>
+      ${cmapView(m, { key: 'wed:' + m.id, cls: 'cmap-lb cwalk-ed', zoom: true, inAttrs: ' data-cwalk-area', layer: `<div class="cwalk-layer" data-cwalk-layer>${cwalkLayer(m)}</div>` })}
+      <div class="small muted" data-cwalk-count>${cwalkCount(m)}</div>
+      <div class="form-error" data-cwalk-err hidden></div></div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="cwalk-clear" style="margin-right:auto">Clear all</button><button type="button" class="btn btn-ghost" data-act="close-modal">Close</button><button type="button" class="btn btn-primary" data-act="cwalk-save">Save walkways</button></div>`,
+  { xwide: true, noFocus: true });
+  const view = document.querySelector('#modal-root [data-cmap-view]');
+  if (view) requestAnimationFrame(() => cmapRestore(view));
+}
+function cwalkBar() {
+  const E = CWALK.ed;
+  return `<div class="seg cwalk-tools" role="group" aria-label="Tool">${Object.entries(CWALK_TOOLS).map(([k, l]) => `<button type="button" class="${E.tool === k ? 'on' : ''}" data-act="cwalk-tool" data-t="${k}" aria-pressed="${E.tool === k}">${l}</button>`).join('')}</div>
+    <button type="button" class="btn btn-ghost btn-sm" data-act="cwalk-undo"${E.undo.length ? '' : ' disabled'}>${ic('undo', 14)} Undo</button>`;
+}
+function cwalkHelp(m) {
+  const E = CWALK.ed, sel = E.sel;
+  if (E.tool === 'draw') {
+    return `<p>Tap along a corridor or path: each tap adds a point joined to the last one. Tap a point or a line that’s already there to join the paths at that spot. Draw them through doors and corridors the way people really walk, and up to each room’s pin.</p>
+      <div class="row row-wrap" style="gap:8px;align-items:center"><span class="cwalk-state">${E.last >= 0 ? `${ic('pen', 13)} Drawing a path: tap the next point.` : 'Tap where a path starts.'}</span>${E.last >= 0 ? '<button type="button" class="btn btn-ghost btn-sm" data-act="cwalk-end">End path</button>' : ''}</div>`;
+  }
+  if (E.tool === 'start') {
+    const g = sel && sel.k === 'g' ? E.g[sel.i] : null;
+    return `<p>Tap where people start walking, such as the main gate, the car park or the bus stop, and name it. Tap a start point to rename or remove it. Up to ${CWALK_MAXG}.</p>
+      ${g ? `<div class="row row-wrap" style="gap:8px;align-items:center"><label for="cw-gname" class="small"><b>Name</b></label><input class="input cwalk-name" id="cw-gname" maxlength="40" value="${esc(g.n)}" placeholder="e.g. Main gate"><button type="button" class="btn btn-ghost btn-sm" data-act="cwalk-gdel">${ic('trash', 14)} Remove</button></div>` : `<span class="cwalk-state">${E.g.length ? E.g.map(s => esc(s.n || 'Start point')).join(' · ') : 'No start point yet.'}</span>`}`;
+  }
+  if (E.tool === 'scale') {
+    const s = E.scale, both = s && cwalkNum(s.bx);
+    const px = both ? Math.round(cwalkPx(m, { x: s.ax, y: s.ay }, { x: s.bx, y: s.by })) : 0;
+    return `<p>Tap two points whose real distance you know, such as both ends of a building or a path you have paced out, then type the distance between them. Routes then show metres and walking minutes.</p>
+      <div class="row row-wrap" style="gap:8px;align-items:center"><span class="cwalk-state">${!s ? 'Tap the first point (A).' : !both ? 'Now tap the second point (B).' : `A to B: ${px} pixels on the picture.`}</span>
+      ${both ? `<label for="cw-metres" class="small"><b>Real distance</b></label><input class="input cwalk-metres" id="cw-metres" type="number" min="1" max="100000" step="any" inputmode="decimal" value="${s.m || ''}" placeholder="metres"><span class="small">m</span>` : ''}
+      ${s ? '<button type="button" class="btn btn-ghost btn-sm" data-act="cwalk-scale-clear">Remove the scale</button>' : ''}</div>`;
+  }
+  const what = sel && sel.k === 'p' ? (sel.move ? `${ic('pin', 13)} Tap where this point should go.` : 'Point selected.') : sel && sel.k === 'e' ? 'Line selected.' : 'Tap a point or a line to select it.';
+  return `<p>Fix mistakes: select a point to move or remove it (with its lines), or a line to remove it. Undo takes back the last change.</p>
+    <div class="row row-wrap" style="gap:8px;align-items:center"><span class="cwalk-state">${what}</span>
+    ${sel && sel.k === 'p' && !sel.move ? '<button type="button" class="btn btn-ghost btn-sm" data-act="cwalk-move">Move it</button><button type="button" class="btn btn-ghost btn-sm" data-act="cwalk-pdel">' + ic('trash', 14) + ' Remove point</button>' : ''}
+    ${sel && sel.k === 'e' ? '<button type="button" class="btn btn-ghost btn-sm" data-act="cwalk-edel">' + ic('trash', 14) + ' Remove line</button>' : ''}</div>`;
+}
+function cwalkLayer(m) {
+  const E = CWALK.ed, W = m.w, H = m.h, sel = E.sel || {};
+  const at = (q) => `left:${(q.x * 100).toFixed(3)}%;top:${(q.y * 100).toFixed(3)}%`;
+  const ln = (a, b, cls) => `<line x1="${(a.x * W).toFixed(1)}" y1="${(a.y * H).toFixed(1)}" x2="${(b.x * W).toFixed(1)}" y2="${(b.y * H).toFixed(1)}" class="${cls}"/>`;
+  const s = E.scale, both = s && cwalkNum(s.bx);
+  const deg = E.p.map(() => 0); E.e.forEach(([a, b]) => { deg[a]++; deg[b]++; });
+  return `<svg class="cwalk-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      ${E.e.map(([a, b], i) => ln(E.p[a], E.p[b], 'cwalk-ed-line' + (sel.k === 'e' && sel.i === i ? ' sel' : ''))).join('')}
+      ${both ? ln({ x: s.ax, y: s.ay }, { x: s.bx, y: s.by }, 'cwalk-ed-scale') : ''}</svg>
+    ${cmapVenuesOn(m).map(v => cmapPinBtn({ v, x: v.cx, y: v.cy, cls: 'faint', attrs: 'tabindex="-1" aria-hidden="true"' })).join('')}
+    ${E.p.map((q, i) => `<span class="cwalk-dot${i === E.last ? ' end' : ''}${sel.k === 'p' && sel.i === i ? ' sel' : ''}${deg[i] === 0 ? ' lone' : ''}" style="${at(q)}"></span>`).join('')}
+    ${E.g.map((g, i) => cmapPinBtn({ v: { id: 'g' + i, name: g.n || 'Start point', kind: 'start' }, x: g.x, y: g.y, cls: 'cwalk-g start' + (sel.k === 'g' && sel.i === i ? ' on' : ''), attrs: 'tabindex="-1" aria-hidden="true"' })).join('')}
+    ${s ? `<span class="cwalk-mark" style="${at({ x: s.ax, y: s.ay })}">A</span>` : ''}${both ? `<span class="cwalk-mark" style="${at({ x: s.bx, y: s.by })}">B</span>` : ''}`;
+}
+function cwalkCount(m) {
+  const E = CWALK.ed, s = E.scale;
+  return `${E.p.length} point${E.p.length === 1 ? '' : 's'} · ${E.e.length} line${E.e.length === 1 ? '' : 's'} · ${E.g.length} start point${E.g.length === 1 ? '' : 's'} · ${s && cwalkNum(s.bx) && s.m > 0 ? `scale: A to B is ${s.m} m` : 'no scale yet'}${E.dirty ? ' · not saved yet' : ''}`;
+}
+// Redraw the editor's parts (not the picture, so zoom and scroll stay). help: false keeps a field being typed in.
+function cwalkRefresh(help = true) {
+  const E = CWALK.ed, m = E && cmapById(E.mapId);
+  if (!m) return;
+  const q = (s) => document.querySelector('#modal-root ' + s);
+  const layer = q('[data-cwalk-layer]');
+  if (!layer) return;
+  layer.innerHTML = cwalkLayer(m);
+  q('[data-cwalk-bar]').innerHTML = cwalkBar();
+  q('[data-cwalk-count]').textContent = cwalkCount(m);
+  if (help) { q('[data-cwalk-help]').innerHTML = cwalkHelp(m); const f = q('#cw-gname'); if (f && E.focusName) { f.focus(); f.select(); } }
+  E.focusName = false;
+  const er = q('[data-cwalk-err]'); if (er) er.hidden = true;
+}
+// A tap on the picture, by tool. r: the picture's box on screen (for "near" in screen pixels, whatever the zoom).
+function cwalkTap(q, r) {
+  const E = CWALK.ed, sd = (a, b) => Math.hypot((a.x - b.x) * r.width, (a.y - b.y) * r.height);
+  let hitP = -1, best = 15;
+  E.p.forEach((p, i) => { const d = sd(p, q); if (d < best) { best = d; hitP = i; } });
+  let hitE = null;
+  if (hitP < 0) {
+    let be = 11;
+    E.e.forEach(([a, b], ei) => {
+      const A = E.p[a], B = E.p[b], dx = (B.x - A.x) * r.width, dy = (B.y - A.y) * r.height, L2 = dx * dx + dy * dy;
+      const u = L2 ? Math.max(0, Math.min(1, (((q.x - A.x) * r.width) * dx + ((q.y - A.y) * r.height) * dy) / L2)) : 0;
+      const x = A.x + u * (B.x - A.x), y = A.y + u * (B.y - A.y), d = sd({ x, y }, q);
+      if (d < be) { be = d; hitE = { ei, x: cwalkClamp(x), y: cwalkClamp(y) }; }
+    });
+  }
+  let hitG = -1, bg = 22;
+  E.g.forEach((g, i) => { const d = sd(g, q); if (d < bg) { bg = d; hitG = i; } });
+  const addEdge = (a, b) => { if (a !== b && !E.e.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) E.e.push([a, b]); };
+  if (E.tool === 'draw') {
+    let i = hitP;
+    if (i < 0 && E.p.length >= CWALK_MAXP) return toast(`A campus map holds up to ${CWALK_MAXP} points.`, true);
+    if (E.e.length >= CWALK_MAXE) return toast(`A campus map holds up to ${CWALK_MAXE} lines.`, true);
+    cwalkPush(E);
+    if (i < 0 && hitE) {                                   // on a line: split it there (a junction)
+      i = E.p.push({ x: hitE.x, y: hitE.y }) - 1;
+      const [a, b] = E.e[hitE.ei];
+      E.e[hitE.ei] = [a, i]; E.e.push([i, b]);
+    } else if (i < 0) i = E.p.push({ x: q.x, y: q.y }) - 1;
+    if (E.last === i) E.last = -1;                         // the end tapped again: the path is finished
+    else { if (E.last >= 0) addEdge(E.last, i); E.last = i; }
+  } else if (E.tool === 'start') {
+    if (hitG >= 0) E.sel = { k: 'g', i: hitG };
+    else {
+      if (E.g.length >= CWALK_MAXG) return toast(`Up to ${CWALK_MAXG} start points.`, true);
+      cwalkPush(E);
+      E.g.push({ n: E.g.length ? '' : 'Main gate', x: q.x, y: q.y });
+      E.sel = { k: 'g', i: E.g.length - 1 }; E.focusName = true;
+    }
+  } else if (E.tool === 'scale') {
+    cwalkPush(E);
+    if (!E.scale || E.scaleNext === 'a') { E.scale = { ax: q.x, ay: q.y, m: E.scale ? E.scale.m || 0 : 0 }; E.scaleNext = 'b'; }
+    else { E.scale.bx = q.x; E.scale.by = q.y; E.scaleNext = 'a'; }
+  } else {
+    const s = E.sel;
+    if (s && s.k === 'p' && s.move) { cwalkPush(E); E.p[s.i] = { x: q.x, y: q.y }; E.sel = { k: 'p', i: s.i }; }
+    else if (hitP >= 0) E.sel = { k: 'p', i: hitP };
+    else if (hitE) E.sel = { k: 'e', i: hitE.ei };
+    else E.sel = null;
+  }
+  cwalkRefresh();
+}
+document.addEventListener('click', (e) => {
+  const area = e.target && e.target.closest && e.target.closest('[data-cwalk-area]');
+  if (!area || !CWALK.ed || e.target.closest('[data-act]')) return;
+  const r = area.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  cwalkTap({ x: cwalkClamp((e.clientX - r.left) / r.width), y: cwalkClamp((e.clientY - r.top) / r.height) }, r);
+});
+document.addEventListener('input', (e) => {
+  const E = CWALK.ed, id = e.target && e.target.id;
+  if (!E || (id !== 'cw-gname' && id !== 'cw-metres')) return;
+  if (id === 'cw-gname' && E.sel && E.sel.k === 'g' && E.g[E.sel.i]) E.g[E.sel.i].n = str(e.target.value).slice(0, 40);
+  if (id === 'cw-metres' && E.scale) { const v = Number(e.target.value); E.scale.m = Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 0; }
+  E.dirty = true;
+  cwalkRefresh(false);
+});
+// Saved form: flat lists; points not on any line are left out, start points get a name.
+function cwalkPack(E) {
+  const used = new Map(), p = [];
+  E.e.forEach(([a, b]) => [a, b].forEach(i => { if (!used.has(i)) { used.set(i, p.length / 2); p.push(cwalkClamp(E.p[i].x), cwalkClamp(E.p[i].y)); } }));
+  const e = [];
+  E.e.forEach(([a, b]) => e.push(used.get(a), used.get(b)));
+  const g = E.g.map((s, i) => ({ n: str(s.n).trim().replace(/\s+/g, ' ').slice(0, 40) || `Start point ${i + 1}`, x: cwalkClamp(s.x), y: cwalkClamp(s.y) }));
+  const s = E.scale, data = { p, e, g, ...cmapStamp() };
+  if (s && cwalkNum(s.bx) && s.m > 0 && s.m <= 100000 && (s.ax !== s.bx || s.ay !== s.by)) data.scale = { ax: cwalkClamp(s.ax), ay: cwalkClamp(s.ay), bx: cwalkClamp(s.bx), by: cwalkClamp(s.by), m: s.m };
+  return data;
+}
+async function cwalkSave() {
+  const E = CWALK.ed, m = E && cmapById(E.mapId);
+  if (!m || !isAdmin()) return;
+  const err = (t) => { const el = document.querySelector('#modal-root [data-cwalk-err]'); if (el) { el.textContent = t; el.hidden = false; } else toast(t, true); };
+  const s = E.scale;
+  if (s && cwalkNum(s.bx) && !(s.m > 0)) { E.tool = 'scale'; cwalkRefresh(); return err('Type the real distance between A and B, or remove the scale.'); }
+  if (s && !cwalkNum(s.bx)) { E.tool = 'scale'; cwalkRefresh(); return err('Tap the second scale point (B), or remove the scale.'); }
+  const data = cwalkPack(E);
+  const cur = cwalkDoc(m.id);
+  if (cur && (cur.updatedAt || 0) !== E.base) {
+    const go = await confirmDialog({ title: 'Save over the newer walkways?', body: `${esc(cur.updatedByName || 'Another Advisor')} saved walkways for ${esc(m.name)} while you were drawing. Saving now replaces theirs with yours.`, confirm: 'Save mine' });
+    if (!go) return cwalkEdit(m.id);
+  }
+  try {
+    await Backend.setDoc('campusWalks', m.id, data);
+    CWALK.ed = null;
+    closeModal();
+    toast(data.e.length ? (data.g.length ? 'Walkways saved' : 'Walkways saved. Add a start point so people can get a route.') : 'Walkways cleared');
+  } catch (e) {
+    if (!document.querySelector('#modal-root [data-cwalk-area]')) cwalkEdit(m.id);
+    err(friendlyError(e));
+  }
+}
+Object.assign(ACTS, {
+  'cwalk-open': (d) => cwalkOpen(d.v, d.g),
+  'cwalk-edit': (d) => cwalkEdit(d.id),
+  'cwalk-discard': (d) => cwalkEdit(d.id, true),
+  'cwalk-tool'(d) { const E = CWALK.ed; if (!E || !CWALK_TOOLS[d.t]) return; E.tool = d.t; E.sel = null; E.last = -1; cwalkRefresh(); },
+  'cwalk-end'() { const E = CWALK.ed; if (E) { E.last = -1; cwalkRefresh(); } },
+  'cwalk-undo'() {
+    const E = CWALK.ed; if (!E || !E.undo.length) return;
+    Object.assign(E, JSON.parse(E.undo.pop()));
+    E.sel = null; E.dirty = true;
+    cwalkRefresh();
+  },
+  'cwalk-move'() { const E = CWALK.ed; if (E && E.sel && E.sel.k === 'p') { E.sel.move = true; cwalkRefresh(); } },
+  'cwalk-pdel'() {
+    const E = CWALK.ed; if (!E || !E.sel || E.sel.k !== 'p') return;
+    cwalkPush(E);
+    const i = E.sel.i;
+    E.p.splice(i, 1);
+    E.e = E.e.filter(([a, b]) => a !== i && b !== i).map(([a, b]) => [a > i ? a - 1 : a, b > i ? b - 1 : b]);
+    E.sel = null; E.last = -1;
+    cwalkRefresh();
+  },
+  'cwalk-edel'() { const E = CWALK.ed; if (!E || !E.sel || E.sel.k !== 'e') return; cwalkPush(E); E.e.splice(E.sel.i, 1); E.sel = null; cwalkRefresh(); },
+  'cwalk-gdel'() { const E = CWALK.ed; if (!E || !E.sel || E.sel.k !== 'g') return; cwalkPush(E); E.g.splice(E.sel.i, 1); E.sel = null; cwalkRefresh(); },
+  'cwalk-scale-clear'() { const E = CWALK.ed; if (!E) return; cwalkPush(E); E.scale = null; E.scaleNext = 'a'; cwalkRefresh(); },
+  'cwalk-clear'() { const E = CWALK.ed; if (!E || (!E.p.length && !E.g.length && !E.scale)) return; cwalkPush(E); E.p = []; E.e = []; E.g = []; E.scale = null; E.sel = null; E.last = -1; cwalkRefresh(); },
+  'cwalk-save': () => cwalkSave(),
+});
+
+/* ---------------- demo data: walkways on the made-up campus and floor plan ---------------- */
+HOOKS.seed.push((ctx) => {
+  const adv = ctx.admins[0], t = ctx.t - 18 * ctx.D;
+  const flat = (pts, W, H) => pts.flatMap(([x, y]) => [Math.round(x / W * 10000) / 10000, Math.round(y / H * 10000) / 10000]);
+  const pt = ([x, y], W, H) => ({ x: Math.round(x / W * 10000) / 10000, y: Math.round(y / H * 10000) / 10000 });
+  // Campus (1600 × 1000): main gate up to the walkway along the buildings, a spur to each door, the car park.
+  const C = [[780, 930], [780, 845], [780, 545], [235, 545], [575, 545], [970, 545], [1330, 545], [235, 500], [575, 500], [970, 420], [1330, 420], [1330, 600]];
+  ctx.put('campusWalks', 'cmap-campus', { p: flat(C, 1600, 1000), e: [0, 1, 1, 2, 3, 4, 4, 2, 2, 5, 5, 6, 3, 7, 4, 8, 5, 9, 6, 10, 6, 11],
+    g: [{ n: 'Main gate', ...pt([780, 950], 1600, 1000) }, { n: 'Car park', ...pt([1330, 690], 1600, 1000) }],
+    scale: { ...(([a, b]) => ({ ax: a.x, ay: a.y, bx: b.x, by: b.y }))([pt([90, 545], 1600, 1000), pt([1540, 545], 1600, 1000)]), m: 290 },
+    updatedAt: t, updatedBy: adv.uid, updatedByName: adv.name });
+  // Main Building, level 1 (1400 × 900): the entrance, the lift lobby, the foyer, the auditorium door.
+  const F = [[1240, 800], [1240, 450], [900, 300], [790, 300], [420, 450]];
+  ctx.put('campusWalks', 'cmap-main', { p: flat(F, 1400, 900), e: [0, 1, 1, 2, 2, 3, 3, 4],
+    g: [{ n: 'Entrance', ...pt([1240, 860], 1400, 900) }],
+    scale: { ...(([a, b]) => ({ ax: a.x, ay: a.y, bx: b.x, by: b.y }))([pt([60, 80], 1400, 900), pt([1340, 80], 1400, 900)]), m: 64 },
+    updatedAt: t, updatedBy: adv.uid, updatedByName: adv.name });
 });
 
 /* =====================================================================
@@ -14776,7 +15267,7 @@ HOOKS.seed.push((ctx) => {
    - save the Hub's PDF to the club's documents folder on Drive (a folder per term, then per type),
    - add the signed or stamped copy (upload a PDF or photo) or paste a link to it,
    each as the next version, listed on the document (documents/{id}.files, newest last); and
-   - open a ready email (Gmail or the email app) with the recipients, message and latest link.
+   - send it to Student Affairs from the club email, or open it in Gmail or the email app (q2-docsend.js).
    settings/docShare: { folderId, folderName, folderUrl, subs: { key: { id, name } }, saEmail, saName, stamps }.
    The PDF is drawn in the browser (html2canvas + jsPDF from cdnjs, loaded when first used).
    ===================================================================== */
@@ -14920,10 +15411,19 @@ async function dsDest(d) {
   return { folderId: yf.id, folderName: `${tf.name} › ${yf.name}`, folderUrl: `https://drive.google.com/drive/folders/${yf.id}`, grantParent: tf.id };
 }
 // One upload through the Drive queue (d-drive.js); its record step adds the version to the document.
-function dsQueue(d, file, kind, dest, note) {
+// o.share: make it "anyone with the link can view" first (settings/docShare.share); o.ready: then tell the senders (q2-docsend.js).
+function dsQueue(d, file, kind, dest, note, o = {}) {
   const job = { id: 'dj' + (++DRIVE.seq), actId: '', docId: d.id, uid: driveMeUid(), file, origName: file.name, size: file.size, mime: file.type || 'application/pdf', kind: 'doc',
     name: file.name, n: 0, sent: 0, state: 'queued', msg: '', session: '', result: null, cancel: false, poster: true, dest,
-    record: (j) => dsRecord(j.docId, { kind, id: str((j.result || {}).id), name: str((j.result || {}).name) || j.name, url: driveSafeUrl((j.result || {}).webViewLink) || `https://drive.google.com/file/d/${encodeURIComponent(str((j.result || {}).id))}/view`, note }) };
+    record: async (j) => {
+      const res = j.result || {}, id = str(res.id);
+      let shared = false, shareErr = '';
+      if (o.share && typeof dsShareAnyone === 'function') { try { await dsShareAnyone(id); shared = true; } catch (e) { shareErr = e.message || friendlyError(e); } }
+      const entry = await dsRecord(j.docId, { kind, id, name: str(res.name) || j.name, url: driveSafeUrl(res.webViewLink) || `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`, note, shared });
+      if (shareErr) toast(`Saved to Drive, but not shared as “anyone with the link”: ${shareErr}`, true);
+      if (o.ready && typeof dsendReady === 'function') dsendReady(j.docId, entry, shared);
+      return entry;
+    } };
   DRIVE.jobs.push(job);
   scheduleRender(); driveRun();
 }
@@ -14933,7 +15433,7 @@ async function dsRecord(docId, f) {
   if (!fresh) throw new DriveError('fatal', 'The document no longer exists. The file is in Google Drive.');
   const files = arr(fresh.files);
   if (files.length >= DS_MAX_VERSIONS) throw new DriveError('fatal', `A document keeps up to ${DS_MAX_VERSIONS} versions in the Hub. The file is in Google Drive.`);
-  const entry = { v: files.reduce((m, x) => Math.max(m, num(x && x.v)), 0) + 1, kind: f.kind, id: str(f.id).slice(0, 200), name: str(f.name).slice(0, 300), url: str(f.url).slice(0, 1000), at: now(), by: S.me.uid, byName: S.me.name, ...(f.note ? { note: str(f.note).slice(0, 300) } : {}) };
+  const entry = { v: files.reduce((m, x) => Math.max(m, num(x && x.v)), 0) + 1, kind: f.kind, id: str(f.id).slice(0, 200), name: str(f.name).slice(0, 300), url: str(f.url).slice(0, 1000), at: now(), by: S.me.uid, byName: S.me.name, ...(f.note ? { note: str(f.note).slice(0, 300) } : {}), ...(f.shared ? { shared: 'anyone' } : {}) };
   try { await Backend.updateDoc('documents', docId, { files: [...files, entry], ...docStamp() }); }
   catch (e) { throw new DriveError('fatal', `The file is in Google Drive, but the Hub couldn’t list it: ${friendlyError(e)}`); }
   return entry;
@@ -14949,7 +15449,7 @@ function dsCard(d) {
   const busy = DS.busy[d.id] || '';
   const rows = files.slice().reverse().map(f => `<div class="li ds-ver"><span class="role-ic">${ic(f.kind === 'link' ? 'link' : 'file', 15)}</span>
     <div class="li-main"><div class="li-title"><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.name || 'Version ' + f.v)}</a></div>
-    <div class="li-sub">v${num(f.v)} · ${esc(DS_KIND[f.kind])} · ${esc(f.byName || '')}, ${esc(fmtStamp(f.at))}${f.note ? ' · ' + esc(f.note) : ''}</div></div>
+    <div class="li-sub">v${num(f.v)} · ${esc(DS_KIND[f.kind])}${f.shared === 'anyone' ? ' · anyone with the link can view' : ''} · ${esc(f.byName || '')}, ${esc(fmtStamp(f.at))}${f.note ? ' · ' + esc(f.note) : ''}</div></div>
     <div class="li-side">${f === latest ? '<span class="chip chip-approved plain">Latest</span>' : ''}</div></div>`).join('');
   const root = dsRoot();
   const folderLine = root ? `Saved in <a href="${esc(driveSafeUrl(root.folderUrl) || 'https://drive.google.com/drive/folders/' + root.folderId)}" target="_blank" rel="noopener noreferrer">${esc(root.folderName || 'the documents folder')}</a> › ${esc(dsTermOf(d))} › ${esc(DS_TYPE_FOLDER[d.type])}`
@@ -14964,9 +15464,10 @@ function dsCard(d) {
     btn('ds-download', 'printer', 'Download PDF'),
   ].filter(Boolean) : [btn('ds-download', 'printer', 'Download PDF')];
   return `<section class="card ds-card" data-ds-card="${esc(d.id)}"><div class="card-head"><div><h3>Finished copy</h3><div class="sub">${d.type === 'notice' ? 'Issued' : 'Approved'}: save it to Google Drive, add the signed copy, and send it</div></div>
-      <button class="btn ${latest ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="ds-email" data-id="${esc(d.id)}">${ic('mail', 14)} Email it</button></div>
+      <button class="btn ${latest && !arr(d.sent).length ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="ds-email" data-id="${esc(d.id)}">${ic('mail', 14)} ${typeof dsendCanSend === 'function' && dsendCanSend() ? 'Review and send' : 'Email it'}</button></div>
     <div class="card-body stack" style="gap:10px">
       <p class="small muted">${folderLine}</p>
+      ${typeof dsendStatus === 'function' ? dsendStatus(d) : ''}
       ${busy ? `<div class="notice info">${ic('clock', 17)}<div>${esc(busy)}</div></div>` : ''}
       ${dsJobRows(d) ? `<div class="drv-jobs">${dsJobRows(d)}</div>` : ''}
       ${files.length ? `<div class="list ds-list">${rows}</div>` : `<p class="small">No copy saved yet.${manage ? ' Save the Hub’s PDF, add the signed copy when it comes back, or paste a link to it.' : ''}</p>`}
@@ -14984,7 +15485,8 @@ const _dsDocRow = docRow;
 docRow = function (d) {
   const h = _dsDocRow.apply(this, arguments);
   const n = dsFiles(d).length;
-  return n ? h.replace('<div class="li-side">', `<div class="li-side"><span class="chip plain ds-chip" title="Copies saved">${ic('folder', 11)} v${n}</span>`) : h;
+  const sent = arr(d.sent).length ? `<span class="chip chip-approved plain ds-sent-chip" title="Sent to Student Affairs">${ic('mail', 11)} Sent</span>` : '';
+  return n || sent ? h.replace('<div class="li-side">', `<div class="li-side">${sent}${n ? `<span class="chip plain ds-chip" title="Copies saved">${ic('folder', 11)} v${n}</span>` : ''}`) : h;
 };
 
 /* ---------------- actions ---------------- */
@@ -15016,8 +15518,7 @@ Object.assign(ACTS, {
       try {
         const f = await drivePickFolder({ title: 'Choose the club’s documents folder' });
         if (!f) return;
-        const prev = S.data.docShare || {};
-        await Backend.setDoc('settings', 'docShare', { folderId: f.id, folderName: str(f.name).slice(0, 150), folderUrl: f.url, subs: {}, saEmail: str(prev.saEmail), saName: str(prev.saName), updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name });
+        await Backend.setDoc('settings', 'docShare', dsShareData({ folderId: f.id, folderName: str(f.name).slice(0, 150), folderUrl: f.url, subs: {} }));
         toast(`Documents folder: ${f.name}`);
       } catch (e) { toast(e instanceof DriveError ? e.message : friendlyError(e), true); }
     });
@@ -15033,7 +15534,7 @@ Object.assign(ACTS, {
           const blob = await dsPdfBlob(d);
           const dest = await dsDest(d);
           const name = dsFileName(d, dsNextV(d), '', 'pdf');
-          dsQueue(d, new File([blob], name, { type: 'application/pdf' }), 'hub', dest, '');
+          dsQueue(d, new File([blob], name, { type: 'application/pdf' }), 'hub', dest, '', { share: typeof dsendShare === 'function' && dsendShare(), ready: !arr(d.sent).length && !dsFiles(d).length });
         });
         toast('Saving the PDF to Google Drive…');
       } catch (e) { toast(e instanceof DriveError ? e.message : (e.message || friendlyError(e)), true); }
@@ -15065,12 +15566,6 @@ Object.assign(ACTS, {
         <div class="form-error" data-err hidden></div></div>
       <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Add as v${dsNextV(d)}</button></div></form>`);
   },
-  'ds-email'(x) { const d = dsDoc(x.id); if (d) openDsEmail(d); },
-  'ds-copy'() {
-    const t = $('#ds-msg'); if (!t) return;
-    const text = `${$('#ds-subject') ? 'Subject: ' + $('#ds-subject').value + '\n\n' : ''}${t.value}`;
-    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('Copied')).catch(() => { t.select(); toast('Select the text and copy it.', true); });
-  },
 });
 async function dsSigned(docId, f) {
   const d = dsDoc(docId); if (!dsGuard(d)) return;
@@ -15099,68 +15594,45 @@ Object.assign(FORMS, {
   },
 });
 
-/* ---------------- a ready email ---------------- */
+/* ---------------- the email ---------------- */
+// Review and send (from the club email), or open it in Gmail or the email app: q2-docsend.js.
 const dsEmailsOk = (list) => [...new Set(list.map(e => str(e).trim().toLowerCase()).filter(e => /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(e)))];
-function dsRecipients(d) {
-  const committee = S.data.members.map(m => m.email || m.inviteEmail);
-  const advisors = Backend.mode === 'demo' ? DEMO_ADMINS.map(a => a.email) : (typeof ADMIN_EMAILS !== 'undefined' ? ADMIN_EMAILS : []);   // demo never addresses the real Advisors
-  const sa = str((S.data.docShare || {}).saEmail);
-  if (d.type === 'notice' || d.type === 'minutes') return { to: dsEmailsOk(committee), cc: dsEmailsOk(advisors), greet: 'Dear committee members' };
-  const pres = S.data.members.filter(m => PLANNER_ROLES.includes(m.role)).map(m => m.email || m.inviteEmail);
-  return { to: dsEmailsOk([sa]), cc: dsEmailsOk([...advisors, ...pres]), greet: `Dear ${str((S.data.docShare || {}).saName) || 'Student Affairs'}`, noSa: !sa };
-}
-function dsMessage(d, r) {
-  const f = dsLatest(d), b = d.body || {}, when = docDate(d);
-  const T = DOC_TYPES[d.type], name = str(d.title).replace(/^[^:]+:\s*/, '');
-  const signed = d.type === 'notice' ? (d.issuedAt ? `Issued on ${longDate(toDateStr(new Date(d.issuedAt)))}.` : '')
-    : d.approvedByName ? `Approved by ${d.approvedByName}${d.approvedAt ? ' on ' + longDate(toDateStr(new Date(d.approvedAt))) : ''}.` : '';
-  const role = isAdmin() ? 'Advisor' : (myRole() || '');
-  const lines = [`${r.greet},`, '',
-    `Please find the ${T.label.toLowerCase()} for ${name}${when ? ' (' + longDate(when) + ')' : ''}.`,
-    f ? `Link: ${f.url}` : 'The PDF is attached.',
-    signed, '',
-    'Regards,', S.me.name, `${role ? role + ', ' : ''}${CLUB_FULL}`];
-  return { subject: `${T.label}: ${name}${when ? ' – ' + longDate(when) : ''}`.slice(0, 180), body: lines.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n') };
-}
-function dsLinks() {
-  const to = dsEmailsOk(str(($('#ds-to') || {}).value).split(/[,;\s]+/)), cc = dsEmailsOk(str(($('#ds-cc') || {}).value).split(/[,;\s]+/));
-  const su = str(($('#ds-subject') || {}).value), body = str(($('#ds-msg') || {}).value);
-  const q = (o) => Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-  return { gmail: `https://mail.google.com/mail/?view=cm&fs=1&${q({ to: to.join(','), cc: cc.join(','), su, body })}`,
-    app: `mailto:${to.map(encodeURIComponent).join(',')}?${q({ cc: cc.join(','), subject: su, body })}`, n: to.length };
-}
-function dsRefreshLinks() {
-  const l = dsLinks(), g = $('#ds-gmail'), a = $('#ds-app');
-  if (g) { g.href = l.gmail; g.classList.toggle('disabled', !l.n); }
-  if (a) { a.href = l.app; a.classList.toggle('disabled', !l.n); }
-}
-document.addEventListener('input', (e) => { if (e.target && /^ds-(to|cc|subject|msg)$/.test(e.target.id || '')) dsRefreshLinks(); });
-function openDsEmail(d) {
-  const r = dsRecipients(d), m = dsMessage(d, r), f = dsLatest(d);
-  openModal(`${modalHead('Email: ' + esc(d.title))}
-    <div class="modal-body stack" style="gap:12px">
-      ${!f ? `<div class="notice">${ic('alert', 17)}<div>No copy is saved yet, so the message says the PDF is attached. Save it to Drive first to send a link, or download the PDF and attach it.</div></div>` : ''}
-      ${r.noSa ? `<div class="notice">${ic('info', 17)}<div>Type the Student Affairs email in <b>To</b>.${isAdmin() ? ' Save it in Club settings → Finished documents so it’s filled in next time.' : ' An Advisor can save it in Club settings so it’s filled in next time.'}</div></div>` : ''}
-      <div class="field"><label for="ds-to">To</label><input class="input" id="ds-to" value="${esc(r.to.join(', '))}" maxlength="2000"></div>
-      <div class="field"><label for="ds-cc">Cc</label><input class="input" id="ds-cc" value="${esc(r.cc.join(', '))}" maxlength="2000"></div>
-      <div class="field"><label for="ds-subject">Subject</label><input class="input" id="ds-subject" value="${esc(m.subject)}" maxlength="180"></div>
-      <div class="field"><label for="ds-msg">Message</label><textarea class="input" id="ds-msg" rows="10" maxlength="3000">${esc(m.body)}</textarea></div>
-      <p class="small muted">The email opens in your own Gmail or email app, ready to check and send. The Hub doesn’t send it.</p></div>
-    <div class="modal-foot"><button class="btn btn-ghost" data-act="ds-copy">${ic('copy', 14)} Copy</button><a class="btn btn-ghost" id="ds-app" href="#" target="_blank" rel="noopener" data-close-after>${ic('mail', 14)} Email app</a><a class="btn btn-primary" id="ds-gmail" href="#" target="_blank" rel="noopener noreferrer" data-close-after>${ic('mail', 14)} Open in Gmail</a></div>`, { noFocus: true });
-  dsRefreshLinks();
-}
 
-/* ---------------- Club settings: documents folder and the Student Affairs email ---------------- */
+/* ---------------- Club settings: documents folder, recipients, the club email and the signature ---------------- */
+// settings/docShare as written: everything kept, the given fields changed.
+function dsShareData(patch) {
+  const s = S.data.docShare || {};
+  const keep = { folderId: str(s.folderId), folderName: str(s.folderName), folderUrl: str(s.folderUrl), subs: s.subs && typeof s.subs === 'object' ? s.subs : {}, saEmail: str(s.saEmail), saName: str(s.saName) };
+  ['repEmail', 'clubEmail', 'share'].forEach(k => { if (k in s) keep[k] = str(s[k]); });
+  if (s.sig && typeof s.sig === 'object') keep.sig = s.sig;
+  return { ...keep, ...patch, updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name };
+}
 function dsSettingsCard() {
   if (!isAdmin()) return '';
   const s = S.data.docShare || {}, root = dsRoot(), mode = typeof driveMode === 'function' ? driveMode() : 'off';
-  return `<div class="card" data-ds-settings><div class="card-head"><div><h3>Finished documents</h3><div class="sub">Where finished notices, minutes, proposals and reports are saved on Drive, and who receives proposals and reports</div></div></div>
+  const sig = typeof dsendSig === 'function' ? dsendSig() : {};
+  const f = (id, name, label, value, o = {}) => `<div class="field${o.full ? ' full' : ''}"><label for="${id}">${label}</label>${o.area ? `<textarea class="input" id="${id}" name="${name}" maxlength="${o.max || 200}" rows="${o.area}">${esc(value)}</textarea>` : `<input class="input" id="${id}" name="${name}" type="${o.type || 'text'}" maxlength="${o.max || 200}" value="${esc(value)}" placeholder="${esc(o.ph || '')}">`}${o.help ? `<span class="help">${o.help}</span>` : ''}</div>`;
+  return `<div class="card" data-ds-settings><div class="card-head"><div><h3>Finished documents</h3><div class="sub">Where approved notices, minutes, proposals and reports are saved on Drive, who they’re emailed to, and the club email that sends them</div></div></div>
     <div class="card-body stack" style="gap:12px">
       <div class="row row-wrap" style="justify-content:space-between;gap:10px"><div class="small">${root ? `Documents folder: <a href="${esc(driveSafeUrl(root.folderUrl) || '#')}" target="_blank" rel="noopener noreferrer">${esc(root.folderName || 'chosen')}</a> (a folder per term, then Notices, Minutes, Proposals, Reports)` : mode === 'off' ? 'Set up Google Drive above first; until then, people paste links to the copies.' : 'No documents folder yet. The Secretary or an Advisor chooses it once.'}</div>
         ${mode !== 'off' ? `<button class="btn btn-ghost btn-sm" data-act="ds-folder">${ic('folder', 14)} ${root ? 'Change folder' : 'Choose folder'}</button>` : ''}</div>
       <form data-form="ds-settings" novalidate><div class="form-grid">
-        <div class="field"><label for="ds-sa-email">Student Affairs email</label><input class="input" id="ds-sa-email" name="saEmail" type="email" maxlength="200" value="${esc(s.saEmail || '')}" placeholder="office@college.edu"><span class="help">Filled in as “To” when a proposal or report is emailed</span></div>
-        <div class="field"><label for="ds-sa-name">Greeting name</label><input class="input" id="ds-sa-name" name="saName" maxlength="120" value="${esc(s.saName || '')}" placeholder="Student Affairs"></div>
+        ${f('ds-sa-email', 'saEmail', 'Student Affairs email', s.saEmail || '', { type: 'email', ph: 'office@college.edu', help: 'The email goes to this address' })}
+        ${f('ds-sa-name', 'saName', 'Greeting name', s.saName || '', { max: 120, ph: 'Student Affairs', help: '“Dear …,” at the top' })}
+        ${f('ds-rep', 'repEmail', 'Student representative email', s.repEmail || '', { max: 500, ph: 'rep@college.edu', help: 'Copied (cc), with every committee member. Separate several with commas.' })}
+        ${f('ds-club', 'clubEmail', 'Club email (sends the emails)', s.clubEmail || '', { type: 'email', ph: 'club@gmail.com', help: 'The club’s Google account. The President, Vice President or Secretary signs in to it when they send.' })}
+        <label class="field full ds-check"><input type="checkbox" name="share" value="anyone"${s.share === 'off' ? '' : ' checked'}> <span>Share saved copies as <b>anyone with the link can view</b>, so Student Affairs can open the link</span></label>
+        <div class="full section-title" style="margin:6px 0 0">Email signature: the club’s part</div>
+        <p class="full small muted" style="margin:0">Each sender’s name and position come from the Hub, and their mobile from their Account page.</p>
+        ${f('ds-sig-org', 'sig_org', 'Club line', sig.org || '', { max: 150, full: true, help: 'After the position, e.g. “President | …”' })}
+        ${f('ds-sig-phone', 'sig_phone', 'Phone (T)', sig.phone || '', { max: 40, ph: '(60) 4-…' })}
+        ${f('ds-sig-fax', 'sig_fax', 'Fax (F)', sig.fax || '', { max: 40, ph: '(60) 4-…' })}
+        ${f('ds-sig-vitrox', 'sig_vitrox', 'ViTrox link', sig.vitrox || '', { max: 300, ph: 'https://…' })}
+        ${f('ds-sig-facebook', 'sig_facebook', 'Facebook link', sig.facebook || '', { max: 300, ph: 'https://…' })}
+        ${f('ds-sig-linkedin', 'sig_linkedin', 'LinkedIn link', sig.linkedin || '', { max: 300, ph: 'https://…' })}
+        ${f('ds-sig-values', 'sig_values', 'Values line', sig.values || '', { max: 200, full: true })}
+        ${f('ds-sig-disclaimer', 'sig_disclaimer', 'Disclaimer', sig.disclaimer || '', { max: 800, full: true, area: 3 })}
+        ${f('ds-sig-eco', 'sig_eco', 'Last line', sig.eco || '', { max: 200, full: true })}
         <div class="form-error full" data-err hidden></div>
         <div class="full"><button class="btn btn-primary" type="submit">Save</button></div></div></form></div></div>`;
 }
@@ -15168,13 +15640,362 @@ HOOKS.settingsCards.push(dsSettingsCard);
 Object.assign(FORMS, {
   async 'ds-settings'(form, fd) {
     if (!isAdmin() || S.viewAs) return formErr(form, friendlyError({ code: 'preview' }));
-    const saEmail = val(fd, 'saEmail').toLowerCase(), saName = val(fd, 'saName');
-    if (saEmail && !dsEmailsOk([saEmail]).length) return formErr(form, 'That doesn’t look like an email address.');
-    const s = S.data.docShare || {};
+    const saEmail = val(fd, 'saEmail').toLowerCase(), saName = val(fd, 'saName'), clubEmail = val(fd, 'clubEmail').toLowerCase();
+    const rep = str(val(fd, 'repEmail')).split(/[,;\s]+/).filter(Boolean);
+    if (saEmail && !dsEmailsOk([saEmail]).length) return formErr(form, 'The Student Affairs email doesn’t look like an email address.');
+    if (clubEmail && !dsEmailsOk([clubEmail]).length) return formErr(form, 'The club email doesn’t look like an email address.');
+    if (rep.length && dsEmailsOk(rep).length !== rep.length) return formErr(form, 'One of the student representative emails doesn’t look like an email address.');
+    const sig = {};
+    for (const k of (typeof DSEND_SIG_KEYS !== 'undefined' ? DSEND_SIG_KEYS : [])) {
+      const v = val(fd, 'sig_' + k).replace(/\s+/g, ' ');
+      if (['vitrox', 'facebook', 'linkedin'].includes(k) && v && !/^https:\/\/[^\s"'<>]+$/i.test(v)) return formErr(form, 'Links in the signature start with https://');
+      sig[k] = v.slice(0, k === 'disclaimer' ? 800 : 300);
+    }
     try {
-      await Backend.setDoc('settings', 'docShare', { folderId: str(s.folderId), folderName: str(s.folderName), folderUrl: str(s.folderUrl), subs: s.subs && typeof s.subs === 'object' ? s.subs : {}, saEmail, saName: saName.slice(0, 120), updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name });
+      await Backend.setDoc('settings', 'docShare', dsShareData({ saEmail, saName: saName.slice(0, 120), repEmail: dsEmailsOk(rep).join(', ').slice(0, 500), clubEmail, share: fd.get('share') ? 'anyone' : 'off', sig }));
       toast('Saved');
     } catch (e) { formErr(form, friendlyError(e)); }
+  },
+});
+
+/* =====================================================================
+   SENDING FINISHED DOCUMENTS (module "docs"): saved, shared, reviewed and sent from the club's email.
+   1. When the Advisor approves minutes, a proposal or a report (or a notice is issued), the approver's browser
+      saves the Hub's PDF to the club's documents folder on Drive and shares it as "anyone with the link can
+      view" (settings/docShare.share), then tells the President, Vice President and Secretary it's ready.
+   2. One of them reviews the email (to Student Affairs; cc the student representative and every committee
+      member; the club's message with the link; their signature) and sends it from the club's Gmail: Google's
+      window signs in to the club account (Gmail API, gmail.send only) and the Hub sends it. The send is recorded
+      on the document (documents/{id}.sent: who, when, from, how many recipients; not the addresses).
+   Signature: the sender's name and position from the Hub, their mobile (emailSigs/{uid}: read by them and the
+   Advisors), and the club's phone, fax, links, values line and disclaimer (settings/docShare.sig).
+   Without the Gmail set-up, the same email opens in Gmail (the club account) or the email app to send by hand.
+   Demo mode never contacts Google.
+   ===================================================================== */
+const DSEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+const DSEND_API = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
+const DSEND_ROLES = ['President', 'Vice President', 'Secretary'];
+const DSEND_MAX = 20;
+const DSEND_SIG_KEYS = ['org', 'phone', 'fax', 'vitrox', 'facebook', 'linkedin', 'values', 'disclaimer', 'eco'];
+const DSEND_SIG_DEF = {
+  org: CLUB_FULL,
+  values: 'Integrity. Accountability. Courage. Trust & Respect. Gratitude & Care',
+  disclaimer: 'Private & Confidential. This message (including any attachment) contains confidential information intended for a specific individual and purpose, and is protected by law. If you are not the intended recipient, you should delete this message. You must not, directly or indirectly, use, disclose, distribute, print, copy any part of this message, or take any action based on it.',
+  eco: 'Please consider the environment before printing this e-mail or attachment.',
+};
+// Gmail sign-in for this browser (kept out of S: survives re-renders), and problems with the automatic copy per document.
+const DSEND = { token: '', exp: 0, email: '', client: null, clientKey: '', wait: null, auto: {} };
+HOOKS.data.emailSig = null;
+HOOKS.watch.push(({ wd, me }) => { if (me.type === 'admin' || DSEND_ROLES.includes(me.role)) wd('emailSig', 'emailSigs', me.uid, { quiet: true }); });
+
+const dsendClub = () => str((S.data.docShare || {}).clubEmail).trim().toLowerCase();
+const dsendShare = () => str((S.data.docShare || {}).share) !== 'off';
+const dsendCanSend = () => !!S.me && !isCrew() && !S.viewAs && (isAdmin() || DSEND_ROLES.includes(myRole()));
+// The club's part of the signature: as saved, or the starting text for a field never saved.
+function dsendSig() {
+  const s = (S.data.docShare || {}).sig, o = {};
+  DSEND_SIG_KEYS.forEach(k => { o[k] = s && typeof s === 'object' && k in s ? str(s[k]).trim() : (DSEND_SIG_DEF[k] || ''); });
+  return o;
+}
+function dsendMe() {
+  const me = S.realMe || S.me || {};
+  return { name: str(me.name), role: isAdmin() ? 'Advisor' : str(myRole()), email: str(me.email), mobile: str((S.data.emailSig || {}).mobile).trim() };
+}
+
+/* ---------------- 1. saved and shared when it's approved ---------------- */
+const dsAutoApplies = (d) => !!d && typeof driveMode === 'function' && driveMode() !== 'off' && !!dsRoot() && dsCanManage(d) && !S.viewAs;
+function dsAutoNote(d, issue) {
+  if (!d) return '';
+  if (!dsAutoApplies(d)) return '';
+  return `When you ${issue ? 'issue it' : 'approve'}, the Hub saves the PDF to the club’s Drive${dsendShare() ? ' and shares it so anyone with the link can view' : ''}, then tells the President, Vice President and Secretary it’s ready to send. Google may ask you to sign in.`;
+}
+// Called inside the approve / issue click (Google's sign-in window needs the click).
+function dsAutoConnect(d) {
+  if (!dsAutoApplies(d)) return null;
+  return driveConnected() ? Promise.resolve(true) : driveConnect().then(() => true);
+}
+async function dsAutoSave(docId, conn) {
+  if (!conn) return;
+  delete DSEND.auto[docId];
+  try { await conn; } catch (e) {
+    DSEND.auto[docId] = e && e.kind === 'cancel' ? '' : `The approved copy wasn’t saved to Drive (${(e && e.message) || 'Google didn’t connect'}). Press “Save PDF to Drive”.`;
+    return render();
+  }
+  let d = null;
+  try { d = await Backend.getDoc('documents', docId); } catch (_) { d = null; }
+  d = d ? { ...d, id: docId } : docById(docId);
+  if (!d || !dsFinal(d) || dsFiles(d).some(f => f.kind === 'hub')) return;
+  try {
+    await dsBusy(d, 'Saving the approved copy to Google Drive…', async () => {
+      const blob = await dsPdfBlob(d);
+      const dest = await dsDest(d);
+      dsQueue(d, new File([blob], dsFileName(d, dsNextV(d), '', 'pdf'), { type: 'application/pdf' }), 'hub', dest, '', { share: dsendShare(), ready: true });
+    });
+  } catch (e) {
+    DSEND.auto[docId] = `The approved copy wasn’t saved to Drive: ${(e && e.message) || friendlyError(e)} Press “Save PDF to Drive”.`;
+    render();
+  }
+}
+// Anyone with the link can view (the file was made by the Hub, so drive.file may share it).
+async function dsShareAnyone(fileId) {
+  if (driveMode() === 'demo') return driveSleep(120);
+  if (!/^[A-Za-z0-9_-]{10,}$/.test(str(fileId))) throw new Error('the file isn’t known');
+  try {
+    await driveFetch(`${DRIVE_API}/${encodeURIComponent(fileId)}/permissions?supportsAllDrives=true`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify({ role: 'reader', type: 'anyone', allowFileDiscovery: false }) });
+  } catch (e) {
+    if (e instanceof DriveError && (e.status === 403 || e.kind === 'access')) throw new Error('the Drive owner’s settings don’t allow “anyone with the link”. Share it in Drive with Student Affairs instead.');
+    throw e;
+  }
+}
+// The copy is in Drive: tell the President, Vice President and Secretary (not the person who saved it).
+async function dsendReady(docId, entry, shared) {
+  const d = docById(docId); if (!d) return;
+  const to = S.data.members.filter(m => DSEND_ROLES.includes(m.role)).map(m => m.id);
+  const ops = noteOps(to, `Ready to send: ${d.title}`, `Saved to Drive${shared ? ' and shared (anyone with the link can view)' : ''}. Review the email and send it to Student Affairs from the club email.`, { view: 'doc', id: docId });
+  if (ops.length) { try { await Backend.batch(ops); } catch (e) { console.warn('ready note', e); } }
+}
+function dsendStatus(d) {
+  const sent = arr(d.sent), last = sent[sent.length - 1], prob = DSEND.auto[d.id], latest = dsLatest(d);
+  return `${prob ? `<div class="notice">${ic('alert', 17)}<div>${esc(prob)}</div></div>` : ''}
+    ${last ? `<div class="notice info ds-sent">${ic('mail', 17)}<div>Sent to Student Affairs ${esc(fmtStamp(last.at))} by ${esc(last.byName)}${last.byRole ? ' (' + esc(last.byRole) + ')' : ''}${last.from ? ' from ' + esc(last.from) : ''}${sent.length > 1 ? ` · sent ${sent.length} times` : ''}.</div></div>`
+      : latest && dsendCanSend() ? `<p class="small" style="margin:0;color:var(--ink-2)">${ic('mail', 13)} Not sent yet: press <b>Review and send</b> to email it to Student Affairs from the club email.</p>` : ''}`;
+}
+
+/* ---------------- 2. the email ---------------- */
+function dsendTo() {
+  const s = S.data.docShare || {};
+  const to = dsEmailsOk([s.saEmail]);
+  const rep = dsEmailsOk(str(s.repEmail).split(/[,;\s]+/));
+  const committee = dsEmailsOk(S.data.members.map(m => m.email || m.inviteEmail));
+  const cc = [...new Set([...rep, ...committee])].filter(e => !to.includes(e));
+  return { to, cc, rep: rep.length, committee: committee.length, greet: str(s.saName).trim() || 'Student Affairs' };
+}
+const DSEND_WHAT = {
+  proposal: (n) => `proposal for ${n}`,
+  report: (n) => `activity report for ${n}`,
+  minutes: (n, w) => `minutes of ${n}${w ? ', held on ' + w : ''}`,
+  notice: (n, w) => `notice of ${n}${w ? ' on ' + w : ''}`,
+};
+function dsendDraft(d, me) {
+  const r = dsendTo(), f = dsLatest(d), name = str(d.title).replace(/^[^:]+:\s*/, ''), when = docDate(d) ? longDate(docDate(d)) : '';
+  const purpose = d.type === 'minutes' || d.type === 'notice' ? 'your records' : 'your review and consideration';
+  const body = [`Dear ${r.greet},`, '', 'I hope this email finds you well.', '',
+    `As ${me.role || 'a committee member'} of ${CLUB_NAME}, I am submitting our official ${DSEND_WHAT[d.type](name, when)} for ${purpose}.`, '',
+    'We have compiled all complete details—', f ? f.url : '[the link goes here once the copy is saved to Drive]', '', 'Thanks & Best Regards,'].join('\n');
+  return { ...r, subject: `${CLUB_SHORT}: ${DOC_TYPES[d.type].short} – ${name}${when ? ' (' + when + ')' : ''}`.slice(0, 180), body };
+}
+// The signature, as in the club's emails: name; position | club; phones and Email; links; values; disclaimer; last line.
+function dsendSigParts(me) {
+  const c = dsendSig();
+  const phones = [c.phone ? `T: ${c.phone}` : '', me.mobile ? `M: ${me.mobile}` : '', c.fax ? `F: ${c.fax}` : ''].filter(Boolean);
+  const links = [['ViTrox', c.vitrox], ['Facebook', c.facebook], ['LinkedIn', c.linkedin]].filter(([, u]) => /^https:\/\/[^\s"'<>]+$/i.test(str(u)));
+  return { c, phones, links };
+}
+function dsendSigHtml(me) {
+  const { c, phones, links } = dsendSigParts(me), a = 'color:#1155cc;text-decoration:underline';
+  const contact = [...phones.map(esc), me.email ? `<a href="mailto:${esc(me.email)}" style="${a}">Email</a>` : ''].filter(Boolean).join(' | ');
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#222222">`
+    + `<b style="font-size:14px">${esc(me.name)}</b><br>${esc(me.role || 'Committee member')}${c.org ? ' | ' + esc(c.org) : ''}<br>`
+    + (contact ? contact + '<br>' : '')
+    + (links.length ? links.map(([l, u]) => `<a href="${esc(u)}" style="${a}">${l}</a>`).join(' | ') + '<br>' : '')
+    + (c.values ? `<br><b><i style="font-size:14px">${esc(c.values)}</i></b><br>` : '')
+    + (c.disclaimer ? `<br><i style="font-size:11px"><b>Disclaimer</b>: ${esc(c.disclaimer)}</i><br>` : '')
+    + (c.eco ? `<span style="font-size:11px;color:#38761d">${esc(c.eco)}</span>` : '') + '</div>';
+}
+function dsendSigText(me) {
+  const { c, phones, links } = dsendSigParts(me);
+  return [me.name, `${me.role || 'Committee member'}${c.org ? ' | ' + c.org : ''}`, [...phones, me.email ? `Email: ${me.email}` : ''].filter(Boolean).join(' | '),
+    links.map(([l, u]) => `${l}: ${u}`).join(' | '), '', c.values, '', c.disclaimer ? `Disclaimer: ${c.disclaimer}` : '', c.eco].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n').trim();
+}
+// The message as HTML: paragraphs kept, links clickable.
+function dsendMsgHtml(text) {
+  return str(text).split(/\n{2,}/).map(p => `<p style="margin:0 0 12px">${esc(p).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" style="color:#1155cc">$1</a>').replace(/\n/g, '<br>')}</p>`).join('');
+}
+const dsendFull = (text, me) => `${text}\n\n${dsendSigText(me)}`;
+
+/* ---------------- Gmail: sign in as the club account, then send ---------------- */
+function dsendB64(s) {
+  const u = new TextEncoder().encode(s);
+  let bin = '';
+  for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+const dsendWord = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${dsendB64(s)}?=`);
+function dsendMime(m) {
+  const b = 'mpac-' + rid() + rid();
+  const enc = (s) => dsendB64(s).replace(/.{1,76}/g, '$&\r\n');
+  const head = [`From: ${dsendWord(`${CLUB_SHORT} ${COLLEGE_NAME}`)} <${m.from}>`, `To: ${m.to.join(', ')}`, m.cc.length ? `Cc: ${m.cc.join(', ')}` : '',
+    `Subject: ${dsendWord(m.subject)}`, 'MIME-Version: 1.0', `Content-Type: multipart/alternative; boundary="${b}"`].filter(Boolean).join('\r\n');
+  const part = (type, s) => `--${b}\r\nContent-Type: ${type}; charset="UTF-8"\r\nContent-Transfer-Encoding: base64\r\n\r\n${enc(s)}`;
+  return `${head}\r\n\r\n${part('text/plain', m.text)}\r\n${part('text/html', m.html)}\r\n--${b}--\r\n`;
+}
+const dsendRaw = (mime) => dsendB64(mime).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const dsendTokenOk = () => !!DSEND.token && now() < DSEND.exp;
+function dsendClient() {
+  const k = driveKeys(), club = dsendClub();
+  if (!k) throw new DriveError('fatal', 'Google isn’t set up yet: an Advisor adds the keys in Club settings → Google Drive.');
+  const key = `${k.clientId}|${club}`;
+  if (!DSEND.client || DSEND.clientKey !== key) {
+    DSEND.client = google.accounts.oauth2.initTokenClient({ client_id: k.clientId, scope: `${DSEND_SCOPE} openid email`, hint: club,
+      callback: (r) => { const w = DSEND.wait; DSEND.wait = null; if (!w) return;
+        if (!r || r.error) return w.reject(new DriveError('auth', r && r.error === 'access_denied' ? 'Sending email wasn’t allowed, so nothing was sent.' : 'Google sign-in didn’t work. Try again.'));
+        if (!google.accounts.oauth2.hasGrantedAllScopes(r, DSEND_SCOPE)) return w.reject(new DriveError('auth', 'Sending email wasn’t allowed. Press Send again and tick the box that lets MPAC Hub send email.'));
+        DSEND.token = r.access_token; DSEND.exp = now() + Math.max(60, num(r.expires_in || 3600) - 120) * 1000; DSEND.email = '';
+        w.resolve(); },
+      error_callback: (e) => { const w = DSEND.wait; DSEND.wait = null; if (!w) return;
+        w.reject(new DriveError(e && e.type === 'popup_closed' ? 'cancel' : 'auth', e && e.type === 'popup_failed_to_open' ? 'Your browser blocked the Google sign-in window. Allow pop-ups for this site, then press Send again.' : 'The Google sign-in window was closed before it finished.')); } });
+    DSEND.clientKey = key; DSEND.token = ''; DSEND.exp = 0;
+  }
+  return DSEND.client;
+}
+// Must run inside the Send click: it opens Google's window (signed in to the club account).
+function dsendConnect() {
+  if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) { driveLoadGis().catch(() => {}); return Promise.reject(new DriveError('auth', 'Google sign-in is still loading. Press Send again in a moment.')); }
+  let client;
+  try { client = dsendClient(); } catch (e) { return Promise.reject(e); }
+  return new Promise((resolve, reject) => {
+    if (DSEND.wait) DSEND.wait.reject(new DriveError('cancel', ''));
+    DSEND.wait = { resolve, reject };
+    try { client.requestAccessToken({ prompt: DSEND.token ? '' : 'select_account' }); }
+    catch (_) { DSEND.wait = null; reject(new DriveError('auth', 'Google sign-in didn’t open. Try again.')); }
+  });
+}
+async function dsendWho() {
+  if (DSEND.email) return DSEND.email;
+  const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + DSEND.token } });
+  const j = r.ok ? await r.json() : {};
+  DSEND.email = str(j.email).toLowerCase();
+  return DSEND.email;
+}
+function dsendErr(status, body) {
+  const e = (body && body.error) || {}, why = str(((e.errors || [])[0] || {}).reason || e.status) + ' ' + str(e.message);
+  if (status === 401) return new DriveError('auth', 'The club email sign-in has expired. Press Send again.');
+  if (/accessNotConfigured|SERVICE_DISABLED|has not been used/i.test(why)) return new DriveError('fatal', 'The Gmail API isn’t turned on for the Hub yet. An Advisor turns it on in Google Cloud (setup guide, part 2).');
+  if (status === 403 && /insufficient|scope/i.test(why)) return new DriveError('auth', 'Sending email wasn’t allowed. Press Send again and allow it.');
+  if (status === 429 || /rateLimit|quota/i.test(why)) return new DriveError('fatal', 'Gmail says the club email has sent too many messages today. Try again tomorrow, or send it from Gmail.');
+  if (status === 0) return new DriveError('fatal', 'Can’t reach Gmail. Check the connection and press Send again.');
+  return new DriveError('fatal', `Gmail didn’t send it${e.message ? ': ' + str(e.message).slice(0, 160) : '.'}`);
+}
+async function dsendGmail(m) {
+  if (Backend.mode === 'demo') { await driveSleep(300); return 'demo-' + rid(); }
+  let r = null;
+  try { r = await fetch(DSEND_API, { method: 'POST', headers: { Authorization: 'Bearer ' + DSEND.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ raw: dsendRaw(dsendMime(m)) }) }); } catch (_) { r = null; }
+  let j = null;
+  if (r) { try { j = await r.json(); } catch (_) { j = null; } }
+  if (!r || !r.ok) { const err = dsendErr(r ? r.status : 0, j); if (err.kind === 'auth') { DSEND.token = ''; DSEND.exp = 0; } throw err; }
+  return str(j && j.id).slice(0, 100);
+}
+
+/* ---------------- the review pop-up ---------------- */
+function dsendFields() {
+  const v = (id) => str(($('#' + id) || {}).value);
+  return { to: dsEmailsOk(v('ds-to').split(/[,;\s]+/)), cc: dsEmailsOk(v('ds-cc').split(/[,;\s]+/)), subject: v('ds-subject').trim(), text: v('ds-msg').trim() };
+}
+function dsendLinks() {
+  const f = dsendFields(), me = dsendMe(), club = dsendClub();
+  const q = (o) => Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  const body = dsendFull(f.text, me);
+  return { gmail: `https://mail.google.com/mail/?${q({ authuser: club })}${club ? '&' : ''}view=cm&fs=1&${q({ to: f.to.join(','), cc: f.cc.join(','), su: f.subject, body })}`,
+    app: `mailto:${f.to.map(encodeURIComponent).join(',')}?${q({ cc: f.cc.join(','), subject: f.subject, body })}`, n: f.to.length };
+}
+function dsendRefresh() {
+  const l = dsendLinks(), g = $('#ds-gmail'), a = $('#ds-app');
+  if (g) { g.href = l.gmail; g.classList.toggle('disabled', !l.n); }
+  if (a) { a.href = l.app; a.classList.toggle('disabled', !l.n); }
+}
+document.addEventListener('input', (e) => { if (e.target && /^ds-(to|cc|subject|msg)$/.test(e.target.id || '')) dsendRefresh(); });
+function openDsendPopup(d) {
+  const me = dsendMe(), m = dsendDraft(d, me), f = dsLatest(d), club = dsendClub(), can = dsendCanSend();
+  const sent = arr(d.sent), last = sent[sent.length - 1];
+  const live = Backend.mode !== 'demo' && typeof driveMode === 'function' && driveMode() === 'live';
+  if (live) driveLoadGis().catch(() => {});              // ready for the Send click
+  const warn = [
+    last ? `Already sent ${fmtStamp(last.at)} by ${last.byName}. Sending again sends it to everyone again.` : '',
+    !f ? 'No copy is saved yet, so there’s no link to send. Save the PDF to Drive first (or paste a link to it).' : f.kind === 'hub' && f.shared !== 'anyone' ? 'The latest copy isn’t shared as “anyone with the link”, so Student Affairs may not be able to open it. Share it in Drive, or save the PDF again.' : '',
+    !m.to.length ? `Type the Student Affairs email in <b>To</b>.${isAdmin() ? ' Save it in Club settings → Finished documents so it’s filled in next time.' : ' An Advisor can save it in Club settings.'}` : '',
+    !club ? `${isAdmin() ? 'Set the club email in Club settings → Finished documents' : 'An Advisor sets the club email in Club settings'} to send from the Hub. Until then, open it in Gmail or the email app.` : '',
+    can && !me.mobile && !isAdmin() ? 'Your signature has no mobile number. Add it on your Account page if you want it in.' : '',
+  ].filter(Boolean);
+  const sendBtn = can ? `<button type="button" class="btn btn-primary" data-act="dsend-send" data-id="${esc(d.id)}"${!f || !club ? ' disabled' : ''}>${ic('send', 14)} Send from the club email</button>` : '';
+  openModal(`${modalHead((can ? 'Review and send: ' : 'Email: ') + esc(d.title))}
+    <div class="modal-body stack dsend-body" style="gap:12px">
+      ${warn.map(w => `<div class="notice">${ic('info', 17)}<div>${w.includes('<b>') ? w : esc(w)}</div></div>`).join('')}
+      ${club ? `<div class="small"><span class="muted">From</span> <b>${esc(club)}</b> <span class="muted">(the club email)</span></div>` : ''}
+      <div class="field"><label for="ds-to">To</label><input class="input" id="ds-to" value="${esc(m.to.join(', '))}" maxlength="2000"></div>
+      <div class="field"><label for="ds-cc">Cc</label><input class="input" id="ds-cc" value="${esc(m.cc.join(', '))}" maxlength="4000"><span class="help">The student representative${m.rep ? '' : ' (none saved yet)'} and the ${m.committee} committee members.</span></div>
+      <div class="field"><label for="ds-subject">Subject</label><input class="input" id="ds-subject" value="${esc(m.subject)}" maxlength="180"></div>
+      <div class="field"><label for="ds-msg">Message</label><textarea class="input" id="ds-msg" rows="11" maxlength="3000">${esc(m.body)}</textarea></div>
+      <div class="field"><span class="label">Signature</span><div class="dsend-sig" data-dsend-sig>${dsendSigHtml(me)}</div>
+        <span class="help">Your name and position from the Hub${isAdmin() ? '' : ', your mobile from your Account page'}, and the club’s details from Club settings.</span></div>
+      <p class="small muted" style="margin:0">${can ? (club ? 'Check everything, then press Send: Google asks you to sign in to the club account, and the email goes out from it. ' : '') + 'Or open it in Gmail or your email app and send it there.' : 'The President, Vice President or Secretary sends it. You can open it in Gmail or your email app.'}</p></div>
+    <div class="modal-foot dsend-foot"><button class="btn btn-ghost" data-act="ds-copy">${ic('copy', 14)} Copy</button><a class="btn btn-ghost" id="ds-app" href="#" target="_blank" rel="noopener" data-close-after>${ic('mail', 14)} Email app</a><a class="btn btn-ghost" id="ds-gmail" href="#" target="_blank" rel="noopener noreferrer" data-close-after>${ic('mail', 14)} Open in Gmail</a>${sendBtn}</div>`,
+  { wide: true, noFocus: true });
+  dsendRefresh();
+}
+async function dsendRecord(d, m, msgId, from) {
+  let fresh = null;
+  try { fresh = await Backend.getDoc('documents', d.id); } catch (_) { fresh = docById(d.id); }
+  const sent = arr(fresh && fresh.sent).slice(-(DSEND_MAX - 1));
+  const latest = dsLatest(fresh || d);
+  const entry = { at: now(), by: S.me.uid, byName: S.me.name, byRole: isAdmin() ? 'Advisor' : str(myRole()), from, to: m.to.length, cc: m.cc.length, v: latest ? num(latest.v) : 0, msgId: str(msgId).slice(0, 100) };
+  const ops = [{ op: 'update', col: 'documents', id: d.id, data: { sent: [...sent, entry], ...docStamp() } },
+    ...noteOps('admins', `Sent to Student Affairs: ${d.title}`, `By ${S.me.name} from ${from}.`, { view: 'doc', id: d.id })];
+  await Backend.batch(ops);
+}
+Object.assign(ACTS, {
+  'ds-email'(x) { const d = dsDoc(x.id); if (d) openDsendPopup(d); },
+  'ds-copy'() {
+    const f = dsendFields(), text = `Subject: ${f.subject}\n\n${dsendFull(f.text, dsendMe())}`;
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('Copied')).catch(() => { const t = $('#ds-msg'); if (t) t.select(); toast('Select the text and copy it.', true); });
+  },
+  'dsend-send'(x, el) {
+    const d = dsDoc(x.id); if (!d) return;
+    if (!dsendCanSend()) return toast(S.viewAs ? friendlyError({ code: 'preview' }) : 'The President, Vice President or Secretary sends it.', true);
+    const m = dsendFields(), club = dsendClub(), latest = dsLatest(d);
+    const err = !m.to.length ? 'Type the Student Affairs email in To.' : !m.subject ? 'Give the email a subject.' : !m.text ? 'The message is empty.' : !latest ? 'Save the PDF to Drive first, so the email has a link.' : !club ? 'An Advisor sets the club email in Club settings first.' : !latest.url || !m.text.includes(latest.url) ? 'Put the link to the copy in the message (it was taken out).' : '';
+    if (err) return toast(err, true);
+    const conn = Backend.mode === 'demo' || dsendTokenOk() ? Promise.resolve() : dsendConnect();   // inside the click
+    return withBusy(el, async () => {
+      try {
+        await conn;
+        if (Backend.mode !== 'demo') {
+          const who = await dsendWho();
+          if (who && who !== club) { DSEND.token = ''; DSEND.exp = 0; DSEND.email = ''; throw new DriveError('fatal', `Google signed in as ${who}. Press Send again and choose the club account (${club}).`); }
+        }
+        const me = dsendMe();
+        const msgId = await dsendGmail({ from: club, to: m.to, cc: m.cc, subject: m.subject, text: dsendFull(m.text, me), html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222222">${dsendMsgHtml(m.text)}</div>${dsendSigHtml(me)}` });
+        try { await dsendRecord(d, m, msgId, club); } catch (e) { toast(`Sent, but the Hub couldn’t record it: ${friendlyError(e)}`, true); }
+        closeModal();
+        toast(`Sent from ${club} to Student Affairs${m.cc.length ? `, cc ${m.cc.length}` : ''}`);
+      } catch (e) {
+        if (e && e.kind === 'cancel') return;
+        toast(e instanceof DriveError ? e.message : friendlyError(e), true);
+      }
+    });
+  },
+});
+
+/* ---------------- Account: the sender's mobile for the signature ---------------- */
+function dsendAccountCard() {
+  if (!S.me || S.viewAs || isCrew() || !(isAdmin() || DSEND_ROLES.includes(myRole()))) return '';
+  const me = dsendMe();
+  return `<div class="card" data-dsend-account><div class="card-head"><div><h3>Email signature</h3><div class="sub">When you send a finished document from the club email</div></div></div>
+    <div class="card-body stack" style="gap:12px"><div class="dsend-sig">${dsendSigHtml(me)}</div>
+      <form data-form="dsend-mobile" class="row row-wrap" style="gap:8px;align-items:flex-end" novalidate>
+        <div class="field" style="flex:1;min-width:200px;margin:0"><label for="es-mobile">Your mobile (M)</label><input class="input" id="es-mobile" name="mobile" maxlength="30" inputmode="tel" value="${esc(me.mobile)}" placeholder="Optional, e.g. (60) 12-345 6789"></div>
+        <button class="btn btn-primary" type="submit">Save</button><div class="form-error" data-err hidden style="flex-basis:100%"></div></form>
+      <p class="small muted" style="margin:0">Only you and the Advisors can see it. Your name and position come from the Hub; an Advisor sets the club’s phone, fax and links in Club settings.</p></div></div>`;
+}
+HOOKS.accountCards.push(dsendAccountCard);
+Object.assign(FORMS, {
+  async 'dsend-mobile'(form, fd, btn) {
+    if (S.viewAs) return formErr(form, friendlyError({ code: 'preview' }));
+    const mobile = val(fd, 'mobile').replace(/\s+/g, ' ');
+    if (mobile && !/^[0-9+() #-]{6,30}$/.test(mobile)) return formErr(form, 'Use digits, spaces, +, ( ), - or #, like (60) 12-345 6789.');
+    await withBusy(btn, async () => {
+      try { await Backend.setDoc('emailSigs', (S.realMe || S.me).uid, { mobile, updatedAt: now() }); toast(mobile ? 'Mobile saved for your signature' : 'Mobile removed from your signature'); }
+      catch (e) { formErr(form, friendlyError(e)); }
+    });
   },
 });
 
