@@ -1508,7 +1508,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '12 Nov 2026 · 1';
+const HUB_VERSION = '12 Nov 2026 · 3';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -3610,7 +3610,9 @@ function editMinutes(d) {
   const b = secSrc(d, 'body');
   const t = meetingTypeOf(b.meetingType);
   const att = arr(b.attendance), extras = arr(b.extras), rows = arr(b.rows);
-  const q = quorumInfo(b);
+  // An AGM's / EGM's minutes carry its record (l-agm.js): registration and quorum come from there, not typed twice.
+  const am = typeof agmMinutesMeeting === 'function' ? agmMinutesMeeting(d) : null, ar = am ? agmMinRecord(d, am) : null;
+  const q = !am ? quorumInfo(b) : ar ? agmQuorum(am, ar) : { ok: null, text: ar === undefined ? 'Loading the record…' : `Record registration and quorum in the ${agmLabel(am)} record below; they print in these minutes.` };
   const statusSel = (i, v) => ed ? `<select class="input input-sm" id="${fid('body.attendance.' + i + '.status')}" data-bind="body.attendance.${i}.status" data-change="doc-rerender">
       <option value="present" ${v === 'present' ? 'selected' : ''}>Present</option><option value="apology" ${v === 'apology' ? 'selected' : ''}>Absent with apology</option><option value="absent" ${v === 'absent' ? 'selected' : ''}>Absent</option></select>`
     : `<span class="chip ${v === 'present' ? 'chip-approved' : v === 'apology' ? 'chip-pending' : 'chip-rejected'}">${v === 'present' ? 'Present' : v === 'apology' ? 'Apology' : 'Absent'}</span>`;
@@ -3624,17 +3626,18 @@ function editMinutes(d) {
   </div>`)}
   ${secCard('Attendance', minutesOwner(d), ed, `
     <div class="notice ${q.ok === false ? '' : 'info'}" style="margin-bottom:12px">${ic(q.ok === false ? 'alert' : q.ok ? 'check' : 'info', 17)}<div>${q.ok === false ? '<b>No quorum.</b> ' : q.ok ? '<b>Quorum met.</b> ' : ''}${esc(q.text)}${q.ok === false && q.next ? ` ${esc(q.next)}` : ''}</div></div>
-    ${!t.committee ? `<div class="form-grid" style="margin-bottom:14px">${fIn('body.activeMembers', 'Active members in the club', b.activeMembers, { ro: !ed, half: true, num: true, type: 'number', rerender: true })}${fIn('body.membersPresent', 'Members present', b.membersPresent, { ro: !ed, half: true, num: true, type: 'number', rerender: true })}</div>` : ''}
+    ${!t.committee && !am ? `<div class="form-grid" style="margin-bottom:14px">${fIn('body.activeMembers', 'Active members in the club', b.activeMembers, { ro: !ed, half: true, num: true, type: 'number', rerender: true })}${fIn('body.membersPresent', 'Members present', b.membersPresent, { ro: !ed, half: true, num: true, type: 'number', rerender: true })}</div>` : ''}
     ${att.length ? `<div class="att-list">${att.map((a, i) => `<div class="att-row"><div style="min-width:0"><b>${esc(str(a.name))}</b><div class="small muted">${esc(str(a.position))}</div></div>${statusSel(i, a.status)}${ed ? rowBtns('body.attendance', i, att.length) : ''}</div>`).join('')}</div>` : `<p class="muted small">No committee members listed.</p>`}
     ${ed ? `<div class="row row-wrap" style="margin:10px 0 4px"><button type="button" class="btn btn-subtle btn-sm" data-act="doc-load-roster">${ic('users', 14)} ${att.length ? 'Reload' : 'Load'} committee list</button></div>` : ''}
     <div class="label" style="margin-top:14px">Others in attendance <span class="muted" style="font-weight:500">(e.g. the Advisor, guests)</span></div>
     ${extras.map((x, i) => ed ? `<div class="mini-row"><input class="input" id="${fid('body.extras.' + i + '.name')}" data-bind="body.extras.${i}.name" value="${esc(str(x.name))}" placeholder="Name" maxlength="80"><input class="input" id="${fid('body.extras.' + i + '.position')}" data-bind="body.extras.${i}.position" value="${esc(str(x.position))}" placeholder="Position, e.g. Advisor" maxlength="80">${rowBtns('body.extras', i, extras.length)}</div>` : `<div class="small">${esc(str(x.name))} (${esc(str(x.position))})</div>`).join('') || (ed ? '' : '<p class="small muted">None</p>')}
     ${ed ? `<div style="margin-top:8px">${addRowBtn('body.extras', 'person', 'Add person')}</div>` : ''}
   `, { sub: 'Prints as “In Attendance” and “Absent with Apologies”' })}
+  ${am ? agmMinutesCard(d, am) : ''}
   ${secCard('Agenda & discussion', minutesOwner(d), ed, `
     <div class="mrows">${rows.map((r, i) => `<div class="mrow"><span class="n">${i + 1}</span>
       ${ed ? `<input class="input" id="${fid('body.rows.' + i + '.agenda')}" data-bind="body.rows.${i}.agenda" value="${esc(str(r.agenda))}" placeholder="Agenda" maxlength="200">
-      <textarea class="input" id="${fid('body.rows.' + i + '.details')}" data-bind="body.rows.${i}.details" rows="3" maxlength="3000" placeholder="Details / decisions">${esc(str(r.details))}</textarea>
+      <textarea class="input" id="${fid('body.rows.' + i + '.details')}" data-bind="body.rows.${i}.details" rows="3" maxlength="3000" placeholder="Details / decisions: one point per line (each prints with a dash)">${esc(str(r.details))}</textarea>
       <input class="input" id="${fid('body.rows.' + i + '.actionBy')}" data-bind="body.rows.${i}.actionBy" value="${esc(str(r.actionBy))}" placeholder="Action by" maxlength="120">
       ${rowBtns('body.rows', i, rows.length, { move: true })}`
       : `<b>${esc(str(r.agenda))}</b><div class="prose-ro">${esc(str(r.details)) || '<span class="muted">—</span>'}</div><div class="small">${str(r.actionBy) ? 'Action by: ' + esc(str(r.actionBy)) : ''}</div>`}</div>`).join('')}</div>
@@ -3971,6 +3974,10 @@ ol.ag { margin: 2pt 0 0; padding-left: 18pt; }
 .ml p { margin: 0 0 4pt; }
 ol.al { margin: 0 0 6pt; padding-left: 26pt; line-height: 1.3; }
 .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 8mm; }
+.mcap { font-weight: 700; margin: 6mm 0 2pt; break-after: avoid; }
+table.mt { margin-top: 0; } table.mt tr { break-inside: avoid; }
+.mp { display: grid; grid-template-columns: 5mm 1fr; }   /* one point of Details: a dash, then the text (wraps under the text) */
+.mp + .mp { margin-top: 1.5pt; } .mp-lead + .mp { margin-top: 1.5pt; }
 .signs .line { width: 32mm; border-bottom: 1px solid #000; height: 15mm; margin-bottom: 4pt; }
 /* e-signatures (q3-esign.js): on the line, or in a Signature cell */
 .line { position: relative; }
@@ -4030,6 +4037,24 @@ function printNotice(d) {
 }
 
 /* ---------------- Minutes of meeting ---------------- */
+// The minutes' agenda table (the club's format): No | Agenda | Details | Action by, under a "Meeting Agenda" heading.
+// Details: each line is one point with a dash; a dash, bullet or number typed at the start isn't doubled (a number
+// stays the marker), and a line ending in ":" leads in without a dash. An empty Action by prints "-".
+function minPoints(text) {
+  return str(text).split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    if (/:$/.test(l) && !/^[-–—•*·]/.test(l) && l.length <= 120) return `<div class="mp-lead">${P(l)}</div>`;
+    const num = /^(\d{1,2}[.)]|\(?[a-z]\))\s+(\S.*)$/i.exec(l);
+    if (num) return `<div class="mp"><span>${P(num[1])}</span><span>${P(num[2])}</span></div>`;
+    return `<div class="mp"><span>-</span><span>${P(l.replace(/^[-–—•*·]+\s*/, '') || l)}</span></div>`;
+  }).join('');
+}
+function minutesTable(rows, o = {}) {
+  return `${o.noCap ? '' : '<p class="mcap">Meeting Agenda</p>'}
+    <table class="f mt">
+      <tr><th style="width:7%">No</th><th style="width:25%">Agenda</th><th>Details</th><th style="width:19%">Action by</th></tr>
+      ${arr(rows).map((r, i) => `<tr><td>${i + 1}</td><td>${P(r && r.agenda)}</td><td>${minPoints(r && r.details)}</td><td class="pre">${str(r && r.actionBy).trim() ? P(str(r.actionBy).trim()) : '-'}</td></tr>`).join('')}
+    </table>`;
+}
 function printMinutes(d) {
   const b = d.body || {};
   const att = arr(b.attendance), extras = arr(b.extras).filter(x => str(x && x.name).trim());
@@ -4039,6 +4064,13 @@ function printMinutes(d) {
   const li = (list) => list.length ? `<ol class="al">${list.map(a => `<li>${P(a.name)}${str(a.position) ? ` (${P(a.position)})` : ''}</li>`).join('')}</ol>` : `<ol class="al"><li>Nil</li></ol>`;
   const checkedPos = d.checkedByRole === 'Vice President' ? `Vice President of ${P(CLUB_FULL)}, for the President` : `President of ${P(CLUB_FULL)}`;
   const t = meetingTypeOf(b.meetingType);
+  // An AGM's / EGM's minutes carry its record (l-agm.js): registration, quorum, motions, the election, attendance names.
+  const am = !OFFLINE_MODE && typeof agmMinutesMeeting === 'function' ? agmMinutesMeeting(d) : null, ar = am ? agmMinRecord(d, am) : null;
+  const aq = am && ar ? agmQuorum(am, ar) : null;
+  const rows = am && ar ? agmMinutesRows(am, ar, b.rows) : arr(b.rows);
+  const n0 = (v) => (v == null || v === '' ? '—' : P(String(v)));
+  const agmHead = !am ? '' : ar ? `<p>Members registered: ${n0(ar.registered)}</p><p>Members present: ${n0(ar.attended)} of ${n0(ar.activeMembers)} active members</p>
+      <p>Quorum: ${aq.ok === true ? 'met' : aq.ok === false ? 'not met' : 'not determined'}${aq.need != null ? ` (${aq.need} needed)` : ''}</p>` : `<p><i>The ${P(agmLabel(am))} record (registration, quorum, motions, election) isn’t filled in yet.</i></p>`;
   const checked = OFFLINE_MODE ? !!offlineSign(d, 'checked').name : ['checked', 'approved'].includes(d.status) && !!d.checkedBy;
   if (OFFLINE_MODE) { d = { ...d, checkedByName: offlineSign(d, 'checked').name, checkedByRole: 'President' }; }
   return printShell(docTitleFrom('minutes', b), [`
@@ -4048,22 +4080,23 @@ function printMinutes(d) {
       <p>Date: ${P(longDate(b.date))}</p>
       <p>Venue: ${P(b.venue)}</p>
       <p>Time: ${P(fmtTime(b.time))}</p>
-      ${!t.committee && num(b.activeMembers) ? `<p>Members present: ${P(b.membersPresent)} of ${P(b.activeMembers)} active members</p>` : ''}
-      <p style="margin-top:8pt">In Attendance:</p>${li(present)}
-      <p>Absent with Apologies:</p>${li(apology)}
+      ${am ? agmHead : !t.committee && num(b.activeMembers) ? `<p>Members present: ${P(b.membersPresent)} of ${P(b.activeMembers)} active members</p>` : ''}
+      <p style="margin-top:8pt">In Attendance:</p>${am && ar && !present.length && (arr(ar.attendees).length || ar.attended) ? `<ol class="al"><li>${P(String(arr(ar.attendees).length ? arr(ar.attendees).length : ar.attended))} members${arr(ar.attendees).length ? ' (the attendance list is attached)' : ''}</li></ol>` : li(present)}
+      <p>Absent with Apologies:</p>${(() => {
+        const recAbs = am && ar ? arr(ar.absentees).filter(x => x && str(x.name).trim()) : [];
+        return recAbs.length ? `<ol class="al">${apology.map(a => `<li>${P(a.name)}${str(a.position) ? ` (${P(a.position)})` : ''}</li>`).join('')}${recAbs.map(x => `<li>${P(agmAbsLine(x))}</li>`).join('')}</ol>` : li(apology);
+      })()}
       ${absent.length ? `<p>Absent:</p>${li(absent)}` : ''}
     </div>
-    <table class="f" style="margin-top:4mm">
-      <tr><th style="width:7%">No</th><th style="width:25%">Agenda</th><th>Details</th><th style="width:19%">Action by</th></tr>
-      ${arr(b.rows).map((r, i) => `<tr><td>${i + 1}</td><td>${P(r && r.agenda)}</td><td class="pre">${P(r && r.details)}</td><td class="pre">${P(r && r.actionBy)}</td></tr>`).join('')}
-    </table>
+    ${minutesTable(rows)}
     <div class="ml"><p>Meeting adjourned at: ${P(fmtTime(b.adjournedAt))}</p><p>Next meeting on: ${P(b.nextMeeting)}</p></div>
     <div class="signs">
       <div><b>Prepared by:</b><div class="line">${sgi(d, 'prepared')}</div>${OFFLINE_MODE ? P(offlineSign(d, 'prepared').name || '(Name)') : P(docSigner(d).name || '(Name)')}<br>${P(OFFLINE_MODE ? 'Secretary' : docSigner(d).role)} of ${P(CLUB_FULL)}</div>
       <div><b>Checked by:</b><div class="line">${sgi(d, 'checked')}</div>${checked ? P(d.checkedByName) : '(Name)'}<br>${checked ? checkedPos : 'President of ' + P(CLUB_FULL)}</div>
     </div>
     <div class="signs" style="grid-template-columns:1fr"><div><b>Approved by:</b><div class="line">${sgi(d, 'approved')}</div>${OFFLINE_MODE ? P(offlineSign(d, 'approved').name || '(Name)') : d.status === 'approved' ? P(d.approvedByName) : '(Name)'}<br>Advisor of ${P(CLUB_FULL)}</div></div>
-  `], { watermark: OFFLINE_MODE ? offlineWatermark(d) : d.status === 'draft' || d.status === 'returned' });
+  `, ...(am && ar && arr(ar.attendees).length ? [`<div class="mh">${P(CLUB_FULL)}</div><div class="ms">Attendance: ${P(b.meetingName || am.title)}</div>
+    <ol class="al" style="columns:2;column-gap:10mm">${arr(ar.attendees).map(x => `<li>${P(x)}</li>`).join('')}</ol>`] : [])], { watermark: OFFLINE_MODE ? offlineWatermark(d) : d.status === 'draft' || d.status === 'returned' });
 }
 
 /* ---------------- Finance tables (proposal Part C / report Part C) ---------------- */
@@ -5753,9 +5786,19 @@ Object.assign(ACTS, {
     const err = validateDocBody(d); if (err) return toast(err, true);
     if (!financeReady(d)) return toast('The Treasurer needs to complete Part C first.', true);
     const to = `the President to ${d.type === 'report' ? 'verify' : d.type === 'proposal' ? 'approve' : 'check'}`;
+    // An AGM's / EGM's minutes: its record is part of them and is fixed with them (l-agm.js).
+    const am = typeof agmMinutesMeeting === 'function' ? agmMinutesMeeting(d) : null;
+    let agmCopy = null;
+    if (am) {
+      let rec = null;
+      try { rec = await Backend.getDoc(`meetings/${am.id}/agm`, 'record'); } catch (_) { rec = null; }
+      if (!rec) return toast(`Record the ${agmLabel(am)} first: registration and quorum, in the ${agmLabel(am)} record on this page.`, true);
+      agmCopy = agmSnap(rec);
+    }
     const sig = d.type !== 'proposal' && typeof esigNote === 'function' ? esigNote(esigPrepOwner(d), 'prepared') : '';
-    const ok = await confirmDialog({ title: 'Submit this document?', body: `It goes to ${to}. You won’t be able to edit it unless you withdraw it or it’s returned.${sig ? ' ' + esc(sig) : ''}`, confirm: 'Submit' });
+    const ok = await confirmDialog({ title: 'Submit this document?', body: `It goes to ${to}. You won’t be able to edit it unless you withdraw it or it’s returned.${am ? ` The ${agmLabel(am)} record (registration, quorum, motions${am.meetingType === 'agm' ? ', election' : ''}) is fixed with the minutes.` : ''}${sig ? ' ' + esc(sig) : ''}`, confirm: 'Submit' });
     if (!ok) return;
+    if (agmCopy) { (S.doc.draft.body || (S.doc.draft.body = {})).agm = agmCopy; markDirty('body'); }
     docFreezeSigner(d);
     try {
       await writeDoc(d, { status: 'submitted', preparedBy: S.me.uid, preparedByName: S.me.name, preparedByRole: isAdmin() ? 'Advisor' : d.type === 'minutes' ? signerRole(d) : 'Secretary', preparedAt: now(), checkedBy: null, checkedByName: null, checkedByRole: null, checkedAt: null, approvedBy: null, approvedByName: null, approvedAt: null, approveNote: '' });
@@ -5856,7 +5899,7 @@ Object.assign(ACTS, {
       .sort((a, c) => docDate(c).localeCompare(docDate(a)))[0];
     if (!prev) return toast('No earlier minutes found to carry action items from.', true);
     const items = arr((prev.body || {}).rows).filter(r => r && str(r.actionBy).trim())
-      .map(r => `• ${str(r.agenda)}: ${str(r.details).split('\n')[0].slice(0, 160)} (Action by: ${str(r.actionBy)}). Status: `);
+      .map(r => `- ${str(r.agenda)}: ${(str(r.details).split('\n').map(l => l.trim()).filter(Boolean)[0] || '').replace(/^[-–—•*·]+\s*/, '').slice(0, 160)} (Action by: ${str(r.actionBy)}). Status: `);
     if (!items.length) return toast(`The minutes of ${fmtDate(docDate(prev))} have no action items.`, true);
     const rows = arr(b.rows);
     let row = rows.find(r => /matter/i.test(str(r && r.agenda)));
@@ -9891,6 +9934,7 @@ const ttEventsFor = (uid, date) => S.data.activities.map(a => ({ a, sp: ttEventS
 function ttBusyOn(uid, date, skipMeetingId) {
   const doc = ttDocOf(uid);
   const out = doc ? ttDayBusy(doc.busy, ttDow(date)) : [];
+  if (typeof gcBusyOn === 'function') out.push(...gcBusyOn(uid, date));   // Google Calendar busy times (g2-gcal.js)
   ttEventsFor(uid, date).forEach(x => out.push(x.sp));
   S.data.meetings.forEach(m => {
     if (m.id === skipMeetingId || m.status === 'cancelled' || m.date !== date) return;
@@ -9905,13 +9949,17 @@ function ttStatusOf(uid, date, s, e, skipMeetingId) {
     && ttInviteeUids(m.activityId ? actById(m.activityId) : null, S.data.members, m.activityId).includes(uid));
   if (meet) return 'meeting';
   if (ttEventsFor(uid, date).some(x => x.sp[0] < e && x.sp[1] > s)) return 'event';
-  if (!doc) return 'none';
-  return ttOverlap(ttDayBusy(doc.busy, ttDow(date)), s, e) ? 'class' : 'free';
+  if (doc && ttOverlap(ttDayBusy(doc.busy, ttDow(date)), s, e)) return 'class';
+  const gc = typeof gcCovers === 'function' && gcCovers(uid, date);
+  if (gc && ttOverlap(gcBusyOn(uid, date), s, e)) return 'gcal';
+  return doc || gc ? 'free' : 'none';
 }
+// Someone whose free times are known: a timetable, or a connected Google Calendar.
+const ttKnown = (uid) => !!ttDocOf(uid) || (typeof gcConnected === 'function' && gcConnected(uid));
 
 /* ---------------- "Who's free" in the Call-a-meeting form ---------------- */
 let ttSug = null;   // { key, list }
-const TT_STATUS = { free: ['Free', 'chip-approved'], class: ['Has a class', 'chip-pending'], meeting: ['Another meeting', 'chip-pending'], event: ['Club event', 'chip-pending'], none: ['No timetable', 'chip-draft'] };
+const TT_STATUS = { free: ['Free', 'chip-approved'], class: ['Has a class', 'chip-pending'], meeting: ['Another meeting', 'chip-pending'], event: ['Club event', 'chip-pending'], gcal: ['Busy in Google Calendar', 'chip-pending'], none: ['No timetable', 'chip-draft'] };
 function ttFormVals(form) {
   const g = (id) => { const el = form.querySelector('#' + id); return el ? el.value : ''; };
   const date = g('m-date'), s = ttMin(g('m-time')), e0 = ttMin(g('m-end'));
@@ -9923,12 +9971,12 @@ function ttFreeRefresh() {
   const v = ttFormVals(form);
   const people = ttInvitees(v.act);
   const others = people.filter(p => p.id !== S.me.uid);
-  const loading = others.length && !S.loaded.timetables;
+  const loading = others.length && (!S.loaded.timetables || (typeof gcBusyOn === 'function' && !S.loaded.calBusy));
   const st = v.date && v.s != null ? people.map(p => ({ p, st: ttStatusOf(p.id, v.date, v.s, v.e, v.id) })) : [];
   const n = (k) => st.filter(x => x.st === k).length;
   const sugKey = v.act + '|' + v.len + '|' + v.id;
   if (ttSug && ttSug.key !== sugKey) ttSug = null;
-  const sum = st.length ? [`${n('free')} of ${people.length} free`, n('class') + n('meeting') ? `${n('class') + n('meeting')} busy` : '', n('none') ? `${n('none')} without a timetable` : ''].filter(Boolean).join(' · ') : 'Pick a date and start time';
+  const sum = st.length ? [`${n('free')} of ${people.length} free`, n('class') + n('meeting') + n('gcal') ? `${n('class') + n('meeting') + n('gcal')} busy` : '', n('none') ? `${n('none')} without a timetable` : ''].filter(Boolean).join(' · ') : 'Pick a date and start time';
   box.querySelector('[data-ttfree-body]').innerHTML = `
     <div class="small muted">${esc(v.act ? 'Event meeting: director, President, VP and committee members on its event committee' : 'Committee meeting: the whole committee')} (${people.length})</div>
     ${loading ? '<div class="small muted" style="margin-top:6px">Loading timetables…</div>' : `<div class="small" style="margin-top:6px;font-weight:600" data-ttfree-sum>${esc(sum)}</div>
@@ -9938,7 +9986,7 @@ function ttFreeRefresh() {
       const on = x.date === v.date && x.s === v.s;
       const flag = x.week && x.week.kind === 'break' ? 'Semester break' : x.week && calLate(x.week) ? 'End of semester' : '';
       return `<button type="button" class="tt-sug-btn ${on ? 'on' : ''}" data-act="cal-tt-pick" data-date="${x.date}" data-time="${ttHHMM(x.s)}" data-end="${ttHHMM(x.e)}">
-        <b>${esc(fmtDate(x.date))} · ${esc(timeRange(ttHHMM(x.s), ttHHMM(x.e)))}</b><span class="small">${(() => { const none = people.filter(p => !ttDocOf(p.id)).length; return x.free === people.length ? 'Everyone free' : `${x.free} of ${people.length} free${none ? ` (${none} without a timetable)` : ''}`; })()}${flag ? ` · <span class="tt-flag">${esc(flag)}</span>` : ''}${x.short ? ' · short notice' : ''}</span></button>`;
+        <b>${esc(fmtDate(x.date))} · ${esc(timeRange(ttHHMM(x.s), ttHHMM(x.e)))}</b><span class="small">${(() => { const none = people.filter(p => !ttKnown(p.id)).length; return x.free === people.length ? 'Everyone free' : `${x.free} of ${people.length} free${none ? ` (${none} without a timetable)` : ''}`; })()}${flag ? ` · <span class="tt-flag">${esc(flag)}</span>` : ''}${x.short ? ' · short notice' : ''}</span></button>`;
     }).join('')}</div>` : '<p class="small muted" style="margin-top:8px">No free slot found in the next 14 days.</p>') : ''}`;
 }
 HOOKS.meetingFormExtras.push(() => {
@@ -9955,7 +10003,7 @@ Object.assign(ACTS, {
   'cal-tt-suggest'(d, el) {
     const form = el.closest('form'); if (!form) return;
     const v = ttFormVals(form);
-    const people = ttInvitees(v.act).map(p => ({ uid: p.id, has: !!ttDocOf(p.id), busyOn: (date) => ttBusyOn(p.id, date, v.id) }));
+    const people = ttInvitees(v.act).map(p => ({ uid: p.id, has: ttKnown(p.id), busyOn: (date) => ttBusyOn(p.id, date, v.id) }));
     const T = todayStr(), nowD = new Date();
     const list = ttSuggest(people, { from: addDays(T, 1), days: 14, len: v.len, pref: v.s != null ? v.s : 20 * 60, today: T, nowMin: nowD.getHours() * 60 + nowD.getMinutes(), weekOf: (date) => (typeof calWeek === 'function' ? calWeek(date) : null), max: 5 });
     ttSug = { key: v.act + '|' + v.len + '|' + v.id, list };
@@ -10006,13 +10054,14 @@ function renderTimetable() {
   }
   const status = E.saving ? 'Saving…' : E.dirty ? 'Unsaved changes…' : doc && doc.updatedAt ? `Saved · last updated ${fmtStamp(doc.updatedAt)}` : 'Not set yet';
   const w = typeof calWeek === 'function' ? calWeek(T) : null;
-  return pageHead('My timetable', 'Mark the times you have classes each week. Others on the committee only see busy or free, never what the class is. Whoever calls a meeting uses it to find a time that suits everyone.') +
+  return pageHead('My timetable', 'Mark the times you have classes each week, and connect your Google Calendar if you keep one. Others on the committee only see busy or free, never what the class or event is. Whoever calls a meeting uses it to find a time that suits everyone.') +
     `<div class="grid g-main" style="align-items:start">
       <div class="card"><div class="card-head"><div><h3>Busy times</h3><div class="sub" data-tt-status>${esc(status)}</div></div>${w ? calChipHtml(w) : ''}</div>
         ${doc && !E.dirty && !S.viewAs ? `<div class="card-body" style="padding-bottom:0"><button class="btn btn-ghost btn-sm" data-act="cal-tt-confirm">${ic('check', 14)} Still correct for this semester</button></div>` : ''}
         <div class="card-body tt-body"><p class="small muted" style="margin-bottom:10px">Tap a half hour to mark it busy or free (or use “Add a class time”). Changes save by themselves.</p>
         <div class="tt-grid" role="group" aria-label="Weekly timetable, 8 am to 10 pm">${grid}</div></div></div>
       <div class="stack">
+        ${typeof gcCard === 'function' ? gcCard() : ''}
         <div class="card"><div class="card-head"><div><h3>Add a class time</h3><div class="sub">Repeats every week</div></div></div>
           <form class="card-body" data-form="cal-tt-add" novalidate><div class="tt-add">
             <div class="field"><label for="tt-d">Day</label><select class="input" id="tt-d" name="d">${TT_DAYS.map((x, i) => `<option value="${i + 1}">${x}</option>`).join('')}</select></div>
@@ -10082,6 +10131,255 @@ HOOKS.seed.push((ctx) => {
   };
   // The Secretary's is from last semester, so her dashboard asks for an update; the Event Coordinator Exco has none yet.
   Object.entries(tt).forEach(([uid, busy]) => ctx.put('timetables', uid, { slots: ttEncode(busy), updatedAt: ctx.t - (uid === 'demo-sec' ? 60 : 12) * ctx.D }));
+});
+
+/* =====================================================================
+   GOOGLE CALENDAR BUSY TIMES (module "cal") — a committee member connects their main Google Calendar on
+   My timetable. Their own browser asks Google for their free/busy times (Calendar API freeBusy, permission
+   calendar.freebusy: when they are busy, never what the events are) for the next 6 weeks, and keeps only the
+   busy times in calBusy/{uid} = { blocks: 'YYMMDD:HHMM-HHMM,…' (club time, Malaysia), from, to, n, syncedAt }.
+   Who's free and Suggest times in the Call-a-meeting form count them with the timetable, club meetings and
+   events. Read by the committee and Advisors (like timetables), written only by the owner. Google's window
+   needs a click, so it's refreshed when the owner presses Sync; the dashboard reminds them after 7 days.
+   Uses the Google keys from Club settings (the same OAuth client as Drive). Demo mode makes up busy times and
+   never contacts Google.
+   ===================================================================== */
+const GC_SCOPE = 'https://www.googleapis.com/auth/calendar.freebusy';
+const GC_API = 'https://www.googleapis.com/calendar/v3/freeBusy';
+const GC_TZ = 'Asia/Kuala_Lumpur', GC_OFFSET = '+08:00';   // the club's time (no daylight saving)
+const GC_DAYS = 42, GC_MAX = 350, GC_STALE = 7;
+const GC = { token: '', exp: 0, client: null, clientKey: '', wait: null, err: '', cache: {} };
+
+HOOKS.data.calBusy = [];
+HOOKS.data.myCalBusy = null;
+HOOKS.watch.push(({ w, wd, me }) => {
+  GC.err = ''; GC.cache = {};
+  if (me.type === 'crew') return;
+  wd('myCalBusy', 'calBusy', me.uid, { quiet: true });
+  if (me.type === 'admin') w('calBusy', 'calBusy', null, { quiet: true, after: () => setTimeout(ttFreeRefresh, 0) });
+});
+// Like timetables: a member loads everyone's busy times only once they can call a meeting.
+HOOKS.afterRender.push(() => {
+  if (!S.me || S.me.type !== 'member' || S.viewAs || S.data.gcAllOn || typeof canCallMeeting !== 'function' || !canCallMeeting()) return;
+  S.data.gcAllOn = true;
+  const data = S.data;
+  watchers.push(Backend.watchCol('calBusy', (list) => { if (S.data !== data) return; S.data.calBusy = list; S.loaded.calBusy = true; scheduleRender(); setTimeout(ttFreeRefresh, 0); }, null,
+    () => { if (S.data !== data) return; S.data.calBusy = []; S.loaded.calBusy = true; setTimeout(ttFreeRefresh, 0); }));
+});
+// Google's sign-in script ready before the Connect / Sync click.
+HOOKS.afterRender.push(() => { if (S.view === 'timetable' && typeof driveMode === 'function' && driveMode() === 'live') driveLoadGis().catch(() => {}); });
+
+/* ---------------- stored busy times ---------------- */
+const gcHM = (m) => pad2(Math.floor(m / 60)) + pad2(m % 60);
+const gcEncode = (blocks) => blocks.map(b => `${b.date.slice(2).replace(/-/g, '')}:${gcHM(b.s)}-${gcHM(b.e)}`).join(',');
+function gcDecode(s) {
+  return str(s).split(',').map(x => /^(\d{2})(\d{2})(\d{2}):(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(x.trim())).filter(Boolean)
+    .map(m => ({ date: `20${m[1]}-${m[2]}-${m[3]}`, s: Number(m[4]) * 60 + Number(m[5]), e: Number(m[6]) * 60 + Number(m[7]) }))
+    .filter(b => calIsDate(b.date) && b.s < b.e && b.e <= 1440 && parseDate(b.date).getDate() === Number(b.date.slice(8)) && parseDate(b.date).getMonth() + 1 === Number(b.date.slice(5, 7)));
+}
+function gcDocOf(uid) {
+  const raw = arr(S.data.calBusy).find(d => d.id === uid) || (S.data.myCalBusy && S.data.myCalBusy.id === uid ? S.data.myCalBusy : null);
+  if (!raw || !calIsDate(raw.from) || !calIsDate(raw.to)) return null;
+  const key = `${raw.syncedAt}|${raw.from}|${raw.to}|${str(raw.blocks).length}`;
+  const c = GC.cache[uid];
+  if (c && c.key === key) return c.val;
+  const val = { from: raw.from, to: raw.to, syncedAt: num(raw.syncedAt), n: num(raw.n), blocks: gcDecode(raw.blocks) };
+  GC.cache[uid] = { key, val };
+  return val;
+}
+const gcConnected = (uid) => !!gcDocOf(uid);
+const gcCovers = (uid, date) => { const d = gcDocOf(uid); return !!d && date >= d.from && date <= d.to; };
+// Busy intervals [[startMin, endMin]] on a date, from the person's Google Calendar (empty outside the synced weeks).
+function gcBusyOn(uid, date) {
+  const d = gcDocOf(uid);
+  return d && date >= d.from && date <= d.to ? d.blocks.filter(b => b.date === date).map(b => [b.s, b.e]) : [];
+}
+const gcStale = (d) => !!d && (now() - d.syncedAt > GC_STALE * 864e5 || d.to < addDays(todayStr(), 13));
+
+/* ---------------- from Google's answer to per-day blocks ---------------- */
+const gcFmt = typeof Intl !== 'undefined' ? new Intl.DateTimeFormat('en-CA', { timeZone: GC_TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : null;
+function gcWall(ms) {
+  const p = {};
+  gcFmt.formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
+  return { date: `${p.year}-${p.month}-${p.day}`, min: (Number(p.hour) % 24) * 60 + Number(p.minute) };
+}
+// periods [{ start, end }] (instants) → [{ date, s, e }] in club time, split at midnight, merged, inside from…to.
+function gcBlocks(periods, from, to) {
+  const days = {};
+  arr(periods).forEach(p => {
+    const a = Date.parse(p && p.start), b = Date.parse(p && p.end);
+    if (!(a < b)) return;
+    let s = gcWall(a);
+    const e = gcWall(b);
+    for (let i = 0; i < GC_DAYS + 2; i++) {
+      const last = s.date === e.date, end = last ? e.min : 1440;
+      if (s.date >= from && s.date <= to && end > s.min) (days[s.date] = days[s.date] || []).push([s.min, end]);
+      if (last || s.date > to) break;
+      s = { date: addDays(s.date, 1), min: 0 };
+    }
+  });
+  const out = [];
+  Object.keys(days).sort().forEach(date => {
+    const merged = [];
+    days[date].sort((x, y) => x[0] - y[0]).forEach(([s, e]) => { const l = merged[merged.length - 1]; if (l && s <= l[1]) l[1] = Math.max(l[1], e); else merged.push([s, e]); });
+    merged.forEach(([s, e]) => out.push({ date, s, e }));
+  });
+  return out;
+}
+// At most GC_MAX blocks: keep whole days only, and say how far the busy times go.
+function gcCap(blocks, to) {
+  if (blocks.length <= GC_MAX) return { blocks, to };
+  const cut = blocks[GC_MAX].date;
+  return { blocks: blocks.filter(b => b.date < cut), to: addDays(cut, -1) };
+}
+
+/* ---------------- Google sign-in and the free/busy request ---------------- */
+function gcClient() {
+  const k = driveKeys();
+  if (!k) throw new DriveError('fatal', 'Google isn’t set up yet: an Advisor adds the Google keys in Club settings.');
+  const hint = str((S.realMe || S.me || {}).email);
+  const key = `${k.clientId}|${hint}`;
+  if (!GC.client || GC.clientKey !== key) {
+    GC.client = google.accounts.oauth2.initTokenClient({ client_id: k.clientId, scope: GC_SCOPE, hint,
+      callback: (r) => { const w = GC.wait; GC.wait = null; if (!w) return;
+        if (!r || r.error) return w.reject(new DriveError('auth', r && r.error === 'access_denied' ? 'Google Calendar wasn’t connected: reading your free/busy times wasn’t allowed.' : 'Google sign-in didn’t work. Try again.'));
+        if (!google.accounts.oauth2.hasGrantedAllScopes(r, GC_SCOPE)) return w.reject(new DriveError('auth', 'Reading your free/busy times wasn’t allowed. Press the button again and tick the box.'));
+        GC.token = r.access_token; GC.exp = now() + Math.max(60, num(r.expires_in || 3600) - 120) * 1000;
+        w.resolve(); },
+      error_callback: (e) => { const w = GC.wait; GC.wait = null; if (!w) return;
+        w.reject(new DriveError(e && e.type === 'popup_closed' ? 'cancel' : 'auth', e && e.type === 'popup_failed_to_open' ? 'Your browser blocked the Google sign-in window. Allow pop-ups for this site, then press the button again.' : 'Google sign-in was closed.')); } });
+    GC.clientKey = key;
+  }
+  return GC.client;
+}
+// Must run inside the click: it opens Google's window.
+function gcConnect() {
+  if (GC.token && now() < GC.exp) return Promise.resolve();
+  if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) { driveLoadGis().catch(() => {}); return Promise.reject(new DriveError('auth', 'Google sign-in is still loading. Press the button again in a moment.')); }
+  let client;
+  try { client = gcClient(); } catch (e) { return Promise.reject(e); }
+  return new Promise((resolve, reject) => {
+    if (GC.wait) GC.wait.reject(new DriveError('cancel', ''));
+    GC.wait = { resolve, reject };
+    try { client.requestAccessToken({ prompt: '' }); }
+    catch (_) { GC.wait = null; reject(new DriveError('auth', 'Google sign-in didn’t open. Try again.')); }
+  });
+}
+function gcErr(status, body) {
+  const e = (body && body.error) || {}, why = str(((e.errors || [])[0] || {}).reason || e.status) + ' ' + str(e.message);
+  if (status === 401) { GC.token = ''; GC.exp = 0; return new DriveError('auth', 'Your Google sign-in has expired. Press Sync again.'); }
+  if (/accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(why)) return new DriveError('fatal', 'The Google Calendar API isn’t turned on for the Hub yet. An Advisor turns it on in Google Cloud (setup guide, part 2, section L).');
+  if (status === 403 && /insufficient|scope|PERMISSION/i.test(why)) { GC.token = ''; GC.exp = 0; return new DriveError('auth', 'Reading your free/busy times wasn’t allowed. Press Sync again and tick the box.'); }
+  if (status === 429 || status >= 500) return new DriveError('retry', 'Google Calendar is busy just now. Try again in a minute.');
+  return new DriveError('fatal', `Google Calendar said no (${status || 'no answer'}${why.trim() ? ': ' + why.trim().slice(0, 120) : ''}).`);
+}
+async function gcFetch(from, to) {
+  let r;
+  try {
+    r = await fetch(GC_API, { method: 'POST', headers: { Authorization: 'Bearer ' + GC.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ timeMin: `${from}T00:00:00${GC_OFFSET}`, timeMax: `${addDays(to, 1)}T00:00:00${GC_OFFSET}`, timeZone: GC_TZ, items: [{ id: 'primary' }] }) });
+  } catch (_) { throw new DriveError('retry', 'Can’t reach Google Calendar. Check the connection and try again.'); }
+  let j = null;
+  try { j = await r.json(); } catch (_) { j = null; }
+  if (!r.ok) throw gcErr(r.status, j);
+  const c = j && j.calendars && j.calendars.primary;
+  if (!c) throw new DriveError('fatal', 'Google didn’t send your calendar. Try again.');
+  if (arr(c.errors).length) throw new DriveError('fatal', `Google couldn’t read your main calendar (${str(c.errors[0] && c.errors[0].reason) || 'unknown'}).`);
+  return arr(c.busy);
+}
+// Made-up busy times for demo mode (a weekly practice, a weekly class club, some one-off evenings).
+function gcDemoPeriods(uid, from, days) {
+  let h = 2166136261;
+  for (const ch of 'demo-cal-' + uid) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const rnd = () => ((h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const at = (date, hm) => `${date}T${hm}:00${GC_OFFSET}`, out = [];
+  for (let i = 0; i < days; i++) {
+    const date = addDays(from, i), dow = (parseDate(date).getDay() + 6) % 7 + 1;
+    if (dow === 2) out.push({ start: at(date, '19:00'), end: at(date, '21:00') });
+    if (dow === 4) out.push({ start: at(date, '20:00'), end: at(date, '21:30') });
+    if (dow === 6) out.push({ start: at(date, '10:00'), end: at(date, '13:00') });
+    if (dow <= 5 && rnd() < 0.15) out.push({ start: at(date, '17:30'), end: at(date, '19:00') });
+  }
+  return out;
+}
+// Ask Google (or make up, in demo mode), keep the busy times only, save them.
+async function gcSync() {
+  const uid = str((S.realMe || S.me).uid), from = todayStr(), to = addDays(from, GC_DAYS - 1);
+  let periods;
+  if (Backend.mode === 'demo') periods = gcDemoPeriods(uid, from, GC_DAYS);
+  else { await gcConnect(); periods = await gcFetch(from, to); }
+  const c = gcCap(gcBlocks(periods, from, to), to);
+  const data = { blocks: gcEncode(c.blocks), from, to: c.to, n: c.blocks.length, syncedAt: now() };
+  await Backend.setDoc('calBusy', uid, data);
+  return data;
+}
+
+/* ---------------- My timetable: the Google Calendar card ---------------- */
+const gcTime = (m) => (m >= 1440 ? 'midnight' : fmtTime(ttHHMM(m)));
+function gcCard() {
+  if (!S.me || isCrew() || S.viewAs) return '';
+  const d = gcDocOf(str((S.realMe || S.me).uid)), mode = typeof driveMode === 'function' ? driveMode() : 'off', off = mode === 'off';
+  const T = todayStr();
+  const next = d ? d.blocks.filter(b => b.date >= T).slice(0, 5) : [];
+  const btn = (act, label, cls, icon) => `<button type="button" class="btn ${cls} btn-sm" data-act="${act}"${off && act === 'gc-sync' ? ' disabled' : ''}>${icon ? ic(icon, 14) + ' ' : ''}${label}</button>`;
+  const body = !d
+    ? `<p class="small" style="margin:0">Connect your main Google Calendar and Who’s free counts its busy times too, for the next ${GC_DAYS / 7} weeks. The Hub copies only <b>when</b> you’re busy, never what the events are.</p>
+      <div class="row row-wrap" style="gap:8px">${btn('gc-sync', 'Connect Google Calendar', 'btn-primary', 'calendar')}</div>
+      ${off ? '<p class="small muted" style="margin:0">An Advisor sets up the Google keys in Club settings first.</p>' : ''}`
+    : `${gcStale(d) ? `<div class="notice">${ic('alert', 17)}<div>Synced ${esc(fmtStamp(d.syncedAt))}. Press <b>Sync now</b> so meeting callers see your current weeks.</div></div>` : ''}
+      <p class="small" style="margin:0"><b>${d.n} busy time${d.n === 1 ? '' : 's'}</b> from ${esc(fmtDate(d.from))} to ${esc(fmtDate(d.to))}, counted in Who’s free with your class times.</p>
+      ${next.length ? `<div class="list gc-next">${next.map(b => `<div class="li"><div class="li-main"><div class="li-title" style="font-size:13.5px">${esc(fmtDate(b.date))} · ${esc(gcTime(b.s))} – ${esc(gcTime(b.e))}</div></div><span class="chip plain chip-pending">Busy</span></div>`).join('')}</div>` : '<p class="small muted" style="margin:0">No busy times coming up.</p>'}
+      <div class="row row-wrap" style="gap:8px">${btn('gc-sync', 'Sync now', gcStale(d) ? 'btn-primary' : 'btn-ghost', 'refresh')}${btn('gc-off', 'Disconnect', 'btn-ghost', '')}</div>`;
+  return `<div class="card" data-gcal><div class="card-head"><div><h3>Google Calendar</h3><div class="sub">${d ? `Connected · synced ${esc(fmtStamp(d.syncedAt))}` : 'Not connected'}</div></div></div>
+    <div class="card-body stack" style="gap:10px">${body}
+      ${GC.err ? `<div class="form-error">${esc(GC.err)}</div>` : ''}
+      <p class="small muted" style="margin:0">The committee and Advisors see these times only as busy in Who’s free. Disconnect removes them from the Hub.</p></div></div>`;
+}
+
+Object.assign(ACTS, {
+  async 'gc-sync'(dd, el) {
+    if (S.viewAs) return toast(friendlyError({ code: 'preview' }), true);
+    if (typeof driveMode !== 'function' || driveMode() === 'off') return toast('Google isn’t set up yet: an Advisor adds the Google keys in Club settings.', true);
+    GC.err = '';
+    await withBusy(el, async () => {
+      try {
+        const d = await gcSync();
+        toast(d.n ? `Synced: ${d.n} busy time${d.n === 1 ? '' : 's'} up to ${fmtDate(d.to)}` : 'Synced: no busy times in the next 6 weeks');
+      } catch (e) {
+        if (e && e.kind === 'cancel') return;
+        GC.err = e instanceof DriveError ? e.message : friendlyError(e);
+        toast(GC.err, true);
+      }
+    });
+    render();
+  },
+  async 'gc-off'() {
+    if (S.viewAs) return;
+    if (!(await confirmDialog({ title: 'Disconnect Google Calendar?', body: 'Your Google busy times are removed from the Hub. Your calendar itself isn’t changed.', confirm: 'Disconnect', danger: true }))) return;
+    try {
+      await Backend.deleteDoc('calBusy', str((S.realMe || S.me).uid));
+      if (GC.token && typeof google !== 'undefined' && google.accounts && google.accounts.oauth2) { try { google.accounts.oauth2.revoke(GC.token, () => {}); } catch (_) { /* fine */ } }
+      GC.token = ''; GC.exp = 0; GC.err = '';
+      toast('Google Calendar disconnected'); render();
+    } catch (e) { toast(friendlyError(e), true); }
+  },
+});
+
+// Reminder once the synced busy times are a week old (or run out within two weeks).
+HOOKS.todos.push(() => {
+  if (!S.me || S.me.type !== 'member' || S.viewAs || !S.loaded.myCalBusy) return [];
+  const d = gcDocOf(S.me.uid);
+  if (!d || !gcStale(d)) return [];
+  const days = Math.floor((now() - d.syncedAt) / 864e5);
+  return [{ icon: 'calendar', title: 'Sync your Google Calendar', sub: `Last synced ${days === 1 ? 'yesterday' : days + ' days ago'}. Meeting callers see your busy times up to ${fmtDate(d.to)}.`, cta: 'Sync', act: 'data-act="gc-sync"', hot: false }];
+});
+
+/* ---------------- demo data: the VP has connected a (made-up) calendar ---------------- */
+HOOKS.seed.push((ctx) => {
+  if (typeof Intl === 'undefined') return;
+  const from = ctx.T, to = addDays(from, GC_DAYS - 1);
+  const c = gcCap(gcBlocks(gcDemoPeriods('demo-vp', from, GC_DAYS), from, to), to);
+  ctx.put('calBusy', 'demo-vp', { blocks: gcEncode(c.blocks), from, to: c.to, n: c.blocks.length, syncedAt: ctx.t - 2 * ctx.D });
 });
 
 /* =====================================================================
@@ -12156,14 +12454,22 @@ HOOKS.seed.push((ctx) => {
    follows the agenda as issued (the Hub notice's, else the meeting's) and keeps it as recorded.
    Kept in a sub-document so the meeting's own writes and rules stay as they are:
      meetings/{id}/agm/record  { registered, attended, activeMembers, quorumNeed, quorumMet, quorumText,
-       attendees [name], items [{agenda, notes}], motions [{title, for, against, abstain, result, manual, agenda}],
+       attendees [name], absentees [{name, reason}] (absent with apologies), items [{agenda, notes}], motions [{title, for, against, abstain, result, manual, agenda}],
        election [{position, candidates [{name, email, votes}], decided, elected, tie}], electionAgenda, notes,
        createdAt, updatedAt, lastEditedBy, lastEditedByName }
    Edit: Secretary, the meeting's minute takers, President, VP, Advisors (not once cancelled). Read: committee.
    Candidates' emails are kept only for the people elected, for the invite.
    ===================================================================== */
 const AGM_TYPES = ['agm', 'egm'];
-const AGM_MAX = { attendees: 400, motions: 30, positions: 20, cands: 12 };
+const AGM_MAX = { attendees: 400, absentees: 200, motions: 30, positions: 20, cands: 12 };
+// Absent with apologies, one per line: "Name - reason" (also "–", "—" or ":" between them).
+function agmAbsParse(text) {
+  return str(text).split(/\n+/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).map(l => {
+    const m = /^(.+?)\s*(?:\s[-–—]\s|:\s*)\s*(.*)$/.exec(l);
+    return m ? { name: m[1].trim(), reason: m[2].trim() } : { name: l.replace(/\s*[-–—:]+$/, '').trim(), reason: '' };
+  });
+}
+const agmAbsLine = (a) => `${str(a.name).trim()}${str(a.reason).trim() ? ' (' + str(a.reason).trim() + ')' : ''}`;
 const agmIs = (m) => !!m && AGM_TYPES.includes(m.meetingType);
 const agmLabel = (m) => (m && m.meetingType === 'egm' ? 'EGM' : 'AGM');
 HOOKS.data.agm = () => ({});
@@ -12181,6 +12487,7 @@ function agmRecord(m) {
 }
 function agmCanEdit(m) {
   if (!S.me || isCrew() || !agmIs(m) || m.status === 'cancelled') return false;
+  if (agmLocked(m)) return false;   // fixed with the submitted / approved AGM minutes
   if (isAdmin() || myRole() === 'Secretary') return true;   // after the meeting: only the Secretary and the Advisors (rules)
   return m.status === 'planned' && (PLANNER_ROLES.includes(myRole()) || arr(m.minuteWriters).includes(S.me.uid));
 }
@@ -12242,12 +12549,12 @@ function agmElectRows(els) {
   return els.map(({ p, e }) => { const c = agmElectChip(e); return `<div class="li"><div class="li-main"><div class="li-title" style="white-space:normal">${esc(p.position || 'Position')}: ${e.elected ? esc(e.elected) : e.status === 'tie' ? 'tie between ' + e.tied.map(esc).join(' and ') : '—'}</div>
           <div class="li-sub" style="white-space:normal">${arr(p.candidates).filter(x => str(x.name).trim()).map(x => `${esc(x.name)}${e.status === 'unopposed' && str(x.votes) === '' ? '' : ' ' + num(x.votes)}`).join(' · ')}</div></div><div class="li-side"><span class="chip ${c[1]}">${c[0]}</span></div></div>`; }).join('');
 }
-function agmCard(m) {
-  const r = agmRecord(m), ed = agmCanEdit(m), L = agmLabel(m);
-  const head = (extra) => `<div class="card-head"><div><h3>${L} record</h3><div class="sub">Registration, quorum and each agenda item: what was decided, the motions${m.meetingType === 'agm' ? ' and the election' : ''}</div></div>${extra || ''}</div>`;
+function agmCard(m, o = {}) {
+  const r = 'rec' in o ? o.rec : agmRecord(m), ed = agmCanEdit(m) && !o.ro, L = agmLabel(m);
+  const head = (extra) => `<div class="card-head"><div><h3>${L} record</h3><div class="sub">${o.inMinutes ? `Part of these minutes: registration and quorum, then each agenda item’s motions${m.meetingType === 'agm' ? ' and the election' : ''}, and the attendance list` : `Registration, quorum and each agenda item: what was decided, the motions${m.meetingType === 'agm' ? ' and the election' : ''}`}</div></div>${extra || ''}</div>`;
   if (r === undefined) return `<div class="card agm-card">${head()}<div class="card-body small muted">Loading…</div></div>`;
   if (!r) return `<div class="card agm-card">${head()}<div class="card-body"><p class="small" style="margin:0 0 ${ed ? 12 : 0}px;color:var(--ink-2)">${m.status === 'cancelled' ? 'The meeting was cancelled.' : `Not recorded yet. ${ed ? 'After the meeting, record who came, whether there was a quorum, and what happened under each agenda item: the motions, the votes and the election.' : 'The Secretary records the results after the meeting.'}`}</p>
-      ${ed ? `<button class="btn btn-primary btn-sm" data-act="agm-edit" data-id="${esc(m.id)}">${ic('edit', 14)} Record the results</button>` : ''}</div></div>`;
+      ${ed ? `<button class="btn btn-primary btn-sm" data-act="agm-edit" data-id="${esc(m.id)}">${ic('edit', 14)} Record the results</button>` : ''}${agmMinutesNote(m, o)}</div></div>`;
   const q = agmQuorum(m, r);
   const els = arr(r.election).map(p => ({ p, e: agmElect(p) })).filter(x => str(x.p.position).trim() || x.e.status !== 'empty');
   const invitable = els.filter(x => x.e.elected && validEmail((arr(x.p.candidates).find(c => nameKey(c.name) === nameKey(x.e.elected)) || {}).email)).length;
@@ -12259,10 +12566,11 @@ function agmCard(m) {
       ${it.election && els.length ? `<div class="list agm-list">${agmElectRows(els)}</div>` : ''}
       ${!str(it.notes).trim() && !it.motions.length && !(it.election && els.length) ? '<div class="small muted">Nothing recorded</div>' : ''}</li>`).join('')}</ol></div>` : '';
   return `<div class="card agm-card">${head(`<button class="btn btn-ghost btn-sm" data-act="agm-pdf" data-id="${esc(m.id)}">${ic('printer', 14)} PDF</button>`)}
-    <div class="card-body stack" style="gap:16px">${agmNextStepsHtml(m)}
+    <div class="card-body stack" style="gap:16px">${o.inMinutes ? '' : agmNextStepsHtml(m)}${agmMinutesNote(m, o)}
       <div><div class="agm-stats">${stat(r.registered, 'registered')}${stat(r.attended, 'attended')}${stat(r.activeMembers, 'active members')}${stat(q.need, 'needed for quorum')}</div>
         <div class="notice ${q.ok === false ? '' : 'info'}" style="margin-top:10px">${ic(q.ok === false ? 'alert' : q.ok ? 'check' : 'info', 17)}<div>${q.ok === false ? '<b>No quorum.</b> ' : q.ok ? '<b>Quorum met.</b> ' : ''}${esc(q.text)}${q.ok === false && q.next ? ` ${esc(q.next)}` : ''}</div></div>
         ${agmCountCheck(r)}
+        ${arr(r.absentees).length ? `<details class="agm-names"><summary class="small">${arr(r.absentees).length} absent with apologies</summary><ul class="small agm-abs" style="margin:6px 0 0;padding-left:18px;color:var(--ink-2)">${arr(r.absentees).map(a => `<li>${esc(str(a.name))}${str(a.reason).trim() ? ` <span class="muted">· ${esc(str(a.reason))}</span>` : ''}</li>`).join('')}</ul></details>` : ''}
         ${arr(r.attendees).length ? `<details class="agm-names"><summary class="small">${arr(r.attendees).length} attendee name${arr(r.attendees).length === 1 ? '' : 's'} recorded</summary><p class="small" style="margin:6px 0 0;color:var(--ink-2)">${arr(r.attendees).map(esc).join(', ')}</p></details>` : ''}</div>
       ${itemsHtml}
       ${!B.items.length && agmAgendaSrc(m).length && ed ? `<div class="notice">${ic('info', 17)}<div>This record was saved before it followed the agenda. Press <b>Edit</b> to record each agenda item.</div></div>` : ''}
@@ -12299,7 +12607,8 @@ function agmDraftFrom(m, r) {
   const at = (t) => { const k = agmKey(t); return k ? items.findIndex(it => agmKey(it.agenda) === k) : -1; };
   const electionAt = x && 'electionAgenda' in x ? at(x.electionAgenda) : items.findIndex(it => agmIsElection(it.agenda));
   return { mid: m.id, createdAt: x ? x.createdAt : null, registered: s(x && x.registered), attended: s(x && x.attended), activeMembers: s(x && x.activeMembers),
-    attendeesText: x ? arr(x.attendees).join('\n') : '', notes: x ? str(x.notes) : '', pasteText: '',
+    attendeesText: x ? arr(x.attendees).join('\n') : '', absenteesText: x ? arr(x.absentees).map(a => `${str(a.name)}${str(a.reason).trim() ? ' - ' + str(a.reason) : ''}`).join('\n') : '',
+    notes: x ? str(x.notes) : '', pasteText: '',
     items, electionAt,
     motions: x ? arr(x.motions).map(o => ({ title: str(o.title), for: s(o.for), against: s(o.against), abstain: s(o.abstain), result: o.manual ? str(o.result) : '', at: at(o.agenda) })) : [],
     election };
@@ -12370,6 +12679,7 @@ function agmForm(focusId) {
         ${num_('activeMembers', 'Active members in the club', D.activeMembers, { ph: 'For the quorum', help: 'All active members, not only those who came' })}
         <div class="field full" id="agm-q">${agmQuorumHtml(m, D)}</div>
         <div class="field full"><label for="agm_attendeesText">Attendee names (optional)</label><textarea class="input" id="agm_attendeesText" data-agmbind="attendeesText" rows="3" maxlength="20000" placeholder="One name per line">${esc(D.attendeesText)}</textarea><span class="help">Names only: no emails, phone numbers or student IDs.</span></div>
+        <div class="field full"><label for="agm_absenteesText">Absent with apologies (optional)</label><textarea class="input" id="agm_absenteesText" data-agmbind="absenteesText" rows="3" maxlength="20000" placeholder="One per line: name - reason, e.g. Member Name - clinical placement">${esc(D.absenteesText || '')}</textarea><span class="help">Name, a dash, then the reason they gave. Printed in the minutes under Absent with Apologies. No emails, phone numbers or student IDs.</span></div>
       </div></section>
       <section><h4 class="agm-h">Agenda</h4>
         ${D.items.length ? `<p class="small muted" style="margin:-4px 0 10px">${agmItemsSourceNote(m, D)}</p><div class="agm-items-ed">${items}</div>
@@ -12423,6 +12733,11 @@ function agmClean(D, m, old) {
   if (names.length > AGM_MAX.attendees) return { err: `Up to ${AGM_MAX.attendees} attendee names.`, focus: 'agm_attendeesText' };
   if (names.some(n => /@|\d{5,}/.test(n))) return { err: 'Attendee names only: take out emails, phone numbers and student IDs.', focus: 'agm_attendeesText' };
   out.attendees = names.map(n => n.slice(0, 80));
+  const abs = agmAbsParse(D.absenteesText);
+  if (abs.length > AGM_MAX.absentees) return { err: `Up to ${AGM_MAX.absentees} people absent with apologies.`, focus: 'agm_absenteesText' };
+  if (abs.some(a => /@|\d{5,}/.test(a.name + ' ' + a.reason))) return { err: 'Absent with apologies: names and reasons only, no emails, phone numbers or student IDs.', focus: 'agm_absenteesText' };
+  if (abs.some(a => !a.name)) return { err: 'Absent with apologies: start each line with the name.', focus: 'agm_absenteesText' };
+  out.absentees = abs.map(a => ({ name: a.name.slice(0, 80), reason: a.reason.slice(0, 200) }));
   // Agenda items: an item needs its title; the motions and the election under a removed (empty) one go to "other".
   const items = [], newAt = [];
   for (let k = 0; k < D.items.length; k++) {
@@ -12543,8 +12858,11 @@ Object.assign(ACTS, {
     agmUseAgenda(D, ((MEETING_TYPES[m.meetingType] || {}).agenda || []).slice()); agmForm(agmFid('items.0.notes'));
   },
   'agm-undecide': (d) => { const D = S.agmDraft; const p = D && D.election[Number(d.i)]; if (!p) return; p.decided = ''; const box = $('#agm-elect-' + d.i); if (box) box.innerHTML = agmElectHtml(p, Number(d.i)); },
-  'agm-pdf': (d) => {
-    const m = meetingById(d.id), r = m && (S.data.agm || {})[m.id]; if (!r) return toast('Record the results first.', true);
+  async 'agm-pdf'(d) {
+    const m = meetingById(d.id); if (!m) return;
+    const mn = agmMinutesOf(m), r = mn && AGM_FIXED.includes(mn.status) ? agmMinRecord(mn, m) : (S.data.agm || {})[m.id];
+    if (!r) return toast('Record the results first.', true);
+    if (mn && typeof esigEnsure === 'function') await esigEnsure(mn.id);
     openPrintPreview(agmPrintHTML(m, r), { title: `${agmLabel(m)} results` });
   },
   async 'agm-invite'(d) {
@@ -12581,23 +12899,99 @@ function agmTermFor(m) {
   return `${y}-${y + 1}`;
 }
 
+/* ---------------- the AGM minutes carry the record (since 12 Nov 2026 · 3) ----------------
+   An AGM's or EGM's Minutes document is its one set of minutes: its page shows this record (edited with the same
+   form), its PDF prints registration and quorum, each agenda item's motions and the election in the agenda table,
+   and the attendance list. It goes through the usual steps (submit, President/VP check, Advisor approval,
+   e-signatures, Drive copy, Review and send). Submitting copies the record into the minutes (body.agm, without
+   candidates' emails), so what was approved never changes; the record is fixed (not editable here) while the
+   minutes are submitted or approved, and editable again if they're withdrawn or returned. */
+const AGM_FIXED = ['submitted', 'checked', 'approved'];
+const agmMinutesOf = (m) => (m && typeof docsFor === 'function' ? docsFor(m.id, 'minutes')[0] : null) || null;
+function agmMinutesMeeting(d) {
+  if (!d || d.type !== 'minutes' || !d.linkId || typeof meetingById !== 'function') return null;
+  const m = meetingById(d.linkId);
+  return agmIs(m) ? m : null;
+}
+const agmLocked = (m) => { const mn = agmMinutesOf(m); return !!mn && AGM_FIXED.includes(mn.status); };
+// The record's content for the minutes: no candidates' emails, no edit stamps.
+function agmSnap(r) {
+  const n = (v) => (v == null || v === '' ? null : num(v));
+  const out = {
+    registered: n(r.registered), attended: n(r.attended), activeMembers: n(r.activeMembers),
+    attendees: arr(r.attendees).map(str).slice(0, AGM_MAX.attendees),
+    absentees: arr(r.absentees).filter(Boolean).map(a => ({ name: str(a.name), reason: str(a.reason) })).slice(0, AGM_MAX.absentees),
+    items: arr(r.items).filter(Boolean).map(it => ({ agenda: str(it.agenda), notes: str(it.notes) })),
+    motions: arr(r.motions).filter(Boolean).map(x => ({ title: str(x.title), for: num(x.for), against: num(x.against), abstain: num(x.abstain), result: str(x.result), manual: !!x.manual, agenda: str(x.agenda) })),
+    election: arr(r.election).filter(Boolean).map(p => ({ position: str(p.position), decided: str(p.decided), candidates: arr(p.candidates).filter(Boolean).map(c => ({ name: str(c.name), votes: c.votes == null ? '' : c.votes })) })),
+    notes: str(r.notes),
+  };
+  if ('electionAgenda' in r) out.electionAgenda = str(r.electionAgenda);
+  return out;
+}
+// The record the minutes show: the copy fixed with them once submitted, else the live record (undefined while loading).
+function agmMinRecord(d, m) {
+  const b = d && (d.body || {}).agm;
+  if (d && AGM_FIXED.includes(d.status) && b && typeof b === 'object') return b;
+  return agmRecord(m);
+}
+// On the record card: how it relates to the minutes.
+function agmMinutesNote(m, o = {}) {
+  const mn = agmMinutesOf(m);
+  if (!mn) return o.inMinutes || m.status !== 'held' ? '' : `<p class="small muted" style="margin:0">After the meeting this record goes into the ${agmLabel(m)} minutes (start them from the meeting’s Minutes).</p>`;
+  const st = typeof docStatusLabel === 'function' ? docStatusLabel(mn) : mn.status;
+  if (AGM_FIXED.includes(mn.status)) return `<div class="notice info">${ic('lock', 17)}<div>Fixed with the ${agmLabel(m)} minutes (${esc(st)}). To change it, the minutes are withdrawn or returned first.${o.inMinutes ? '' : ` <button class="link-btn" data-act="open-doc" data-id="${esc(mn.id)}">Open the minutes</button>`}</div></div>`;
+  return o.inMinutes ? '' : `<p class="small muted" style="margin:0">Part of the ${agmLabel(m)} minutes (${esc(st)}). <button class="link-btn" data-act="open-doc" data-id="${esc(mn.id)}">Open the minutes</button></p>`;
+}
+// The record card on the minutes page.
+function agmMinutesCard(d, m) {
+  return agmCard(m, { inMinutes: true, rec: agmMinRecord(d, m), ro: AGM_FIXED.includes(d.status) });
+}
+// For the minutes PDF: the agenda rows with each item's notes (if not already in the details), motions and election.
+const agmMotionText = ({ x, n }) => `Motion ${n}: ${str(x.title).trim()}. For ${num(x.for)}, against ${num(x.against)}, abstain ${num(x.abstain)}: ${AGM_RESULT[agmResult(x)][0].toLowerCase()}.`;
+function agmElectText(els) {
+  return els.map(({ p, e }) => `${str(p.position).trim() || 'Position'}: ${arr(p.candidates).filter(c => str(c.name).trim()).map(c => `${str(c.name).trim()}${e.status === 'unopposed' && str(c.votes) === '' ? '' : ' (' + num(c.votes) + ')'}`).join(', ')}. ${e.elected ? (e.status === 'unopposed' ? 'Elected unopposed: ' : 'Elected: ') + e.elected : e.status === 'tie' ? 'Tie between ' + e.tied.join(' and ') + ', still to be decided' : 'No one elected'}.`);
+}
+function agmJoin(details, it, els) {
+  const parts = [str(details).trim()];
+  if (str(it.notes).trim() && !agmKey(details).includes(agmKey(it.notes))) parts.push(str(it.notes).trim());
+  it.motions.forEach(x => parts.push(agmMotionText(x)));
+  if (it.election && els.length) parts.push(...agmElectText(els));
+  return parts.filter(Boolean).join('\n');
+}
+function agmMinutesRows(m, r, rows) {
+  const B = agmByItem(m, r), used = new Set();
+  const els = arr(r.election).map(p => ({ p, e: agmElect(p) })).filter(x => str(x.p.position).trim());
+  const out = arr(rows).map(row => {
+    const k = agmKey(row && row.agenda), i = k ? B.items.findIndex((it, j) => !used.has(j) && agmKey(it.agenda) === k) : -1;
+    if (i < 0) return { ...(row || {}) };
+    used.add(i);
+    return { ...row, details: agmJoin(row.details, B.items[i], els) };
+  });
+  B.items.forEach((it, j) => { if (!used.has(j) && (str(it.notes).trim() || it.motions.length || (it.election && els.length))) out.push({ agenda: it.agenda, details: agmJoin('', it, els), actionBy: '' }); });
+  if (B.other.length) out.push({ agenda: B.items.length ? 'Other motions' : 'Motions', details: B.other.map(agmMotionText).join('\n'), actionBy: '' });
+  if (els.length && !B.electionPlaced) out.push({ agenda: 'Election of the Executive Committee', details: agmElectText(els).join('\n'), actionBy: '' });
+  if (str(r.notes).trim()) out.push({ agenda: 'Other notes', details: str(r.notes).trim(), actionBy: '' });
+  return out;
+}
+
 /* ---------------- PDF: AGM / EGM results ---------------- */
 const AGM_PRINT_CSS = `.ag-head { text-align: center; line-height: 1.4; } .ag-head .club { font-weight: 700; font-size: 11.5pt; }
 h1.t.ag { text-align: center; margin: 4mm 0 6mm; }
 h2.part { margin-top: 5mm; } table.f.ag { margin-bottom: 4mm; } table.f.ag td, table.f.ag th { padding: 3.5pt 5pt; }
-table.f.ag tr { break-inside: avoid; } .ag-names { columns: 2; column-gap: 10mm; font-size: 9.5pt; margin: 0; padding-left: 16pt; }
-h3.ag-i { font-size: 10.5pt; margin: 4mm 0 1.5mm; break-after: avoid; } .ag-in { margin: 0 0 2mm; } .ag-none { color: #666; font-style: italic; margin: 0 0 2mm; }`;
+table.f.ag tr { break-inside: avoid; } .ag-names { columns: 2; column-gap: 10mm; font-size: 9.5pt; margin: 0; padding-left: 16pt; }`;
+// The agenda rows for the AGM PDF: the minutes' rows (with their Action by) once the minutes are started, else the
+// record's agenda items; each with its notes, motions and election as points (agmMinutesRows).
+function agmResultRows(m, r) {
+  const mn = agmMinutesOf(m), base = mn ? arr((mn.body || {}).rows).filter(x => x && (str(x.agenda).trim() || str(x.details).trim())) : [];
+  return agmMinutesRows(m, r, base.length ? base : agmByItem(m, r).items.map(it => ({ agenda: it.agenda, details: '', actionBy: '' })));
+}
 function agmPrintHTML(m, r) {
   const q = agmQuorum(m, r), L = m.meetingType === 'egm' ? 'EXTRAORDINARY GENERAL MEETING' : 'ANNUAL GENERAL MEETING';
-  const els = arr(r.election).map(p => ({ p, e: agmElect(p) })).filter(x => str(x.p.position).trim());
   const sec = holdersOf('Secretary')[0], adv = str((S.data.settings || {}).advisorName);
   let n = 0;
   const part = (t) => `<h2 class="part">${++n}. ${t}</h2>`;
-  const B = agmByItem(m, r);
-  const motionTable = (list) => `<table class="f ag"><tr><th class="b c" style="width:12mm">No.</th><th class="b">Motion</th><th class="b c" style="width:14mm">For</th><th class="b c" style="width:16mm">Against</th><th class="b c" style="width:16mm">Abstain</th><th class="b c" style="width:22mm">Result</th></tr>
-      ${list.map(({ x, n: k }) => `<tr><td class="c">${k}</td><td>${P(x.title)}</td><td class="c">${num(x.for)}</td><td class="c">${num(x.against)}</td><td class="c">${num(x.abstain)}</td><td class="c b">${AGM_RESULT[agmResult(x)][0]}</td></tr>`).join('')}</table>`;
-  const electTable = () => `<table class="f ag"><tr><th class="b" style="width:34mm">Position</th><th class="b">Candidates (votes)</th><th class="b" style="width:42mm">Elected</th></tr>
-      ${els.map(({ p, e }) => `<tr><td>${P(p.position)}</td><td>${arr(p.candidates).filter(c => str(c.name).trim()).map(c => `${P(c.name)}${e.status === 'unopposed' && str(c.votes) === '' ? '' : ' (' + num(c.votes) + ')'}`).join('<br>')}</td><td class="b">${e.elected ? P(e.elected) + (e.status === 'unopposed' ? '<br><span style="font-weight:400">(unopposed)</span>' : e.status === 'decided' ? '<br><span style="font-weight:400">(tie, decided)</span>' : '') : e.status === 'tie' ? '<span style="font-weight:400">Tie: to be decided</span>' : ''}</td></tr>`).join('')}</table>`;
+  const rows = agmResultRows(m, r);
   const sheet = `<div class="ag-head"><div class="club">${P(CLUB_FULL.toUpperCase())}</div><div>${P(COLLEGE_NAME)}</div></div>
     <h1 class="t ag">RESULTS OF THE ${L}</h1>
     <table class="kv" style="margin-left:0"><tr><td>Meeting</td><td>:</td><td>${P(m.title)}</td></tr><tr><td>Date</td><td>:</td><td>${P(longDate(m.date))}</td></tr>
@@ -12607,17 +13001,18 @@ function agmPrintHTML(m, r) {
       <tr><td>Active members in the club</td><td>${P(r.activeMembers ?? '')}</td></tr><tr><td>Members needed for a quorum</td><td>${P(q.need ?? '')}</td></tr>
       <tr><td class="b">Quorum</td><td class="b">${q.ok === true ? 'Met' : q.ok === false ? 'Not met' : 'Not determined'}</td></tr></table>
     <p style="font-size:9pt">${P(q.text)}</p>
-    ${B.items.length ? `${part('Agenda')}${B.items.map((it, k) => `<h3 class="ag-i">${n}.${k + 1} ${P(it.agenda)}</h3>
-      ${str(it.notes).trim() ? `<p class="pre ag-in">${PM(it.notes)}</p>` : ''}${it.motions.length ? motionTable(it.motions) : ''}${it.election && els.length ? electTable() : ''}
-      ${!str(it.notes).trim() && !it.motions.length && !(it.election && els.length) ? '<p class="ag-none">Nothing recorded.</p>' : ''}`).join('')}` : ''}
-    ${B.other.length ? `${part(B.items.length ? 'Other motions' : 'Motions')}${motionTable(B.other)}` : ''}
-    ${els.length && !B.electionPlaced ? `${part('Election of the Executive Committee')}${electTable()}` : ''}
-    ${str(r.notes).trim() ? `${part('Notes')}<p class="pre">${PM(r.notes)}</p>` : ''}
-    <div class="signs"><div><b>Prepared by:</b><div class="line"></div>${sec ? P(sec.name) : '(Name)'}<br>Secretary of ${P(CLUB_FULL)}<br>Date:</div>
-      <div><b>Verified by:</b><div class="line"></div>${adv ? P(adv) : '(Name)'}<br>Advisor of ${P(CLUB_FULL)}<br>Date:</div></div>`;
-  const names = arr(r.attendees);
+    ${rows.length ? `${part('Meeting Agenda')}${minutesTable(rows, { noCap: true })}` : ''}
+    ${(() => {   // the same people, dates and signatures as the AGM minutes once they're submitted / approved
+      const mn = agmMinutesOf(m), fixed = !!mn && AGM_FIXED.includes(mn.status), ok = fixed && mn.status === 'approved';
+      const sg = fixed && typeof docSigner === 'function' ? docSigner(mn) : null;
+      const img = (k) => (mn && typeof sgi === 'function' ? sgi(mn, k) : '');
+      return `<div class="signs"><div><b>Prepared by:</b><div class="line">${fixed ? img('prepared') : ''}</div>${sg ? P(sg.name || '(Name)') : sec ? P(sec.name) : '(Name)'}<br>${P(sg ? sg.role : 'Secretary')} of ${P(CLUB_FULL)}<br>Date: ${fixed ? P(stampDate(mn.preparedAt)) : ''}</div>
+      <div><b>Approved by:</b><div class="line">${ok ? img('approved') : ''}</div>${ok ? P(mn.approvedByName) : adv ? P(adv) : '(Name)'}<br>Advisor of ${P(CLUB_FULL)}<br>Date: ${ok ? P(stampDate(mn.approvedAt)) : ''}</div></div>`;
+    })()}`;
+  const names = arr(r.attendees), abs = arr(r.absentees).filter(a => a && str(a.name).trim());
   const sheets = [sheet];
-  if (names.length) sheets.push(`<div class="ag-head"><div class="club">${P(CLUB_FULL.toUpperCase())}</div></div><h1 class="t ag">ATTENDANCE: ${P(str(m.title).toUpperCase())}</h1><ol class="ag-names">${names.map(x => `<li>${P(x)}</li>`).join('')}</ol>`);
+  if (names.length || abs.length) sheets.push(`<div class="ag-head"><div class="club">${P(CLUB_FULL.toUpperCase())}</div></div><h1 class="t ag">ATTENDANCE: ${P(str(m.title).toUpperCase())}</h1>${names.length ? `<ol class="ag-names">${names.map(x => `<li>${P(x)}</li>`).join('')}</ol>` : ''}
+    ${abs.length ? `<h2 class="part">Absent with apologies</h2><ol class="ag-names">${abs.map(a => `<li>${P(agmAbsLine(a))}</li>`).join('')}</ol>` : ''}`);
   return printShell(`${agmLabel(m)} results - ${m.title}`, sheets, { css: AGM_PRINT_CSS });
 }
 
