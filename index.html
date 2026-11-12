@@ -1370,10 +1370,37 @@ a.btn.disabled{opacity:.45;pointer-events:none}
 .dsend-sig{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#ffffff;color:#222222;overflow-wrap:anywhere;max-width:100%}
 .dsend-sig a{color:#1155cc}
 .dsend-foot{flex-wrap:wrap;gap:8px}
-.ds-check{display:flex;gap:8px;align-items:flex-start;font-size:13.5px}
+.ds-check{display:flex;flex-direction:row;gap:8px;align-items:flex-start;font-size:13.5px}
 .ds-check input{margin-top:3px}
 .ds-sent{margin:0}
 @media (max-width:600px){ .dsend-foot .btn{flex:1 1 auto} }
+
+/* ---- e-signatures (q3-esign.js): the drawing pad and preview on Account, the Signatures card on a document ---- */
+.esig-pad-wrap{position:relative;max-width:600px;border:1px dashed var(--line-2);border-radius:12px;background:#ffffff;overflow:hidden}
+.esig-pad{display:block;width:100%;aspect-ratio:3/1;touch-action:none;cursor:crosshair}
+.esig-pad-wrap::after{content:"";position:absolute;left:7%;right:7%;bottom:22%;border-bottom:1px solid #c9c4ba;pointer-events:none}
+.esig-x{position:absolute;left:3%;bottom:22%;font-size:18px;line-height:1;color:#9c968b;pointer-events:none}
+.esig-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;color:#9c968b;pointer-events:none}
+.esig-hint[hidden]{display:none}
+.esig-tools{gap:8px;align-items:center;max-width:600px}
+.esig-sp{flex:1}
+.esig-ink{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:4px 10px 4px 6px;font:inherit;font-size:13px;cursor:pointer}
+.esig-ink span{width:14px;height:14px;border-radius:50%;display:inline-block}
+.esig-ink.on{border-color:var(--accent);color:var(--ink);box-shadow:0 0 0 2px var(--accent-soft)}
+.esig-paper{max-width:600px;background:#ffffff;border:1px solid var(--line);border-radius:12px;padding:14px 18px 10px;display:flex;justify-content:flex-start}
+.esig-paper img{display:block;max-width:100%;max-height:110px;border-bottom:1px solid #c9c4ba;padding-bottom:2px}
+.esig-file{cursor:pointer}
+.esig-list .esig-row{align-items:center;gap:12px}
+.esig-state{flex:0 0 auto;display:flex;align-items:center;min-width:0}
+.esig-thumb{display:inline-flex;background:#ffffff;border:1px solid var(--line);border-radius:8px;padding:3px 8px}
+.esig-thumb img{display:block;height:34px;max-width:140px;object-fit:contain}
+.esig-acts{gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:600px){
+  .esig-list .esig-row{flex-wrap:wrap}
+  .esig-list .esig-row .li-main{flex:1 1 60%}
+  .esig-acts{flex-basis:100%;justify-content:flex-start}
+  .esig-tools .esig-sp{flex-basis:100%;height:0}
+}
 
 /* ---------- AGM page (r-agm.js) ---------- */
 .agmp-hero-body{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
@@ -1481,7 +1508,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '10 Nov 2026 · 1';
+const HUB_VERSION = '11 Nov 2026 · 1';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -3945,6 +3972,10 @@ ol.ag { margin: 2pt 0 0; padding-left: 18pt; }
 ol.al { margin: 0 0 6pt; padding-left: 26pt; line-height: 1.3; }
 .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 8mm; }
 .signs .line { width: 32mm; border-bottom: 1px solid #000; height: 11mm; margin-bottom: 4pt; }
+/* e-signatures (q3-esign.js): on the line, or in a Signature cell */
+.line { position: relative; }
+.line .esig { position: absolute; left: 0; bottom: 0; max-width: 100%; max-height: 17mm; }
+.esig-t { display: block; max-height: 13mm; max-width: 55mm; margin: .5mm 0; }
 ${o.landscape ? '@page { size: A4 landscape; margin: 12mm 14mm; } .sheet { width: 297mm; min-height: 210mm; padding: 12mm 14mm 16mm; }' : ''}
 ${o.css || ''}
 @media screen and (max-width: 860px) { .sheet { zoom: .78; } }
@@ -3994,7 +4025,7 @@ function printNotice(d) {
     <div class="np" style="margin-top:12mm"><span>3.</span><div>Looking forward to your presence, support and participation.</div></div>
     <p style="margin-top:10mm">Thank you.</p>
     <p style="margin-top:8mm">Best regards,</p>
-    <div class="sig"><div class="line"></div>${P(sign)}<br>(${P(OFFLINE_MODE ? 'Secretary' : sg.role)} of ${P(CLUB_FULL)})</div>
+    <div class="sig"><div class="line">${sgi(d, 'prepared')}</div>${P(sign)}<br>(${P(OFFLINE_MODE ? 'Secretary' : sg.role)} of ${P(CLUB_FULL)})</div>
   `], { watermark: OFFLINE_MODE ? offlineWatermark(d) : d.status === 'draft' });
 }
 
@@ -4028,10 +4059,10 @@ function printMinutes(d) {
     </table>
     <div class="ml"><p>Meeting adjourned at: ${P(fmtTime(b.adjournedAt))}</p><p>Next meeting on: ${P(b.nextMeeting)}</p></div>
     <div class="signs">
-      <div><b>Prepared by:</b><div class="line"></div>${OFFLINE_MODE ? P(offlineSign(d, 'prepared').name || '(Name)') : P(docSigner(d).name || '(Name)')}<br>${P(OFFLINE_MODE ? 'Secretary' : docSigner(d).role)} of ${P(CLUB_FULL)}</div>
-      <div><b>Checked by:</b><div class="line"></div>${checked ? P(d.checkedByName) : '(Name)'}<br>${checked ? checkedPos : 'President of ' + P(CLUB_FULL)}</div>
+      <div><b>Prepared by:</b><div class="line">${sgi(d, 'prepared')}</div>${OFFLINE_MODE ? P(offlineSign(d, 'prepared').name || '(Name)') : P(docSigner(d).name || '(Name)')}<br>${P(OFFLINE_MODE ? 'Secretary' : docSigner(d).role)} of ${P(CLUB_FULL)}</div>
+      <div><b>Checked by:</b><div class="line">${sgi(d, 'checked')}</div>${checked ? P(d.checkedByName) : '(Name)'}<br>${checked ? checkedPos : 'President of ' + P(CLUB_FULL)}</div>
     </div>
-    <div class="signs" style="grid-template-columns:1fr"><div><b>Approved by:</b><div class="line"></div>${OFFLINE_MODE ? P(offlineSign(d, 'approved').name || '(Name)') : d.status === 'approved' ? P(d.approvedByName) : '(Name)'}<br>Advisor of ${P(CLUB_FULL)}</div></div>
+    <div class="signs" style="grid-template-columns:1fr"><div><b>Approved by:</b><div class="line">${sgi(d, 'approved')}</div>${OFFLINE_MODE ? P(offlineSign(d, 'approved').name || '(Name)') : d.status === 'approved' ? P(d.approvedByName) : '(Name)'}<br>Advisor of ${P(CLUB_FULL)}</div></div>
   `], { watermark: OFFLINE_MODE ? offlineWatermark(d) : d.status === 'draft' || d.status === 'returned' });
 }
 
@@ -4044,9 +4075,11 @@ function printFinance(f, minExp, minInc) {
     <tr><td colspan="3" class="r b">Grand Total</td><td class="r b">${money(sum)}</td></tr></table>`;
   return { exp: tbl(f.expenses, minExp, 'Expenditure', tot.exp), inc: tbl(f.income, minInc, 'Income', tot.inc), tot };
 }
+// A signature picture for line k (prepared / checked / approved), when that person signed it off in the Hub (q3-esign.js).
+const sgi = (d, k, cls) => (typeof esigImg === 'function' ? esigImg(d, k, cls) : '');
 function signTable(title, name, date, remarks, o = {}) {
   return `<tr><td colspan="${o.noRemarks ? 2 : 3}" class="b">${title}</td></tr>
-    <tr><td style="width:22%">Signature</td><td class="row" style="width:${o.noRemarks ? 'auto' : '40%'}"></td>${o.noRemarks ? '' : `<td rowspan="3" class="sm">Remarks:${remarks ? `<div class="pre" style="margin-top:3pt">${PM(remarks)}</div>` : ''}</td>`}</tr>
+    <tr><td style="width:22%">Signature</td><td class="row" style="width:${o.noRemarks ? 'auto' : '40%'}">${o.img || ''}</td>${o.noRemarks ? '' : `<td rowspan="3" class="sm">Remarks:${remarks ? `<div class="pre" style="margin-top:3pt">${PM(remarks)}</div>` : ''}</td>`}</tr>
     <tr><td>Name</td><td>${P(name)}</td></tr>
     <tr><td>Date</td><td>${P(date)}</td></tr>`;
 }
@@ -4092,7 +4125,7 @@ function printProposal(d) {
     <p class="i sm" style="text-align:center">Please attach the additional documents at the end of this proposal for reference purposes.</p>`, `
     <h2 class="part">Part D: Confirmation and Approval Section</h2>
     <table class="f">
-      ${OFFLINE_MODE ? signTable('Confirmed by Advisor', offlineSign(d, 'approved').name, offlineSign(d, 'approved').date, offlineSign(d, 'approved').remarks) : signTable('Confirmed by Advisor', approved ? d.approvedByName : '', approved ? stampDate(d.approvedAt) : '', approved ? d.approveNote : '')}
+      ${OFFLINE_MODE ? signTable('Confirmed by Advisor', offlineSign(d, 'approved').name, offlineSign(d, 'approved').date, offlineSign(d, 'approved').remarks) : signTable('Confirmed by Advisor', approved ? d.approvedByName : '', approved ? stampDate(d.approvedAt) : '', approved ? d.approveNote : '', { img: sgi(d, 'approved', 'esig-t') })}
       ${signTable('Approved by Club and Society Unit, Student Affairs Department', '', '', '')}
     </table>
     <p class="b i" style="margin-bottom:3pt">Note: External correspondences</p>
@@ -4172,13 +4205,13 @@ function printReport(d) {
     <h2 class="part">Part G: Verification and Review Section</h2>
     <table class="f" style="margin-bottom:5mm">
       <tr><td colspan="2" class="big" style="width:50%">Prepared by Secretary</td><td colspan="2" class="big">Verified by President</td></tr>
-      <tr><td style="width:14%">Signature</td><td class="row"></td><td style="width:14%">Signature</td><td></td></tr>
+      <tr><td style="width:14%">Signature</td><td class="row">${sgi(d, 'prepared', 'esig-t')}</td><td style="width:14%">Signature</td><td>${sgi(d, 'checked', 'esig-t')}</td></tr>
       <tr><td>Name</td><td>${P(prep.name)}</td><td>Name</td><td>${P(ver.name)}</td></tr>
       <tr><td>Date</td><td>${P(prep.date)}</td><td>Date</td><td>${P(ver.date)}</td></tr>
     </table>
     <table class="f">
       <tr><td colspan="2" class="big">Reviewed by Advisor</td></tr>
-      <tr><td style="width:14%">Signature</td><td class="row"></td></tr>
+      <tr><td style="width:14%">Signature</td><td class="row">${sgi(d, 'approved', 'esig-t')}</td></tr>
       <tr><td>Name</td><td>${P(rev.name)}</td></tr>
       <tr><td>Date</td><td>${P(rev.date)}</td></tr>
     </table>`], { rev: true, watermark: OFFLINE_MODE ? offlineWatermark(d) : d.status === 'draft' || d.status === 'returned' });
@@ -5679,6 +5712,7 @@ function openDocDecision(kind) {
       ${skipped ? `<div class="notice" style="margin-bottom:12px">${ic('alert', 17)}<div>The President hasn’t ${d.type === 'report' ? 'verified' : 'checked'} this yet. The template expects their sign-off first.</div></div>` : ''}
       <div class="field"><label for="dd-note">${approve ? (d.type === 'proposal' ? 'Remarks (printed in Part D)' : 'Remarks (optional)') : 'What needs to change?<span class="req">*</span>'}</label>
       <textarea class="input" id="dd-note" name="note" maxlength="1000" rows="4" placeholder="${approve ? 'Optional' : 'Tell the Secretary what to fix'}"></textarea></div>
+      ${approve && typeof esigNote === 'function' && esigNote(esigUid(), 'approved') ? `<p class="small muted" style="margin:10px 0 0">${ic('pen', 13)} ${esc(esigNote(esigUid(), 'approved'))}</p>` : ''}
       ${approve && typeof dsAutoNote === 'function' && dsAutoNote(d) ? `<p class="small muted" style="margin:10px 0 0">${ic('folder', 13)} ${esc(dsAutoNote(d))}</p>` : ''}
       <div class="form-error" data-err hidden style="margin-top:10px"></div></div>
     <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button type="submit" class="btn ${approve ? 'btn-approve' : 'btn-danger'}">${approve ? ic('check', 14) + ' ' : ''}${verb}</button></div></form>`);
@@ -5700,7 +5734,7 @@ Object.assign(ACTS, {
   async 'create-doc'(dd, el) { if (!(await leaveDocOk())) return; await withBusy(el, () => createDocument(dd.type, dd.link || null).catch(e => toast(friendlyError(e), true))); },
   'new-doc': () => openNewDocModal(),
   'doc-filter': (dd) => { S.docFilter.type = dd.type; render(); },
-  'doc-preview': () => { const d = currentDoc(); if (d) openDocPreview(d); },
+  async 'doc-preview'() { const d = currentDoc(); if (!d) return; if (typeof esigEnsure === 'function') await esigEnsure(d.id); openDocPreview(d); },
   'doc-open-tab': () => {
     if (!S.previewHTML) return;
     const bar = '<div class="tb"><button onclick="window.print()">Print / Save as PDF</button><span>Choose \u201CSave as PDF\u201D as the printer.</span></div>';
@@ -5719,13 +5753,15 @@ Object.assign(ACTS, {
     const err = validateDocBody(d); if (err) return toast(err, true);
     if (!financeReady(d)) return toast('The Treasurer needs to complete Part C first.', true);
     const to = `the President to ${d.type === 'report' ? 'verify' : d.type === 'proposal' ? 'approve' : 'check'}`;
-    const ok = await confirmDialog({ title: 'Submit this document?', body: `It goes to ${to}. You won’t be able to edit it unless you withdraw it or it’s returned.`, confirm: 'Submit' });
+    const sig = d.type !== 'proposal' && typeof esigNote === 'function' ? esigNote(esigPrepOwner(d), 'prepared') : '';
+    const ok = await confirmDialog({ title: 'Submit this document?', body: `It goes to ${to}. You won’t be able to edit it unless you withdraw it or it’s returned.${sig ? ' ' + esc(sig) : ''}`, confirm: 'Submit' });
     if (!ok) return;
     docFreezeSigner(d);
     try {
       await writeDoc(d, { status: 'submitted', preparedBy: S.me.uid, preparedByName: S.me.name, preparedByRole: isAdmin() ? 'Advisor' : d.type === 'minutes' ? signerRole(d) : 'Secretary', preparedAt: now(), checkedBy: null, checkedByName: null, checkedByRole: null, checkedAt: null, approvedBy: null, approvedByName: null, approvedAt: null, approveNote: '' });
       await Backend.batch(noteOps(holderUids(DOC_CHECK_ROLES), `${d.type === 'report' ? 'Verify' : d.type === 'proposal' ? 'Approve' : 'Check'}: ${d.title}`, `${S.me.name} submitted it.`, { view: 'doc', id: d.id })).catch(() => {});
       toast('Submitted'); render();
+      if (typeof esigSignOff === 'function') await esigSignOff(d.id, 'prepared');
     } catch (e) { toast(friendlyError(e), true); }
   },
   async 'doc-withdraw'() {
@@ -5743,7 +5779,8 @@ Object.assign(ACTS, {
     if (short) notes.push('<b>This is short notice.</b> Art. 7.1.2 and 7.3.2 ask for the notice to go out at least 7 days before the meeting.');
     if (link && link.status === 'cancelled') notes.push('The linked meeting has been cancelled.');
     const auto = typeof dsAutoNote === 'function' ? dsAutoNote(d, true) : '';
-    const ok = await confirmDialog({ title: 'Issue this notice?', body: `${notes.length ? notes.join('<br><br>') + '<br><br>' : ''}Issuing records today as the notice date and locks the letter. ${auto ? esc(auto) : 'Send the PDF to everyone invited.'}`, confirm: short ? 'Issue anyway' : 'Issue notice', danger: short });
+    const sig = typeof esigNote === 'function' ? esigNote(esigPrepOwner(d), 'prepared') : '';
+    const ok = await confirmDialog({ title: 'Issue this notice?', body: `${notes.length ? notes.join('<br><br>') + '<br><br>' : ''}Issuing records today as the notice date and locks the letter. ${auto ? esc(auto) : 'Send the PDF to everyone invited.'}${sig ? ' ' + esc(sig) : ''}`, confirm: short ? 'Issue anyway' : 'Issue notice', danger: short });
     if (!ok) return;
     docFreezeSigner(d);
     const conn = typeof dsAutoConnect === 'function' ? dsAutoConnect(d) : null;   // still inside the click: Google's window may open
@@ -5751,6 +5788,7 @@ Object.assign(ACTS, {
     try {
       await writeDoc(d, { status: 'issued', issuedAt: now(), preparedBy: S.me.uid, preparedByName: S.me.name, preparedByRole: isAdmin() ? 'Advisor' : signerRole(d), preparedAt: now() });
       toast(conn ? 'Notice issued. Saving the PDF to Google Drive…' : 'Notice issued. Preview it to save the PDF, and send it to everyone invited and to the Advisor (Art. 13.3).'); render();
+      if (typeof esigSignOff === 'function') await esigSignOff(d.id, 'prepared');   // before the PDF is made
       if (conn) dsAutoSave(d.id, conn);
     } catch (e) { toast(friendlyError(e), true); }
   },
@@ -5762,16 +5800,18 @@ Object.assign(ACTS, {
   async 'doc-check'() {
     const d = currentDoc(); if (!d) return;
     const verb = d.type === 'report' ? 'Verify' : d.type === 'proposal' ? 'Approve' : 'Mark as checked';
-    if (!(await confirmDialog({ title: verb + '?', body: d.type === 'proposal' ? 'You approve the proposal and it goes to the Advisor to confirm (Part D).' : `Your name goes in the “${d.type === 'report' ? 'Verified by President' : 'Checked by'}” box and the document moves on to the Advisor.`, confirm: verb }))) return;
+    const sig = d.type !== 'proposal' && typeof esigNote === 'function' ? esigNote(esigUid(), 'checked') : '';
+    if (!(await confirmDialog({ title: verb + '?', body: (d.type === 'proposal' ? 'You approve the proposal and it goes to the Advisor to confirm (Part D).' : `Your name goes in the “${d.type === 'report' ? 'Verified by President' : 'Checked by'}” box and the document moves on to the Advisor.`) + (sig ? ' ' + esc(sig) : ''), confirm: verb }))) return;
     try { await Backend.batch([{ op: 'update', col: 'documents', id: d.id, data: { status: 'checked', checkedBy: S.me.uid, checkedByName: S.me.name, checkedByRole: S.me.role, checkedAt: now(), ...docStamp() } }, ...noteOps('admins', `${d.type === 'proposal' ? 'Confirm' : d.type === 'report' ? 'Review' : 'Approve'}: ${d.title}`, `${verb === 'Approve' ? 'Approved' : verb === 'Verify' ? 'Verified' : 'Checked'} by ${S.me.name} (${S.me.role}).`, { view: 'doc', id: d.id })]); toast('Sent to the Advisor'); }
-    catch (e) { toast(friendlyError(e), true); }
+    catch (e) { return toast(friendlyError(e), true); }
+    if (typeof esigSignOff === 'function') await esigSignOff(d.id, 'checked');
   },
   'doc-return': () => openDocDecision('return'),
   'doc-approve': () => openDocDecision('approve'),
   async 'doc-delete'() {
     const d = currentDoc(); if (!d) return;
     if (!(await confirmDialog({ title: 'Delete this document?', body: `<b>${esc(d.title)}</b> will be permanently deleted.`, confirm: 'Delete', danger: true }))) return;
-    try { await Backend.deleteDoc('documents', d.id); S.doc = null; S.view = 'documents'; toast('Document deleted'); render(); } catch (e) { toast(friendlyError(e), true); }
+    try { await Backend.deleteDoc('documents', d.id); if (isAdmin()) Backend.deleteDoc('docSigs', d.id).catch(() => {}); /* its signature copies (q3-esign.js) */ S.doc = null; S.view = 'documents'; toast('Document deleted'); render(); } catch (e) { toast(friendlyError(e), true); }
   },
   'row-add': (dd) => {
     const cur = arr(getPath(S.doc.draft, dd.path)).slice();
@@ -5896,6 +5936,7 @@ Object.assign(FORMS, {
           : { status: 'returned', returnNote: note, returnedBy: S.me.uid, returnedByName: S.me.name, returnedByRole: isAdmin() ? 'Advisor' : S.me.role, returnedAt: t, ...docStamp() };
         const tell = [d.preparedBy || d.createdBy, ...(approve ? [] : [])];
         await Backend.batch([{ op: 'update', col: 'documents', id: d.id, data: upd }, ...noteOps(tell, `${approve ? (d.type === 'proposal' ? 'Confirmed' : d.type === 'report' ? 'Reviewed' : 'Approved') : 'Returned'}: ${d.title}`, approve ? (note || 'By the Advisor.') : `${S.me.name}: ${note}`, { view: 'doc', id: d.id })]);
+        if (approve && typeof esigSignOff === 'function') await esigSignOff(d.id, 'approved');   // before the PDF is made
         closeModal(); toast(approve ? (conn ? 'Done. Saving the approved copy to Google Drive…' : 'Done. The names and date now print in the sign-off boxes.') : 'Returned for changes');
         if (conn) dsAutoSave(d.id, conn);
       } catch (e) { formErr(form, friendlyError(e)); }
@@ -15338,7 +15379,8 @@ HOOKS.seed.push((ctx) => {
    - add the signed or stamped copy (upload a PDF or photo) or paste a link to it,
    each as the next version, listed on the document (documents/{id}.files, newest last); and
    - send it to Student Affairs from the club email, or open it in Gmail or the email app (q2-docsend.js).
-   settings/docShare: { folderId, folderName, folderUrl, subs: { key: { id, name } }, saEmail, saName, stamps }.
+   settings/docShare: { folderId, folderName, folderUrl, subs: { key: { id, name } }, saEmail, saName, toMore, repEmail,
+   ccMore, clubEmail, share, sig, stamps } (toMore / ccMore: more addresses for To and Cc, comma-separated, up to 20 each).
    The PDF is drawn in the browser (html2canvas + jsPDF from cdnjs, loaded when first used).
    ===================================================================== */
 const DS_H2C_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
@@ -15387,6 +15429,7 @@ function dsLibs() {
 }
 async function dsPdfBlob(d) {
   await dsLibs();
+  if (typeof esigEnsure === 'function') await esigEnsure(d.id);   // signature copies (q3-esign.js)
   const html = docPrintHTML(docViewForPrint(d));
   const fr = document.createElement('iframe');
   fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
@@ -15666,6 +15709,7 @@ Object.assign(FORMS, {
 
 /* ---------------- the email ---------------- */
 // Review and send (from the club email), or open it in Gmail or the email app: q2-docsend.js.
+const DS_MORE_MAX = 20;   // more To / more Cc addresses saved in Club settings
 const dsEmailsOk = (list) => [...new Set(list.map(e => str(e).trim().toLowerCase()).filter(e => /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(e)))];
 
 /* ---------------- Club settings: documents folder, recipients, the club email and the signature ---------------- */
@@ -15673,7 +15717,7 @@ const dsEmailsOk = (list) => [...new Set(list.map(e => str(e).trim().toLowerCase
 function dsShareData(patch) {
   const s = S.data.docShare || {};
   const keep = { folderId: str(s.folderId), folderName: str(s.folderName), folderUrl: str(s.folderUrl), subs: s.subs && typeof s.subs === 'object' ? s.subs : {}, saEmail: str(s.saEmail), saName: str(s.saName) };
-  ['repEmail', 'clubEmail', 'share'].forEach(k => { if (k in s) keep[k] = str(s[k]); });
+  ['repEmail', 'clubEmail', 'share', 'toMore', 'ccMore'].forEach(k => { if (k in s) keep[k] = str(s[k]); });
   if (s.sig && typeof s.sig === 'object') keep.sig = s.sig;
   return { ...keep, ...patch, updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name };
 }
@@ -15689,7 +15733,9 @@ function dsSettingsCard() {
       <form data-form="ds-settings" novalidate><div class="form-grid">
         ${f('ds-sa-email', 'saEmail', 'Student Affairs email', s.saEmail || '', { type: 'email', ph: 'office@college.edu', help: 'The email goes to this address' })}
         ${f('ds-sa-name', 'saName', 'Greeting name', s.saName || '', { max: 120, ph: 'Student Affairs', help: '“Dear …,” at the top' })}
+        ${f('ds-to-more', 'toMore', 'More To addresses', s.toMore || '', { max: 1000, full: true, ph: 'officer2@college.edu, officer3@college.edu', help: `Also in To every time, e.g. other Student Affairs officers. Separate them with commas; up to ${DS_MORE_MAX}.` })}
         ${f('ds-rep', 'repEmail', 'Student representative email', s.repEmail || '', { max: 500, ph: 'rep@college.edu', help: 'Copied (cc), with every committee member. Separate several with commas.' })}
+        ${f('ds-cc-more', 'ccMore', 'More Cc addresses', s.ccMore || '', { max: 1000, ph: 'advisor@college.edu, hod@college.edu', help: `Also copied every time, e.g. the Advisors or a head of department. Up to ${DS_MORE_MAX}, separated by commas.` })}
         ${f('ds-club', 'clubEmail', 'Club email (sends the emails)', s.clubEmail || '', { type: 'email', ph: 'club@gmail.com', help: 'The club’s Google account. The President, Vice President or Secretary signs in to it when they send.' })}
         <label class="field full ds-check"><input type="checkbox" name="share" value="anyone"${s.share === 'off' ? '' : ' checked'}> <span>Share saved copies as <b>anyone with the link can view</b>, so Student Affairs can open the link</span></label>
         <div class="full section-title" style="margin:6px 0 0">Email signature: the club’s part</div>
@@ -15715,6 +15761,14 @@ Object.assign(FORMS, {
     if (saEmail && !dsEmailsOk([saEmail]).length) return formErr(form, 'The Student Affairs email doesn’t look like an email address.');
     if (clubEmail && !dsEmailsOk([clubEmail]).length) return formErr(form, 'The club email doesn’t look like an email address.');
     if (rep.length && dsEmailsOk(rep).length !== rep.length) return formErr(form, 'One of the student representative emails doesn’t look like an email address.');
+    const more = {};
+    for (const [k, label] of [['toMore', 'More To'], ['ccMore', 'More Cc']]) {
+      const list = str(val(fd, k)).split(/[,;\s]+/).filter(Boolean), bad = list.find(e => !dsEmailsOk([e]).length), ok = dsEmailsOk(list);
+      if (bad) return formErr(form, `“${bad.slice(0, 80)}” in ${label} doesn’t look like an email address.`);
+      if (ok.length > DS_MORE_MAX) return formErr(form, `${label} has ${ok.length} addresses: up to ${DS_MORE_MAX}.`);
+      more[k] = ok.join(', ');
+      if (more[k].length > 1000) return formErr(form, `${label} is too long: use fewer addresses.`);
+    }
     const sig = {};
     for (const k of (typeof DSEND_SIG_KEYS !== 'undefined' ? DSEND_SIG_KEYS : [])) {
       const v = val(fd, 'sig_' + k).replace(/\s+/g, ' ');
@@ -15722,7 +15776,7 @@ Object.assign(FORMS, {
       sig[k] = v.slice(0, k === 'disclaimer' ? 800 : 300);
     }
     try {
-      await Backend.setDoc('settings', 'docShare', dsShareData({ saEmail, saName: saName.slice(0, 120), repEmail: dsEmailsOk(rep).join(', ').slice(0, 500), clubEmail, share: fd.get('share') ? 'anyone' : 'off', sig }));
+      await Backend.setDoc('settings', 'docShare', dsShareData({ saEmail, saName: saName.slice(0, 120), ...more, repEmail: dsEmailsOk(rep).join(', ').slice(0, 500), clubEmail, share: fd.get('share') ? 'anyone' : 'off', sig }));
       toast('Saved');
     } catch (e) { formErr(form, friendlyError(e)); }
   },
@@ -15832,13 +15886,16 @@ function dsendStatus(d) {
 }
 
 /* ---------------- 2. the email ---------------- */
+// To: Student Affairs and the saved "More To"; Cc: the student representative(s), the saved "More Cc", then every
+// committee member. An address appears once, and never in Cc when it's already in To.
 function dsendTo() {
-  const s = S.data.docShare || {};
-  const to = dsEmailsOk([s.saEmail]);
-  const rep = dsEmailsOk(str(s.repEmail).split(/[,;\s]+/));
+  const s = S.data.docShare || {}, list = (v) => dsEmailsOk(str(v).split(/[,;\s]+/));
+  const sa = dsEmailsOk([s.saEmail]), toMore = list(s.toMore).filter(e => !sa.includes(e));
+  const to = [...sa, ...toMore];
+  const rep = list(s.repEmail), ccMore = list(s.ccMore).filter(e => !rep.includes(e) && !to.includes(e));
   const committee = dsEmailsOk(S.data.members.map(m => m.email || m.inviteEmail));
-  const cc = [...new Set([...rep, ...committee])].filter(e => !to.includes(e));
-  return { to, cc, rep: rep.length, committee: committee.length, greet: str(s.saName).trim() || 'Student Affairs' };
+  const cc = [...new Set([...rep, ...ccMore, ...committee])].filter(e => !to.includes(e));
+  return { to, cc, sa: sa.length, toMore: toMore.length, rep: rep.length, ccMore: ccMore.length, committee: committee.length, greet: str(s.saName).trim() || 'Student Affairs' };
 }
 const DSEND_WHAT = {
   proposal: (n) => `proposal for ${n}`,
@@ -15894,7 +15951,16 @@ const dsendWord = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${dsendB64(s
 function dsendMime(m) {
   const b = 'mpac-' + rid() + rid();
   const enc = (s) => dsendB64(s).replace(/.{1,76}/g, '$&\r\n');
-  const head = [`From: ${dsendWord(`${CLUB_SHORT} ${COLLEGE_NAME}`)} <${m.from}>`, `To: ${m.to.join(', ')}`, m.cc.length ? `Cc: ${m.cc.join(', ')}` : '',
+  // A long address list is folded onto continuation lines (a header line must stay under 998 characters).
+  const addrs = (name, list) => {
+    const lines = [name + ': '];
+    list.forEach((a, i) => {
+      const n = lines.length - 1;
+      if (i && lines[n].length + a.length + 2 > 76) { lines[n] += ','; lines.push(' ' + a); } else lines[n] += (i ? ', ' : '') + a;
+    });
+    return lines.join('\r\n');
+  };
+  const head = [`From: ${dsendWord(`${CLUB_SHORT} ${COLLEGE_NAME}`)} <${m.from}>`, addrs('To', m.to), m.cc.length ? addrs('Cc', m.cc) : '',
     `Subject: ${dsendWord(m.subject)}`, 'MIME-Version: 1.0', `Content-Type: multipart/alternative; boundary="${b}"`].filter(Boolean).join('\r\n');
   const part = (type, s) => `--${b}\r\nContent-Type: ${type}; charset="UTF-8"\r\nContent-Transfer-Encoding: base64\r\n\r\n${enc(s)}`;
   return `${head}\r\n\r\n${part('text/plain', m.text)}\r\n${part('text/html', m.html)}\r\n--${b}--\r\n`;
@@ -15991,8 +16057,8 @@ function openDsendPopup(d) {
     <div class="modal-body stack dsend-body" style="gap:12px">
       ${warn.map(w => `<div class="notice">${ic('info', 17)}<div>${w.includes('<b>') ? w : esc(w)}</div></div>`).join('')}
       ${club ? `<div class="small"><span class="muted">From</span> <b>${esc(club)}</b> <span class="muted">(the club email)</span></div>` : ''}
-      <div class="field"><label for="ds-to">To</label><input class="input" id="ds-to" value="${esc(m.to.join(', '))}" maxlength="2000"></div>
-      <div class="field"><label for="ds-cc">Cc</label><input class="input" id="ds-cc" value="${esc(m.cc.join(', '))}" maxlength="4000"><span class="help">The student representative${m.rep ? '' : ' (none saved yet)'} and the ${m.committee} committee members.</span></div>
+      <div class="field"><label for="ds-to">To</label><input class="input" id="ds-to" value="${esc(m.to.join(', '))}" maxlength="2000"><span class="help">Student Affairs${m.toMore ? ` and ${m.toMore} more from Club settings` : ''}. Add or remove addresses here for this email, separated by commas.</span></div>
+      <div class="field"><label for="ds-cc">Cc</label><input class="input" id="ds-cc" value="${esc(m.cc.join(', '))}" maxlength="4000"><span class="help">The student representative${m.rep ? '' : ' (none saved yet)'}${m.ccMore ? `, ${m.ccMore} more from Club settings` : ''} and the ${m.committee} committee members.</span></div>
       <div class="field"><label for="ds-subject">Subject</label><input class="input" id="ds-subject" value="${esc(m.subject)}" maxlength="180"></div>
       <div class="field"><label for="ds-msg">Message</label><textarea class="input" id="ds-msg" rows="11" maxlength="3000">${esc(m.body)}</textarea></div>
       <div class="field"><span class="label">Signature</span><div class="dsend-sig" data-dsend-sig>${dsendSigHtml(me)}</div>
@@ -16067,6 +16133,448 @@ Object.assign(FORMS, {
       catch (e) { formErr(form, friendlyError(e)); }
     });
   },
+});
+
+/* =====================================================================
+   E-SIGNATURES (module "docs"): each committee member and Advisor draws or uploads their signature once on the
+   Account page (signatures/{uid}: only that person reads it). When they sign off a document in the Hub, a copy goes on
+   their line of the printed letter / PDF (docSigs/{documentId}: read by the committee and the Advisors):
+     notice   — Signed by (the letter's signer), when it is issued
+     minutes  — Prepared by (at submit), Checked by (President/VP), Approved by (Advisor)
+     proposal — Confirmed by Advisor (Part D)
+     report   — Prepared by Secretary (at submit), Verified by President, Reviewed by Advisor (Part G)
+   A copy only counts on the line it was made for: it carries the line's sign-off time (lineAt), so after a return,
+   a withdrawal or a re-issue the old copy no longer prints, and the next sign-off puts a fresh one. Whoever owns a
+   line can also add, renew or remove their copy later from the document page (Signatures card).
+   Kept apart from documents/{id} so the documents list stays light: copies load only with the document page or PDF.
+   ===================================================================== */
+const ESIG_W = 600, ESIG_H = 200, ESIG_MAX = 58000;          // saved picture: at most 600 × 200 px, under ~42 KB
+const ESIG_PAD_W = 900, ESIG_PAD_H = 300, ESIG_PEN = 6;
+const ESIG_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/;
+const ESIG_KEYS = ['prepared', 'checked', 'approved'];
+const ESIG_LINES = { notice: ['prepared'], minutes: ['prepared', 'checked', 'approved'], proposal: ['approved'], report: ['prepared', 'checked', 'approved'] };
+const ESIG_LABEL = {
+  notice: { prepared: 'Signed by' },
+  minutes: { prepared: 'Prepared by', checked: 'Checked by', approved: 'Approved by' },
+  proposal: { approved: 'Confirmed by Advisor' },
+  report: { prepared: 'Prepared by Secretary', checked: 'Verified by President', approved: 'Reviewed by Advisor' },
+};
+const ESIG_INKS = [['#16161d', 'Black'], ['#1f2f86', 'Blue']];
+// The Account editor (kept out of S so a re-render doesn't lose the drawing).
+const ESIG = { mode: '', strokes: [], ink: ESIG_INKS[0][0], up: null, err: '', busy: false };
+
+HOOKS.data.mySig = null;
+HOOKS.data.docSigs = () => ({});
+let esigWatching = {};
+HOOKS.watch.push(({ wd, me }) => {
+  esigWatching = {};                                         // startWatchers() has just stopped the old listeners
+  Object.assign(ESIG, { mode: '', strokes: [], up: null, err: '', busy: false });   // a new sign-in starts clean
+  if (me.type !== 'crew') wd('mySig', 'signatures', me.uid, { quiet: true });
+});
+
+/* ---------------- whose line, and is it signed ---------------- */
+const esigUid = () => str((S.realMe || S.me || {}).uid);
+const esigOff = () => typeof OFFLINE_MODE !== 'undefined' && OFFLINE_MODE;
+function esigSaved() {
+  const s = S.data.mySig;
+  return s && ESIG_RE.test(str(s.img)) && s.img.length <= ESIG_MAX + 2000 ? s : null;
+}
+// Mirrors dsig_owner / dsig_open / dsig_time in the rules (37-esign.rules).
+function esigOwner(d, k) {
+  if (k === 'checked') return str(d.checkedBy);
+  if (k === 'approved') return str(d.approvedBy);
+  const s = (d.body || {}).signer;
+  if ((d.type === 'notice' || d.type === 'minutes') && s && typeof s === 'object' && !Array.isArray(s)) return str(s.uid);
+  return str(d.preparedBy);
+}
+function esigOpen(d, k) {
+  if (!d || !(ESIG_LINES[d.type] || []).includes(k)) return false;
+  if (k === 'prepared') return d.type === 'notice' ? d.status === 'issued' : ['submitted', 'checked', 'approved'].includes(d.status);
+  if (k === 'checked') return ['checked', 'approved'].includes(d.status) && !!d.checkedBy;
+  return d.status === 'approved' && !!d.approvedBy;
+}
+const esigTime = (d, k) => (k === 'prepared' ? d.preparedAt : k === 'checked' ? d.checkedAt : d.approvedAt);
+const esigStage = (d) => !!d && (d.type === 'notice' ? d.status === 'issued' : ['submitted', 'checked', 'approved'].includes(d.status));
+function esigWho(d, k) {
+  if (k === 'checked') return str(d.checkedByName) + (d.checkedByRole === 'Vice President' ? ' (Vice President)' : '');
+  if (k === 'approved') return str(d.approvedByName);
+  return d.type === 'notice' || d.type === 'minutes' ? str(docSigner(d).name) : str(d.preparedByName);
+}
+
+/* ---------------- the copies on a document (loaded with its page) ---------------- */
+// undefined while loading, null when there are none.
+function esigAll(id) {
+  if (!id || !S.me || isCrew()) return null;
+  if (!esigWatching[id]) {
+    esigWatching[id] = true;
+    const set = (v) => { S.data.docSigs = { ...(S.data.docSigs || {}), [id]: v || null }; scheduleRender(); };
+    watchers.push(Backend.watchDoc('docSigs', id, set, () => set(null)));
+  }
+  return (S.data.docSigs || {})[id];
+}
+// Before a preview or a PDF: make sure the copies are here.
+async function esigEnsure(id) {
+  if (!id || !S.me || isCrew() || esigOff()) return;
+  esigAll(id);
+  if ((S.data.docSigs || {})[id] !== undefined) return;
+  try { const v = await Backend.getDoc('docSigs', id); S.data.docSigs = { ...(S.data.docSigs || {}), [id]: v || null }; }
+  catch (_) { /* it prints without the pictures */ }
+}
+// The copy on line k, if it belongs to that line's owner and to this sign-off.
+function esigOn(d, k) {
+  if (!d || !d.id || esigOff() || !esigOpen(d, k)) return null;
+  const all = (S.data.docSigs || {})[d.id], e = all && all[k];
+  if (!e || typeof e !== 'object' || !ESIG_RE.test(str(e.img))) return null;
+  if (!e.by || e.by !== esigOwner(d, k) || e.lineAt !== esigTime(d, k)) return null;
+  return e;
+}
+// For the printed letter / PDF (8-docprint.js).
+function esigImg(d, k, cls = 'esig') {
+  const e = esigOn(d, k);
+  return e ? `<img class="${cls}" src="${e.img}" alt="">` : '';
+}
+
+/* ---------------- adding, renewing and removing a copy ---------------- */
+function esigEntry(d, k) {
+  const s = esigSaved(), me = S.realMe || S.me;
+  return s ? { img: s.img, by: me.uid, byName: str(me.name).slice(0, 120), at: now(), lineAt: esigTime(d, k) } : null;
+}
+async function esigPut(docId, k, entry) {
+  const cur = await Backend.getDoc('docSigs', docId);
+  if (entry && cur) await Backend.updateDoc('docSigs', docId, { [k]: entry, updatedAt: now() });
+  else if (entry) await Backend.setDoc('docSigs', docId, { [k]: entry, updatedAt: now() });
+  else if (cur) {
+    const data = { updatedAt: now() };
+    ESIG_KEYS.forEach(x => { if (x !== k && cur[x]) data[x] = cur[x]; });
+    await Backend.setDoc('docSigs', docId, data);
+  }
+}
+// After a sign-off (issue, submit, check, approve): put my signature on my line. Never fails the sign-off itself.
+async function esigSignOff(docId, k) {
+  if (esigOff() || S.viewAs || !esigSaved()) return 'none';
+  try {
+    const fresh = await Backend.getDoc('documents', docId);
+    if (!fresh) return 'skip';
+    const d = { ...fresh, id: docId };
+    if (!esigOpen(d, k) || esigOwner(d, k) !== esigUid()) return 'skip';
+    await esigPut(docId, k, esigEntry(d, k));
+    return 'added';
+  } catch (e) {
+    toast(`Signed off, but your signature wasn’t put on it (${friendlyError(e)}). Add it from the Signatures card on the document.`, true);
+    return 'error';
+  }
+}
+// One line for the confirm pop-ups: what happens to the signature.
+function esigNote(owner, k) {
+  if (esigOff() || S.viewAs) return '';
+  const me = esigUid();
+  if (owner && owner !== me) return k === 'prepared' ? 'The person who signs it can add their signature from the document page.' : '';
+  if (!owner) return '';
+  return esigSaved() ? 'Your signature (from your Account page) goes on your line.' : 'Your line will have no signature picture: draw yours once on your Account page and the Hub adds it from then on.';
+}
+// Who will own the "prepared" line once this draft is issued or submitted (docFreezeSigner in 7-docs.js).
+function esigPrepOwner(d) {
+  if (d.type === 'notice' || d.type === 'minutes') {
+    const s = ((S.doc && S.doc.id === d.id ? S.doc.draft.body : d.body) || {}).signer;
+    if (s && typeof s === 'object' && str(s.name).trim()) return str(s.uid);
+    const def = docDefaultSigner(d);
+    if (def.name) return str(def.uid);
+  }
+  return esigUid();
+}
+
+/* ---------------- drawing and uploading ---------------- */
+function esigStroke(g, strokes, ink, w) {
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = w;
+  strokes.forEach(s => {
+    if (!s.length) return;
+    if (s.length === 1) { g.beginPath(); g.arc(s[0][0], s[0][1], w / 2, 0, Math.PI * 2); g.fill(); return; }
+    g.beginPath(); g.moveTo(s[0][0], s[0][1]);
+    for (let i = 1; i < s.length - 1; i++) g.quadraticCurveTo(s[i][0], s[i][1], (s[i][0] + s[i + 1][0]) / 2, (s[i][1] + s[i + 1][1]) / 2);
+    const l = s[s.length - 1]; g.lineTo(l[0], l[1]); g.stroke();
+  });
+}
+// Crop to the ink (q: share of ink allowed outside, to drop stray specks on a photo), scale to fit 600 × 200, PNG.
+function esigTrim(src, o = {}) {
+  const W = src.width, H = src.height, p = src.getContext('2d').getImageData(0, 0, W, H).data;
+  const colN = new Uint32Array(W), rowN = new Uint32Array(H);
+  let n = 0;
+  for (let y = 0, i = 3; y < H; y++) for (let x = 0; x < W; x++, i += 4) if (p[i] > 24) { colN[x]++; rowN[y]++; n++; }
+  if (!n) return null;
+  const lim = n * (o.q || 0);
+  const span = (a) => {
+    let s = 0, lo = 0, hi = a.length - 1;
+    for (let i = 0; i < a.length; i++) { s += a[i]; if (s > lim) { lo = i; break; } }
+    s = 0; for (let i = a.length - 1; i >= 0; i--) { s += a[i]; if (s > lim) { hi = i; break; } }
+    return [lo, hi];
+  };
+  const pad = o.pad || 8, [x0a, x1a] = span(colN), [y0a, y1a] = span(rowN);
+  const x0 = Math.max(0, x0a - pad), y0 = Math.max(0, y0a - pad), x1 = Math.min(W - 1, x1a + pad), y1 = Math.min(H - 1, y1a + pad);
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+  let s = Math.min(1, ESIG_W / cw, ESIG_H / ch);
+  for (let tries = 0; tries < 8; tries++) {
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, Math.min(ESIG_W, Math.round(cw * s))); out.height = Math.max(1, Math.min(ESIG_H, Math.round(ch * s)));
+    const g = out.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(src, x0, y0, cw, ch, 0, 0, out.width, out.height);
+    const img = out.toDataURL('image/png');
+    if (img.length <= ESIG_MAX && ESIG_RE.test(img)) return { img, w: out.width, h: out.height };
+    s *= 0.8;
+  }
+  return null;
+}
+function esigFromStrokes(strokes, ink) {
+  const c = document.createElement('canvas'); c.width = ESIG_PAD_W; c.height = ESIG_PAD_H;
+  esigStroke(c.getContext('2d'), strokes, ink, ESIG_PEN);
+  return esigTrim(c, { pad: 6 });
+}
+async function esigDecode(file) {
+  if (typeof createImageBitmap === 'function') { try { return await createImageBitmap(file); } catch (_) { /* try an <img> */ } }
+  const url = URL.createObjectURL(file);
+  try {
+    return await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('decode')); im.src = url; });
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+// A photo or scan of a signature on paper: the paper (lit unevenly, with shadows) becomes see-through, the ink stays.
+function esigClean(p, W, H) {
+  const B = Math.max(12, Math.round(Math.max(W, H) / 40)), gw = Math.ceil(W / B), gh = Math.ceil(H / B);
+  const L = new Float32Array(W * H), top = new Float32Array(gw * gh);
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+    const j = i * 4, l = 0.299 * p[j] + 0.587 * p[j + 1] + 0.114 * p[j + 2];
+    L[i] = l; const b = ((y / B) | 0) * gw + ((x / B) | 0); if (l > top[b]) top[b] = l;
+  }
+  const bg = new Float32Array(gw * gh);                      // the paper's brightness near each block (3 × 3 max)
+  for (let by = 0; by < gh; by++) for (let bx = 0; bx < gw; bx++) {
+    let m = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const yy = by + dy, xx = bx + dx; if (yy >= 0 && yy < gh && xx >= 0 && xx < gw && top[yy * gw + xx] > m) m = top[yy * gw + xx];
+    }
+    bg[by * gw + bx] = m;
+  }
+  for (let y = 0, i = 0; y < H; y++) {
+    const fy = Math.min(gh - 1, Math.max(0, (y + 0.5) / B - 0.5)), y0 = Math.floor(fy), y1 = Math.min(gh - 1, y0 + 1), ty = fy - y0;
+    for (let x = 0; x < W; x++, i++) {
+      const fx = Math.min(gw - 1, Math.max(0, (x + 0.5) / B - 0.5)), x0 = Math.floor(fx), x1 = Math.min(gw - 1, x0 + 1), tx = fx - x0;
+      const a = bg[y0 * gw + x0] * (1 - tx) + bg[y0 * gw + x1] * tx, b = bg[y1 * gw + x0] * (1 - tx) + bg[y1 * gw + x1] * tx;
+      const paper = Math.max(40, a * (1 - ty) + b * ty), r = L[i] / paper, j = i * 4;
+      const alpha = r >= 0.8 ? 0 : r <= 0.5 ? 255 : Math.round((0.8 - r) / 0.3 * 255);
+      for (let c = 0; c < 3; c++) p[j + c] = Math.round(255 * Math.pow(Math.min(1, p[j + c] / paper), 1.6));
+      p[j + 3] = alpha;
+    }
+  }
+}
+async function esigFromFile(file) {
+  if (!file) throw new Error('Choose a picture first.');
+  if (file.size > 15e6) throw new Error('That picture is too big. Use one under 15 MB.');
+  let bmp;
+  try { bmp = await esigDecode(file); } catch (_) { throw new Error('That picture couldn’t be opened. Save it as JPG or PNG first (an iPhone HEIC photo won’t open).'); }
+  const sc = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+  const W = Math.max(1, Math.round(bmp.width * sc)), H = Math.max(1, Math.round(bmp.height * sc));
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, W, H);
+  if (bmp.close) try { bmp.close(); } catch (_) { /* fine */ }
+  const im = g.getImageData(0, 0, W, H), p = im.data;
+  let clear = 0; for (let i = 3; i < p.length; i += 4) if (p[i] < 250) clear++;
+  if (clear < W * H * 0.05) esigClean(p, W, H);              // a see-through PNG is used as it is
+  let ink = 0; for (let i = 3; i < p.length; i += 4) if (p[i] > 128) ink++;
+  if (ink < Math.max(60, W * H * 0.0008)) throw new Error('No signature found in that picture. Sign in dark ink on plain white paper and take the photo close up.');
+  if (ink > W * H * 0.3) throw new Error('Too much of that picture is dark. Crop it to just the signature on white paper, or draw it instead.');
+  g.putImageData(im, 0, 0);
+  const r = esigTrim(c, { q: 0.004, pad: 10 });
+  if (!r) throw new Error('That signature has too much detail to save. Crop the picture closer, or draw it instead.');
+  return r;
+}
+// The drawing pad: strokes live in ESIG.strokes (pad coordinates), so a re-render redraws them.
+function esigPaint(c) {
+  const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+  esigStroke(g, ESIG.strokes, ESIG.ink, ESIG_PEN);
+}
+function esigPadState() {
+  const has = ESIG.strokes.some(s => s.length);
+  document.querySelectorAll('[data-esig-needs]').forEach(b => { b.disabled = !has || ESIG.busy; });
+  const hint = document.querySelector('[data-esig-hint]'); if (hint) hint.hidden = has;
+}
+function esigBindPad(c) {
+  c._esig = true;
+  esigPaint(c); esigPadState();
+  let cur = null;
+  const pt = (e) => { const r = c.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * ESIG_PAD_W * 10) / 10, Math.round((e.clientY - r.top) / r.height * ESIG_PAD_H * 10) / 10]; };
+  const total = () => ESIG.strokes.reduce((n, s) => n + s.length, 0);
+  c.addEventListener('pointerdown', (e) => {
+    if (e.button > 0 || total() > 20000) return;
+    e.preventDefault();
+    try { c.setPointerCapture(e.pointerId); } catch (_) { /* fine */ }
+    cur = [pt(e)]; ESIG.strokes.push(cur); esigPaint(c); esigPadState();
+  });
+  c.addEventListener('pointermove', (e) => {
+    if (!cur) return;
+    e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    (evs.length ? evs : [e]).forEach(x => cur.push(pt(x)));
+    esigPaint(c);
+  });
+  const end = () => { cur = null; };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => c.addEventListener(t, end));
+}
+HOOKS.afterRender.push(() => { const c = document.querySelector('canvas[data-esig-pad]'); if (c && !c._esig) esigBindPad(c); });
+
+/* ---------------- Account: your signature ---------------- */
+function esigAccountCard() {
+  if (!S.me || S.viewAs || isCrew() || esigOff()) return '';
+  const s = esigSaved(), loading = !S.loaded.mySig;
+  const mode = ESIG.mode || (!s && !loading ? 'draw' : '');
+  const seg = (m, icon, label) => `<button type="button" class="btn btn-sm ${mode === m ? 'btn-primary' : 'btn-ghost'}" data-act="esig-mode" data-mode="${m}" aria-pressed="${mode === m}">${ic(icon, 14)} ${label}</button>`;
+  let editor = '';
+  if (mode === 'draw') editor = `<div class="esig-pad-wrap"><canvas class="esig-pad" data-esig-pad width="${ESIG_PAD_W}" height="${ESIG_PAD_H}" role="img" aria-label="Signature pad: sign with your finger, a pen or the mouse"></canvas><span class="esig-x" aria-hidden="true">×</span><span class="esig-hint" data-esig-hint>Sign here</span></div>
+      <div class="row row-wrap esig-tools"><span class="small muted">Ink</span>${ESIG_INKS.map(([c, n]) => `<button type="button" class="esig-ink ${ESIG.ink === c ? 'on' : ''}" data-act="esig-ink" data-ink="${c}" aria-pressed="${ESIG.ink === c}" title="${n}"><span style="background:${c}"></span>${n}</button>`).join('')}
+        <span class="esig-sp"></span><button type="button" class="btn btn-ghost btn-sm" data-act="esig-clear" data-esig-needs>${ic('undo', 14)} Clear</button>
+        ${s ? '<button type="button" class="btn btn-ghost btn-sm" data-act="esig-cancel">Cancel</button>' : ''}
+        <button type="button" class="btn btn-primary btn-sm" data-act="esig-save" data-esig-needs>${ic('check', 14)} Save signature</button></div>`;
+  else if (mode === 'upload') editor = `<p class="small muted" style="margin:0">A photo or scan of your signature in dark ink on plain white paper. The Hub takes away the paper and trims it; check it below before saving.</p>
+      <div class="row row-wrap" style="gap:8px"><label class="btn btn-ghost btn-sm esig-file">${ic('upload', 14)} ${ESIG.up ? 'Choose another picture' : 'Choose a picture'}<input type="file" accept="image/*" data-change="esig-file" hidden></label>
+        ${s ? '<button type="button" class="btn btn-ghost btn-sm" data-act="esig-cancel">Cancel</button>' : ''}</div>
+      ${ESIG.err ? `<div class="form-error">${esc(ESIG.err)}</div>` : ''}
+      ${ESIG.up ? `<div class="esig-paper"><img class="esig-saved" src="${ESIG.up.img}" alt="Your signature from the picture"></div>
+        <div class="row row-wrap" style="gap:8px"><button type="button" class="btn btn-primary btn-sm" data-act="esig-save" data-src="up">${ic('check', 14)} Save signature</button><span class="small muted">Shown on paper as it will print.</span></div>` : ''}`;
+  const saved = s && !mode ? `<div class="esig-paper"><img class="esig-saved" src="${s.img}" alt="Your saved signature"></div>
+      <div class="row row-wrap" style="gap:8px"><button type="button" class="btn btn-ghost btn-sm" data-act="esig-mode" data-mode="draw">${ic('pen', 14)} Draw a new one</button><button type="button" class="btn btn-ghost btn-sm" data-act="esig-mode" data-mode="upload">${ic('upload', 14)} Upload a photo</button><button type="button" class="btn btn-ghost btn-sm" data-act="esig-delete">${ic('trash', 14)} Remove</button><span class="small muted">Saved ${esc(fmtStamp(s.updatedAt))}</span></div>` : '';
+  return `<div class="card esig-card" data-esig-account><div class="card-head"><div><h3>Your signature</h3><div class="sub">Put on documents when you sign them off in the Hub</div></div></div>
+    <div class="card-body stack" style="gap:12px">
+      ${loading && !s ? '<p class="small muted">Loading…</p>' : saved}
+      ${mode ? `<div class="row row-wrap" style="gap:8px" role="group" aria-label="How to add your signature">${seg('draw', 'pen', 'Draw')}${seg('upload', 'image', 'Upload a photo')}</div>${editor}` : ''}
+      <p class="small muted" style="margin:0">It goes on your line when you sign off: the Secretary (or the letter’s signer) when a notice is issued or a document is submitted, the President or Vice President when checking or verifying, the Advisor when approving. Only you can see your saved signature; the copy on a document is seen by the committee and the Advisors, like the document itself.</p>
+    </div></div>`;
+}
+HOOKS.accountCards.unshift(esigAccountCard);
+
+/* ---------------- the Signatures card on a document ---------------- */
+function esigDocCard(d) {
+  const lines = ESIG_LINES[d.type] || [];
+  if (!lines.length || !esigStage(d) || esigOff() || isCrew()) return '';
+  const all = esigAll(d.id), me = esigUid(), have = esigSaved();
+  let latestAt = 0;
+  const rows = lines.map(k => {
+    const open = esigOpen(d, k), owner = open ? esigOwner(d, k) : '', e = open ? esigOn(d, k) : null, who = open ? esigWho(d, k) : '';
+    if (e) latestAt = Math.max(latestAt, num(e.at));
+    const mine = open && owner && owner === me && !S.viewAs;
+    const state = !open ? '<span class="muted small">Not signed off yet</span>'
+      : e ? `<span class="esig-thumb"><img src="${e.img}" alt="Signature of ${esc(who)}"></span>`
+      : all === undefined ? '<span class="muted small">Loading…</span>'
+      : `<span class="muted small">${owner ? 'No signature yet' : 'Sign the printed copy by hand'}</span>`;
+    const b = (act, label, cls = 'btn-ghost', icon = '') => `<button type="button" class="btn ${cls} btn-sm" data-act="${act}" data-id="${esc(d.id)}" data-k="${k}">${icon ? ic(icon, 14) + ' ' : ''}${label}</button>`;
+    let acts = '';
+    if (mine && all !== undefined) {
+      if (!e) acts = have ? b('esig-add', 'Add my signature', 'btn-primary', 'pen') : `<button type="button" class="btn btn-ghost btn-sm" data-act="nav" data-view="account">${ic('pen', 14)} Set up my signature</button>`;
+      else acts = (have && have.img !== e.img ? b('esig-add', 'Use my new signature') : '') + b('esig-remove', 'Remove');
+    }
+    return `<div class="li esig-row" data-esig-line="${k}"><div class="li-main"><div class="li-title">${esc(ESIG_LABEL[d.type][k])}</div><div class="li-sub">${open ? esc(who || '(Name)') : '—'}${e ? ` · added ${esc(fmtStamp(e.at))}` : ''}</div></div>
+      <div class="esig-state">${state}</div>${acts ? `<div class="li-side esig-acts">${acts}</div>` : ''}</div>`;
+  }).join('');
+  const files = typeof dsFiles === 'function' ? dsFiles(d) : [], last = files.slice(-1)[0];
+  const stale = last && latestAt && num(last.at) < latestAt
+    ? `<div class="notice info" style="margin-top:10px">${ic('info', 17)}<div>A signature was added after the last copy was saved. ${typeof dsCanManage === 'function' && dsCanManage(d) ? 'Save the PDF again (Finished copy) so the copy people get has it.' : 'The Secretary can save the PDF again so the copy people get has it.'}</div></div>` : '';
+  return `<section class="card esig-doc" data-esig-doc="${esc(d.id)}"><div class="card-head"><div><h3>Signatures</h3><div class="sub">Each person draws theirs once on their Account page; it goes on their line when they sign off</div></div></div>
+    <div class="card-body"><div class="list esig-list">${rows}</div>${stale}</div></section>`;
+}
+const _esigDocPage = renderDocPage;
+renderDocPage = function () {
+  const h = _esigDocPage.apply(this, arguments);
+  const d = docById(S.docId);
+  if (!d || !S.me || isCrew()) return h;
+  const card = esigDocCard(d);
+  if (!card) return h;
+  return h.includes('<section class="card ds-card"') ? h.replace('<section class="card ds-card"', card + '<section class="card ds-card"') : h.replace('<div class="stack doc-form">', card + '<div class="stack doc-form">');
+};
+
+/* ---------------- actions ---------------- */
+Object.assign(ACTS, {
+  'esig-mode'(dd) { ESIG.mode = dd.mode === 'upload' ? 'upload' : 'draw'; ESIG.err = ''; render(); },
+  'esig-ink'(dd) { if (ESIG_INKS.some(([c]) => c === dd.ink)) { ESIG.ink = dd.ink; render(); } },
+  'esig-clear'() { ESIG.strokes = []; const c = document.querySelector('canvas[data-esig-pad]'); if (c) esigPaint(c); esigPadState(); },
+  'esig-cancel'() { Object.assign(ESIG, { mode: '', strokes: [], up: null, err: '' }); render(); },
+  async 'esig-save'(dd, el) {
+    if (S.viewAs) return toast(friendlyError({ code: 'preview' }), true);
+    let r = null;
+    if (dd.src === 'up') r = ESIG.up;
+    else {
+      const pts = ESIG.strokes.reduce((n, s) => n + s.length, 0);
+      if (pts < 6) return toast('Draw your signature in the box first.', true);
+      r = esigFromStrokes(ESIG.strokes, ESIG.ink);
+    }
+    if (!r) return toast('That signature couldn’t be saved. Clear it and draw it again.', true);
+    ESIG.busy = true;
+    await withBusy(el, async () => {
+      try {
+        await Backend.setDoc('signatures', esigUid(), { img: r.img, w: r.w, h: r.h, updatedAt: now() });
+        Object.assign(ESIG, { mode: '', strokes: [], up: null, err: '' });
+        toast('Signature saved. It goes on your line when you sign off a document.'); render();
+      } catch (e) { toast(friendlyError(e), true); }
+    });
+    ESIG.busy = false;
+  },
+  async 'esig-delete'() {
+    if (S.viewAs) return;
+    if (!(await confirmDialog({ title: 'Remove your saved signature?', body: 'Documents you already signed keep their copy (you can remove it on each document’s page). New sign-offs won’t have a signature picture until you add one again.', confirm: 'Remove', danger: true }))) return;
+    try { await Backend.deleteDoc('signatures', esigUid()); Object.assign(ESIG, { mode: '', strokes: [], up: null, err: '' }); toast('Signature removed'); render(); }
+    catch (e) { toast(friendlyError(e), true); }
+  },
+  async 'esig-add'(dd, el) {
+    const d = docById(dd.id), k = dd.k;
+    if (!d || !ESIG_KEYS.includes(k) || S.viewAs) return;
+    if (!esigSaved()) return toast('Add your signature on your Account page first.', true);
+    if (!esigOpen(d, k) || esigOwner(d, k) !== esigUid()) return toast('That line isn’t yours to sign.', true);
+    await withBusy(el, async () => {
+      try {
+        await esigPut(d.id, k, esigEntry(d, k));
+        const saved = typeof dsFiles === 'function' && dsFiles(d).length;
+        toast(saved ? 'Your signature is on it. Save the PDF again so the copy people get has it.' : 'Your signature is on the document.');
+      } catch (e) { toast(friendlyError(e), true); }
+    });
+  },
+  async 'esig-remove'(dd) {
+    const d = docById(dd.id), k = dd.k;
+    if (!d || !ESIG_KEYS.includes(k) || S.viewAs) return;
+    if (!(await confirmDialog({ title: 'Remove your signature from this document?', body: 'Your name stays on the line; only the signature picture is taken off. You can add it again later.', confirm: 'Remove', danger: true }))) return;
+    try { await esigPut(d.id, k, null); toast('Signature removed from the document'); } catch (e) { toast(friendlyError(e), true); }
+  },
+});
+Object.assign(CHANGES, {
+  async 'esig-file'(el) {
+    const f = el.files && el.files[0]; el.value = '';
+    if (!f) return;
+    ESIG.err = ''; ESIG.up = null; render();
+    try { ESIG.up = await esigFromFile(f); } catch (e) { ESIG.err = (e && e.message) || 'That picture couldn’t be used.'; }
+    render();
+  },
+});
+
+/* ---------------- demo data: made-up scribbles, not anyone's signature ---------------- */
+function esigDemoImg(seed, ink) {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const rnd = () => ((h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const c = document.createElement('canvas'); c.width = ESIG_PAD_W; c.height = ESIG_PAD_H;
+  const pts = []; let x = 70; const base = 190, n = 6 + Math.floor(rnd() * 4);
+  for (let i = 0; i < n; i++) {
+    const w = 55 + rnd() * 45, tall = (i === 0 ? 120 : 40 + rnd() * 70);
+    for (let t = 0; t <= 1.001; t += 0.05) pts.push([x + t * w + Math.sin(t * Math.PI * 2) * w * 0.28, base - Math.sin(t * Math.PI) * tall + Math.cos(t * Math.PI * 2) * 6]);
+    x += w * 0.8;
+  }
+  const tail = []; for (let t = 0; t <= 1.001; t += 0.05) tail.push([90 + t * (x - 70), 236 - Math.sin(t * Math.PI) * 14 - t * 22]);
+  esigStroke(c.getContext('2d'), [pts, tail], ink, ESIG_PEN);
+  return esigTrim(c, { pad: 6 });
+}
+HOOKS.seed.push((ctx) => {
+  if (typeof document === 'undefined') return;
+  const people = Object.fromEntries([...ctx.people, ...ctx.admins].map(p => [p.uid, p.name]));
+  const mk = (uid, ink) => { const r = esigDemoImg('demo-scribble-' + uid, ink); if (r) ctx.put('signatures', uid, { ...r, updatedAt: ctx.t - 50 * ctx.D }); return r; };
+  const sigs = { 'demo-sec': mk('demo-sec', ESIG_INKS[1][0]), 'demo-pres': mk('demo-pres', ESIG_INKS[0][0]), 'demo-adv1': mk('demo-adv1', ESIG_INKS[1][0]) };
+  const d = ctx.get('documents', 'doc-m1');
+  if (!d) return;
+  const line = (uid, at) => (sigs[uid] ? { img: sigs[uid].img, by: uid, byName: people[uid], at, lineAt: at } : null);
+  const data = { prepared: line(d.preparedBy, d.preparedAt), checked: line(d.checkedBy, d.checkedAt), approved: line(d.approvedBy, d.approvedAt), updatedAt: d.approvedAt };
+  ESIG_KEYS.forEach(k => { if (!data[k]) delete data[k]; });
+  ctx.put('docSigs', 'doc-m1', data);
 });
 
 /* =====================================================================
