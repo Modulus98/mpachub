@@ -1508,7 +1508,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '12 Nov 2026 · 3';
+const HUB_VERSION = '13 Nov 2026 · 1';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -3521,6 +3521,12 @@ function editNotice(d) {
    they're one of its writers), else the current Secretary (else the meeting's first writer). Issuing a notice or submitting minutes fixes it on the document, so the
    record keeps who signed even after the committee changes. Older documents without it show who issued them. */
 function docDefaultSigner(d) {
+  // An AGM's / EGM's minutes: the person chosen in its record's Sign-off (l-agm.js), if any.
+  const am = d && d.type === 'minutes' && typeof agmMinutesMeeting === 'function' ? agmMinutesMeeting(d) : null;
+  const rs = am && typeof agmSignerOf === 'function' ? agmSignerOf(agmRecord(am)) : null;
+  return rs || docBaseSigner(d);
+}
+function docBaseSigner(d) {
   const sec = holdersOf('Secretary')[0], secretary = { uid: sec ? sec.id : '', name: sec ? sec.name : '', role: 'Secretary' };
   const m = d && d.linkId && (d.type === 'notice' || d.type === 'minutes') ? meetingById(d.linkId) : null;
   if (!m) return secretary;
@@ -3557,7 +3563,7 @@ function signerCard(d, b, ed) {
           <option value=""${sel === '' ? ' selected' : ''}>Automatic: ${esc(def.name || 'the Secretary')} (${esc(def.role)})</option>
           ${members.map(m => `<option value="${esc(m.id)}"${sel === m.id ? ' selected' : ''}>${esc(m.name)} (${esc(m.role)})</option>`).join('')}
           <option value="other"${sel === 'other' ? ' selected' : ''}>Someone else…</option></select>
-        <span class="help">Printed ${minutes ? 'under “Prepared by”' : 'under “Best regards,”'}. Automatic is ${d.linkId ? 'the meeting’s writer or ' : ''}the current Secretary; ${minutes ? 'submitting' : 'issuing'} fixes it on the document.</span></div>
+        <span class="help">Printed ${minutes ? 'under “Prepared by”' : 'under “Best regards,”'}. Automatic is ${typeof agmSignerChosen === 'function' && agmSignerChosen(d) ? `the one chosen in the ${esc(agmLabel(agmMinutesMeeting(d)))} record’s Sign-off` : `${d.linkId ? 'the meeting’s writer or ' : ''}the current Secretary`}; ${minutes ? 'submitting' : 'issuing'} fixes it on the document.</span></div>
       ${cur && sel === 'other' ? fIn('body.signer.name', 'Name', cur.name, { half: true, max: 80, req: true, rerender: true, ph: 'Full name' }) : ''}
       ${cur ? fIn('body.signer.role', 'Position', cur.role, { half: true, max: 60, rerender: true, ph: 'e.g. Secretary' }) : ''}
     </div>${line}`, { sub: 'Exactly as it prints' });
@@ -12470,6 +12476,17 @@ function agmAbsParse(text) {
   });
 }
 const agmAbsLine = (a) => `${str(a.name).trim()}${str(a.reason).trim() ? ' (' + str(a.reason).trim() + ')' : ''}`;
+// Sign-off: who prepared the minutes, chosen in the record like a meeting's minutes (7-docs.js signerCard).
+// { uid ('' for someone not in the Hub), name, role }; none = automatic (the minutes' writer or the Secretary).
+function agmSignerOf(r) {
+  const s = r && r.signer;
+  return s && typeof s === 'object' && str(s.name).trim() ? { uid: str(s.uid), name: str(s.name).trim(), role: str(s.role).trim() || 'Secretary' } : null;
+}
+// An AGM's minutes whose Prepared by comes from the record (the minutes don't name their own).
+function agmSignerChosen(d) {
+  const m = agmMinutesMeeting(d), b = (S.doc && d && S.doc.id === d.id ? S.doc.draft.body : d && d.body) || {};
+  return !!m && !(b.signer && typeof b.signer === 'object') && !!agmSignerOf(agmRecord(m));
+}
 const agmIs = (m) => !!m && AGM_TYPES.includes(m.meetingType);
 const agmLabel = (m) => (m && m.meetingType === 'egm' ? 'EGM' : 'AGM');
 HOOKS.data.agm = () => ({});
@@ -12566,7 +12583,7 @@ function agmCard(m, o = {}) {
       ${it.election && els.length ? `<div class="list agm-list">${agmElectRows(els)}</div>` : ''}
       ${!str(it.notes).trim() && !it.motions.length && !(it.election && els.length) ? '<div class="small muted">Nothing recorded</div>' : ''}</li>`).join('')}</ol></div>` : '';
   return `<div class="card agm-card">${head(`<button class="btn btn-ghost btn-sm" data-act="agm-pdf" data-id="${esc(m.id)}">${ic('printer', 14)} PDF</button>`)}
-    <div class="card-body stack" style="gap:16px">${o.inMinutes ? '' : agmNextStepsHtml(m)}${agmMinutesNote(m, o)}
+    <div class="card-body stack" style="gap:16px">${o.inMinutes ? '' : agmNextStepsHtml(m)}${agmMinutesNote(m, o)}${o.inMinutes ? '' : (() => { const sg = agmPrepSigner(m, r); return `<p class="small muted agm-prep" style="margin:0">Prepared by: ${esc(sg.name || '(Name)')} (${esc(sg.role)})${agmCanEdit(m) && !agmLocked(m) && !(agmMinutesOf(m) && (agmMinutesOf(m).body || {}).signer) ? '. To change it: Edit, then Sign-off.' : ''}</p>`; })()}
       <div><div class="agm-stats">${stat(r.registered, 'registered')}${stat(r.attended, 'attended')}${stat(r.activeMembers, 'active members')}${stat(q.need, 'needed for quorum')}</div>
         <div class="notice ${q.ok === false ? '' : 'info'}" style="margin-top:10px">${ic(q.ok === false ? 'alert' : q.ok ? 'check' : 'info', 17)}<div>${q.ok === false ? '<b>No quorum.</b> ' : q.ok ? '<b>Quorum met.</b> ' : ''}${esc(q.text)}${q.ok === false && q.next ? ` ${esc(q.next)}` : ''}</div></div>
         ${agmCountCheck(r)}
@@ -12608,7 +12625,7 @@ function agmDraftFrom(m, r) {
   const electionAt = x && 'electionAgenda' in x ? at(x.electionAgenda) : items.findIndex(it => agmIsElection(it.agenda));
   return { mid: m.id, createdAt: x ? x.createdAt : null, registered: s(x && x.registered), attended: s(x && x.attended), activeMembers: s(x && x.activeMembers),
     attendeesText: x ? arr(x.attendees).join('\n') : '', absenteesText: x ? arr(x.absentees).map(a => `${str(a.name)}${str(a.reason).trim() ? ' - ' + str(a.reason) : ''}`).join('\n') : '',
-    notes: x ? str(x.notes) : '', pasteText: '',
+    notes: x ? str(x.notes) : '', pasteText: '', signer: x && agmSignerOf(x) ? { ...agmSignerOf(x), uid: str(x.signer.uid) } : null,
     items, electionAt,
     motions: x ? arr(x.motions).map(o => ({ title: str(o.title), for: s(o.for), against: s(o.against), abstain: s(o.abstain), result: o.manual ? str(o.result) : '', at: at(o.agenda) })) : [],
     election };
@@ -12689,11 +12706,45 @@ function agmForm(focusId) {
         ${addMotion(-1)}
         <p class="small muted" style="margin-top:6px">Votes by ballot or show of hands, from eligible members present; no proxies (Art. 9.1.1, 9.2.4). A motion passes when more members vote for it than against; on equal votes the chair has a casting vote (Art. 9.2.3), so set the result by hand.</p></section>
       <section><h4 class="agm-h">Notes</h4><div class="field"><label for="agm_notes" class="sr">Notes</label><textarea class="input" id="agm_notes" data-agmbind="notes" rows="3" maxlength="3000" placeholder="e.g. Auditor appointed, items raised under Any others">${esc(D.notes)}</textarea></div></section>
+      <section data-agm-sign><h4 class="agm-h">Sign-off</h4>${agmSignHtml(m, D)}</section>
       <div class="form-error" data-err hidden></div>
     </div>
     <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save record</button></div></form>`, { wide: true, noFocus: !!focusId, onClose: () => { S.agmDraft = null; } });
   if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
 }
+// The record form's Sign-off: who prepared the minutes (printed under "Prepared by"), as on a meeting's minutes.
+const agmSignLine = (s) => `<p class="doc-signer-line" id="agm-sign-line" style="margin:10px 0 0">${esc(str(s.name).trim() || '(Name)')}<br><span class="muted small">(${esc(str(s.role).trim() || 'Secretary')} of ${esc(CLUB_FULL)})</span></p>`;
+function agmSignHtml(m, D) {
+  const mn = agmMinutesOf(m), fixed = !!mn && AGM_FIXED.includes(mn.status);
+  const mb = mn ? ((S.doc && S.doc.id === mn.id ? S.doc.draft.body : mn.body) || {}) : {};
+  const after = `<p class="small muted" style="margin:8px 0 0">Checked by and Approved by are the President (or the VP) and the Advisor who check and approve the ${agmLabel(m)} minutes in the Hub, as for any meeting; e-signatures go on each line then.</p>`;
+  if (fixed || (mb.signer && typeof mb.signer === 'object')) {
+    const sg = docSigner(mn, mb);
+    return `<p class="small" style="margin:0;color:var(--ink-2)">Prepared by ${fixed ? `is fixed with the ${agmLabel(m)} minutes` : `is chosen on the ${agmLabel(m)} minutes page; change it there`}:</p>${agmSignLine(sg)}${after}`;
+  }
+  const base = docBaseSigner({ type: 'minutes', linkId: m.id });
+  const members = S.data.members.slice().sort((x, y) => str(x.name).localeCompare(str(y.name)));
+  const cur = D.signer, sel = cur ? (cur.uid && members.some(x => x.id === cur.uid) ? cur.uid : 'other') : '';
+  return `<div class="form-grid">
+      <div class="field full"><label for="agm_signer">Prepared by</label>
+        <select class="input" id="agm_signer" data-agmsigner>
+          <option value=""${sel === '' ? ' selected' : ''}>Automatic: ${esc(base.name || 'the Secretary')} (${esc(base.role)})</option>
+          ${members.map(x => `<option value="${esc(x.id)}"${sel === x.id ? ' selected' : ''}>${esc(x.name)} (${esc(x.role)})</option>`).join('')}
+          <option value="other"${sel === 'other' ? ' selected' : ''}>Someone else…</option></select>
+        <span class="help">Who prepared the minutes: printed under “Prepared by” in the ${agmLabel(m)} minutes and the ${agmLabel(m)} PDF. Automatic is the minutes’ writer or the current Secretary.</span></div>
+      ${cur && sel === 'other' ? `<div class="field"><label for="agm_signer_name">Name</label><input class="input" id="agm_signer_name" data-agmbind="signer.name" value="${esc(cur.name)}" maxlength="80" placeholder="Full name"></div>` : ''}
+      ${cur ? `<div class="field"><label for="agm_signer_role">Position</label><input class="input" id="agm_signer_role" data-agmbind="signer.role" value="${esc(cur.role)}" maxlength="60" placeholder="e.g. Secretary"></div>` : ''}
+    </div>${agmSignLine(cur || base)}${after}`;
+}
+document.addEventListener('change', (e) => {
+  const el = e.target && e.target.closest ? e.target.closest('[data-agmsigner]') : null;
+  const D = S.agmDraft; if (!el || !D) return;
+  const v = el.value, prev = D.signer;
+  if (!v) D.signer = null;
+  else if (v === 'other') D.signer = { uid: '', name: prev && !prev.uid ? str(prev.name) : '', role: str(prev && prev.role) || 'Secretary' };
+  else { const x = S.data.members.find(y => y.id === v); if (x) D.signer = { uid: x.id, name: str(x.name), role: str(x.role) || 'Secretary' }; }
+  agmForm(v === 'other' ? 'agm_signer_name' : 'agm_signer');
+});
 // Where the agenda in the editor came from.
 function agmItemsSourceNote(m, D) {
   const src = agmAgendaSrc(m), same = src.length === D.items.length && src.every((a, k) => agmKey(a) === agmKey(D.items[k].agenda));
@@ -12709,6 +12760,7 @@ function agmLive(e) {
   if (path === 'electionAt') { if (e.type === 'change') { S.agmDraft.electionAt = Number(el.value); agmForm('agm_electionAt'); } return; }
   setPath(S.agmDraft, path, el.value);
   const D = S.agmDraft, m = meetingById(D.mid); if (!m) return;
+  if (/^signer\./.test(path)) { const ln = $('#agm-sign-line'); if (ln && D.signer) ln.outerHTML = agmSignLine(D.signer); return; }
   const q = $('#agm-q'); if (q) q.innerHTML = agmQuorumHtml(m, D);
   let x;
   if ((x = /^motions\.(\d+)\./.exec(path))) { const o = D.motions[Number(x[1])], opt = document.querySelector(`[data-agm-auto="${x[1]}"]`); if (o && opt) opt.textContent = 'Auto: ' + AGM_RESULT[agmAutoResult(o)][0]; }
@@ -12738,6 +12790,14 @@ function agmClean(D, m, old) {
   if (abs.some(a => /@|\d{5,}/.test(a.name + ' ' + a.reason))) return { err: 'Absent with apologies: names and reasons only, no emails, phone numbers or student IDs.', focus: 'agm_absenteesText' };
   if (abs.some(a => !a.name)) return { err: 'Absent with apologies: start each line with the name.', focus: 'agm_absenteesText' };
   out.absentees = abs.map(a => ({ name: a.name.slice(0, 80), reason: a.reason.slice(0, 200) }));
+  // Sign-off: kept only when chosen (else the minutes' writer or the Secretary, worked out when printed).
+  const mn = agmMinutesOf(m);
+  if (D.signer && !(mn && (AGM_FIXED.includes(mn.status) || (mn.body && mn.body.signer && typeof mn.body.signer === 'object')))) {
+    const name = str(D.signer.name).replace(/\s+/g, ' ').trim(), role = str(D.signer.role).replace(/\s+/g, ' ').trim();
+    if (!name) return { err: 'Prepared by: type the name, or choose Automatic.', focus: 'agm_signer_name' };
+    if (/@|\d{5,}/.test(name + ' ' + role)) return { err: 'Prepared by: a name and position only, no emails or numbers.', focus: D.signer.uid ? 'agm_signer_role' : 'agm_signer_name' };
+    out.signer = { uid: str(D.signer.uid).slice(0, 128), name: name.slice(0, 80), role: (role || 'Secretary').slice(0, 60) };
+  } else if (old && old.signer && mn && mn.body && mn.body.signer) out.signer = old.signer;   // chosen on the minutes page: keep what was there
   // Agenda items: an item needs its title; the motions and the election under a removed (empty) one go to "other".
   const items = [], newAt = [];
   for (let k = 0; k < D.items.length; k++) {
@@ -12980,6 +13040,13 @@ const AGM_PRINT_CSS = `.ag-head { text-align: center; line-height: 1.4; } .ag-he
 h1.t.ag { text-align: center; margin: 4mm 0 6mm; }
 h2.part { margin-top: 5mm; } table.f.ag { margin-bottom: 4mm; } table.f.ag td, table.f.ag th { padding: 3.5pt 5pt; }
 table.f.ag tr { break-inside: avoid; } .ag-names { columns: 2; column-gap: 10mm; font-size: 9.5pt; margin: 0; padding-left: 16pt; }`;
+// Who prepared the minutes, for the record card and the AGM PDF: the minutes' own (chosen there, or fixed when
+// submitted) once they're started, else the record's Sign-off, else the minutes' writer or the Secretary.
+function agmPrepSigner(m, r) {
+  const mn = agmMinutesOf(m);
+  if (mn) return docSigner(mn, S.doc && S.doc.id === mn.id ? S.doc.draft.body : undefined);
+  return agmSignerOf(r) || docBaseSigner({ type: 'minutes', linkId: m.id });
+}
 // The agenda rows for the AGM PDF: the minutes' rows (with their Action by) once the minutes are started, else the
 // record's agenda items; each with its notes, motions and election as points (agmMinutesRows).
 function agmResultRows(m, r) {
@@ -12988,7 +13055,7 @@ function agmResultRows(m, r) {
 }
 function agmPrintHTML(m, r) {
   const q = agmQuorum(m, r), L = m.meetingType === 'egm' ? 'EXTRAORDINARY GENERAL MEETING' : 'ANNUAL GENERAL MEETING';
-  const sec = holdersOf('Secretary')[0], adv = str((S.data.settings || {}).advisorName);
+  const adv = str((S.data.settings || {}).advisorName);
   let n = 0;
   const part = (t) => `<h2 class="part">${++n}. ${t}</h2>`;
   const rows = agmResultRows(m, r);
@@ -13002,12 +13069,15 @@ function agmPrintHTML(m, r) {
       <tr><td class="b">Quorum</td><td class="b">${q.ok === true ? 'Met' : q.ok === false ? 'Not met' : 'Not determined'}</td></tr></table>
     <p style="font-size:9pt">${P(q.text)}</p>
     ${rows.length ? `${part('Meeting Agenda')}${minutesTable(rows, { noCap: true })}` : ''}
-    ${(() => {   // the same people, dates and signatures as the AGM minutes once they're submitted / approved
-      const mn = agmMinutesOf(m), fixed = !!mn && AGM_FIXED.includes(mn.status), ok = fixed && mn.status === 'approved';
-      const sg = fixed && typeof docSigner === 'function' ? docSigner(mn) : null;
+    ${(() => {   // as on a meeting's minutes: Prepared by (chosen), Checked by, Approved by, with dates and e-signatures
+      const mn = agmMinutesOf(m), st = mn ? mn.status : '', fixed = AGM_FIXED.includes(st);
+      const chk = !!mn && ['checked', 'approved'].includes(st) && !!mn.checkedBy, ok = !!mn && st === 'approved';
+      const sg = agmPrepSigner(m, r);
       const img = (k) => (mn && typeof sgi === 'function' ? sgi(mn, k) : '');
-      return `<div class="signs"><div><b>Prepared by:</b><div class="line">${fixed ? img('prepared') : ''}</div>${sg ? P(sg.name || '(Name)') : sec ? P(sec.name) : '(Name)'}<br>${P(sg ? sg.role : 'Secretary')} of ${P(CLUB_FULL)}<br>Date: ${fixed ? P(stampDate(mn.preparedAt)) : ''}</div>
-      <div><b>Approved by:</b><div class="line">${ok ? img('approved') : ''}</div>${ok ? P(mn.approvedByName) : adv ? P(adv) : '(Name)'}<br>Advisor of ${P(CLUB_FULL)}<br>Date: ${ok ? P(stampDate(mn.approvedAt)) : ''}</div></div>`;
+      const chkPos = chk && mn.checkedByRole === 'Vice President' ? `Vice President of ${P(CLUB_FULL)}, for the President` : `President of ${P(CLUB_FULL)}`;
+      return `<div class="signs"><div><b>Prepared by:</b><div class="line">${fixed ? img('prepared') : ''}</div>${P(sg.name || '(Name)')}<br>${P(sg.role)} of ${P(CLUB_FULL)}<br>Date: ${fixed ? P(stampDate(mn.preparedAt)) : ''}</div>
+      <div><b>Checked by:</b><div class="line">${chk ? img('checked') : ''}</div>${chk ? P(mn.checkedByName) : '(Name)'}<br>${chkPos}<br>Date: ${chk ? P(stampDate(mn.checkedAt)) : ''}</div></div>
+      <div class="signs" style="grid-template-columns:1fr"><div><b>Approved by:</b><div class="line">${ok ? img('approved') : ''}</div>${ok ? P(mn.approvedByName) : adv ? P(adv) : '(Name)'}<br>Advisor of ${P(CLUB_FULL)}<br>Date: ${ok ? P(stampDate(mn.approvedAt)) : ''}</div></div>`;
     })()}`;
   const names = arr(r.attendees), abs = arr(r.absentees).filter(a => a && str(a.name).trim());
   const sheets = [sheet];
@@ -16134,7 +16204,7 @@ function dsSettingsCard() {
         ${f('ds-club', 'clubEmail', 'Club email (sends the emails)', s.clubEmail || '', { type: 'email', ph: 'club@gmail.com', help: 'The club’s Google account. The President, Vice President or Secretary signs in to it when they send.' })}
         <label class="field full ds-check"><input type="checkbox" name="share" value="anyone"${s.share === 'off' ? '' : ' checked'}> <span>Share saved copies as <b>anyone with the link can view</b>, so Student Affairs can open the link</span></label>
         <div class="full section-title" style="margin:6px 0 0">Email signature: the club’s part</div>
-        <p class="full small muted" style="margin:0">Each sender’s name and position come from the Hub, and their mobile from their Account page.</p>
+        <p class="full small muted" style="margin:0">Each sender’s name and position come from the Hub, and their name in Chinese and mobile from their Account page (or the send pop-up). Left blank, the club line, phone, fax and links use the ViTrox defaults.</p>
         ${f('ds-sig-org', 'sig_org', 'Club line', sig.org || '', { max: 150, full: true, help: 'After the position, e.g. “President | …”' })}
         ${f('ds-sig-phone', 'sig_phone', 'Phone (T)', sig.phone || '', { max: 40, ph: '(60) 4-…' })}
         ${f('ds-sig-fax', 'sig_fax', 'Fax (F)', sig.fax || '', { max: 40, ph: '(60) 4-…' })}
@@ -16186,8 +16256,11 @@ Object.assign(FORMS, {
       member; the club's message with the link; their signature) and sends it from the club's Gmail: Google's
       window signs in to the club account (Gmail API, gmail.send only) and the Hub sends it. The send is recorded
       on the document (documents/{id}.sent: who, when, from, how many recipients; not the addresses).
-   Signature: the sender's name and position from the Hub, their mobile (emailSigs/{uid}: read by them and the
-   Advisors), and the club's phone, fax, links, values line and disclaimer (settings/docShare.sig).
+   Signature (the club's format, since 13 Nov 2026 · 1):  Name  中文名 / Position | Club / T: … | M: … | F: … /
+   ViTrox | Facebook | LinkedIn, then the values line, disclaimer and last line. The sender's name and position come
+   from the Hub; their name in Chinese and mobile from emailSigs/{uid} (read by them and the Advisors; filled in on
+   their Account page or in the send pop-up); the club's phone, fax and links from settings/docShare.sig (a blank one
+   uses the ViTrox default).
    Without the Gmail set-up, the same email opens in Gmail (the club account) or the email app to send by hand.
    Demo mode never contacts Google.
    ===================================================================== */
@@ -16198,6 +16271,8 @@ const DSEND_MAX = 20;
 const DSEND_SIG_KEYS = ['org', 'phone', 'fax', 'vitrox', 'facebook', 'linkedin', 'values', 'disclaimer', 'eco'];
 const DSEND_SIG_DEF = {
   org: CLUB_FULL,
+  phone: '(60) 4-5459988', fax: '(60) 4-5459987',
+  vitrox: 'https://www.vitrox.com/', facebook: 'https://www.facebook.com/ViTroxCorp', linkedin: 'https://www.linkedin.com/company/vitrox',
   values: 'Integrity. Accountability. Courage. Trust & Respect. Gratitude & Care',
   disclaimer: 'Private & Confidential. This message (including any attachment) contains confidential information intended for a specific individual and purpose, and is protected by law. If you are not the intended recipient, you should delete this message. You must not, directly or indirectly, use, disclose, distribute, print, copy any part of this message, or take any action based on it.',
   eco: 'Please consider the environment before printing this e-mail or attachment.',
@@ -16210,15 +16285,35 @@ HOOKS.watch.push(({ wd, me }) => { if (me.type === 'admin' || DSEND_ROLES.includ
 const dsendClub = () => str((S.data.docShare || {}).clubEmail).trim().toLowerCase();
 const dsendShare = () => str((S.data.docShare || {}).share) !== 'off';
 const dsendCanSend = () => !!S.me && !isCrew() && !S.viewAs && (isAdmin() || DSEND_ROLES.includes(myRole()));
-// The club's part of the signature: as saved, or the starting text for a field never saved.
+// The club's part of the signature: as saved, or the starting text for a field never saved. The club line, phone,
+// fax and links are part of the format: left blank, they use the default.
+const DSEND_SIG_FILL = ['org', 'phone', 'fax', 'vitrox', 'facebook', 'linkedin'];
 function dsendSig() {
   const s = (S.data.docShare || {}).sig, o = {};
-  DSEND_SIG_KEYS.forEach(k => { o[k] = s && typeof s === 'object' && k in s ? str(s[k]).trim() : (DSEND_SIG_DEF[k] || ''); });
+  DSEND_SIG_KEYS.forEach(k => {
+    const v = s && typeof s === 'object' && k in s ? str(s[k]).trim() : null;
+    o[k] = v == null || (v === '' && DSEND_SIG_FILL.includes(k)) ? (DSEND_SIG_DEF[k] || '') : v;
+  });
   return o;
 }
+// The sender's part: name and position from the Hub; name in Chinese and mobile as saved, or as typed in the open
+// send pop-up (used for that email; "Save for next time" keeps them).
+const DSEND_MOBILE_RE = /^[0-9+() #-]{6,30}$/;
+const dsendAltOk = (v) => !v || (v.length <= 40 && !/[0-9@<>]/.test(v));
 function dsendMe() {
-  const me = S.realMe || S.me || {};
-  return { name: str(me.name), role: isAdmin() ? 'Advisor' : str(myRole()), email: str(me.email), mobile: str((S.data.emailSig || {}).mobile).trim() };
+  const me = S.realMe || S.me || {}, es = S.data.emailSig || {};
+  const typed = (id) => { const el = document.querySelector('#modal-root #' + id); return el ? str(el.value).replace(/\s+/g, ' ').trim() : null; };
+  const alt = typed('ds-me-alt'), mob = typed('ds-me-mobile');
+  return { name: str(me.name), role: isAdmin() ? 'Advisor' : str(myRole()), email: str(me.email),
+    altName: alt != null ? (dsendAltOk(alt) ? alt : '') : str(es.altName).trim(),
+    mobile: mob != null ? (DSEND_MOBILE_RE.test(mob) ? mob : '') : str(es.mobile).trim() };
+}
+// What the sender typed in the pop-up, checked: '' when fine.
+function dsendMeErr() {
+  const v = (id) => { const el = document.querySelector('#modal-root #' + id); return el ? str(el.value).replace(/\s+/g, ' ').trim() : ''; };
+  if (!dsendAltOk(v('ds-me-alt'))) return 'Your name in Chinese: up to 40 characters, no numbers.';
+  if (v('ds-me-mobile') && !DSEND_MOBILE_RE.test(v('ds-me-mobile'))) return 'Your mobile: digits, spaces, +, ( ), - or #, like (60) 12-345 6789.';
+  return '';
 }
 
 /* ---------------- 1. saved and shared when it's approved ---------------- */
@@ -16306,7 +16401,8 @@ function dsendDraft(d, me) {
     'We have compiled all complete details—', f ? f.url : '[the link goes here once the copy is saved to Drive]', '', 'Thanks & Best Regards,'].join('\n');
   return { ...r, subject: `${CLUB_SHORT}: ${DOC_TYPES[d.type].short} – ${name}${when ? ' (' + when + ')' : ''}`.slice(0, 180), body };
 }
-// The signature, as in the club's emails: name; position | club; phones and Email; links; values; disclaimer; last line.
+// The signature, in the club's format: name (and name in Chinese); position | club; T | M | F; links; values;
+// disclaimer; last line.
 function dsendSigParts(me) {
   const c = dsendSig();
   const phones = [c.phone ? `T: ${c.phone}` : '', me.mobile ? `M: ${me.mobile}` : '', c.fax ? `F: ${c.fax}` : ''].filter(Boolean);
@@ -16315,9 +16411,9 @@ function dsendSigParts(me) {
 }
 function dsendSigHtml(me) {
   const { c, phones, links } = dsendSigParts(me), a = 'color:#1155cc;text-decoration:underline';
-  const contact = [...phones.map(esc), me.email ? `<a href="mailto:${esc(me.email)}" style="${a}">Email</a>` : ''].filter(Boolean).join(' | ');
+  const contact = phones.map(esc).join(' | ');
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#222222">`
-    + `<b style="font-size:14px">${esc(me.name)}</b><br>${esc(me.role || 'Committee member')}${c.org ? ' | ' + esc(c.org) : ''}<br>`
+    + `<b style="font-size:14px">${esc(me.name)}${str(me.altName) ? '&nbsp;&nbsp;' + esc(me.altName) : ''}</b><br>${esc(me.role || 'Committee member')}${c.org ? ' | ' + esc(c.org) : ''}<br>`
     + (contact ? contact + '<br>' : '')
     + (links.length ? links.map(([l, u]) => `<a href="${esc(u)}" style="${a}">${l}</a>`).join(' | ') + '<br>' : '')
     + (c.values ? `<br><b><i style="font-size:14px">${esc(c.values)}</i></b><br>` : '')
@@ -16326,7 +16422,7 @@ function dsendSigHtml(me) {
 }
 function dsendSigText(me) {
   const { c, phones, links } = dsendSigParts(me);
-  return [me.name, `${me.role || 'Committee member'}${c.org ? ' | ' + c.org : ''}`, [...phones, me.email ? `Email: ${me.email}` : ''].filter(Boolean).join(' | '),
+  return [`${me.name}${str(me.altName) ? '  ' + me.altName : ''}`, `${me.role || 'Committee member'}${c.org ? ' | ' + c.org : ''}`, phones.join(' | '),
     links.map(([l, u]) => `${l}: ${u}`).join(' | '), '', c.values, '', c.disclaimer ? `Disclaimer: ${c.disclaimer}` : '', c.eco].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n').trim();
 }
 // The message as HTML: paragraphs kept, links clickable.
@@ -16434,7 +16530,31 @@ function dsendRefresh() {
   if (g) { g.href = l.gmail; g.classList.toggle('disabled', !l.n); }
   if (a) { a.href = l.app; a.classList.toggle('disabled', !l.n); }
 }
-document.addEventListener('input', (e) => { if (e.target && /^ds-(to|cc|subject|msg)$/.test(e.target.id || '')) dsendRefresh(); });
+document.addEventListener('input', (e) => {
+  const id = (e.target && e.target.id) || '';
+  if (/^ds-(to|cc|subject|msg)$/.test(id)) dsendRefresh();
+  if (/^ds-me-(alt|mobile)$/.test(id)) {   // the sender's details: the preview and the email follow what's typed
+    const box = document.querySelector('#modal-root [data-dsend-sig]'); if (box) box.innerHTML = dsendSigHtml(dsendMe());
+    const err = document.querySelector('#modal-root [data-dsend-me-err]'), msg = dsendMeErr();
+    if (err) { err.textContent = msg; err.hidden = !msg; }
+    dsendRefresh();
+  }
+});
+// The sender's own part of the signature: name in Chinese and mobile (Account page, and the send pop-up).
+function dsendMeFields(me, o = {}) {
+  const missing = [!me.altName ? 'your name in Chinese' : '', !me.mobile ? 'your mobile' : ''].filter(Boolean);
+  const alt = `<div class="field" style="flex:1;min-width:180px;margin:0"><label for="${o.popup ? 'ds-me-alt' : 'es-alt'}">Your name in Chinese</label><input class="input" id="${o.popup ? 'ds-me-alt' : 'es-alt'}" name="altName" maxlength="40" value="${esc(me.altName)}" placeholder="Optional, e.g. 李明" lang="zh"></div>`;
+  const mob = `<div class="field" style="flex:1;min-width:180px;margin:0"><label for="${o.popup ? 'ds-me-mobile' : 'es-mobile'}">Your mobile (M)</label><input class="input" id="${o.popup ? 'ds-me-mobile' : 'es-mobile'}" name="mobile" maxlength="30" inputmode="tel" value="${esc(me.mobile)}" placeholder="Optional, e.g. (60) 12-345 6789"></div>`;
+  if (!o.popup) return `${alt}${mob}`;
+  return `<div class="dsend-me" data-dsend-me>
+      <p class="small" style="margin:0 0 8px;color:var(--ink-2)">${missing.length ? `Your signature is missing ${missing.join(' and ')}. Fill ${missing.length > 1 ? 'them' : 'it'} in here if you want ${missing.length > 1 ? 'them' : 'it'} in: this email uses what you type.` : 'Your part of the signature. Changes here are used for this email.'}</p>
+      <div class="row row-wrap" style="gap:8px;align-items:flex-end">${alt}${mob}<button type="button" class="btn btn-ghost btn-sm" data-act="dsend-me-save">${ic('check', 14)} Save for next time</button></div>
+      <div class="form-error" data-dsend-me-err hidden></div></div>`;
+}
+async function dsendMeSave(altName, mobile) {
+  await Backend.setDoc('emailSigs', (S.realMe || S.me).uid, { altName, mobile, updatedAt: now() });
+  S.data.emailSig = { ...(S.data.emailSig || {}), altName, mobile };
+}
 function openDsendPopup(d) {
   const me = dsendMe(), m = dsendDraft(d, me), f = dsLatest(d), club = dsendClub(), can = dsendCanSend();
   const sent = arr(d.sent), last = sent[sent.length - 1];
@@ -16445,7 +16565,6 @@ function openDsendPopup(d) {
     !f ? 'No copy is saved yet, so there’s no link to send. Save the PDF to Drive first (or paste a link to it).' : f.kind === 'hub' && f.shared !== 'anyone' ? 'The latest copy isn’t shared as “anyone with the link”, so Student Affairs may not be able to open it. Share it in Drive, or save the PDF again.' : '',
     !m.to.length ? `Type the Student Affairs email in <b>To</b>.${isAdmin() ? ' Save it in Club settings → Finished documents so it’s filled in next time.' : ' An Advisor can save it in Club settings.'}` : '',
     !club ? `${isAdmin() ? 'Set the club email in Club settings → Finished documents' : 'An Advisor sets the club email in Club settings'} to send from the Hub. Until then, open it in Gmail or the email app.` : '',
-    can && !me.mobile && !isAdmin() ? 'Your signature has no mobile number. Add it on your Account page if you want it in.' : '',
   ].filter(Boolean);
   const sendBtn = can ? `<button type="button" class="btn btn-primary" data-act="dsend-send" data-id="${esc(d.id)}"${!f || !club ? ' disabled' : ''}>${ic('send', 14)} Send from the club email</button>` : '';
   openModal(`${modalHead((can ? 'Review and send: ' : 'Email: ') + esc(d.title))}
@@ -16457,7 +16576,8 @@ function openDsendPopup(d) {
       <div class="field"><label for="ds-subject">Subject</label><input class="input" id="ds-subject" value="${esc(m.subject)}" maxlength="180"></div>
       <div class="field"><label for="ds-msg">Message</label><textarea class="input" id="ds-msg" rows="11" maxlength="3000">${esc(m.body)}</textarea></div>
       <div class="field"><span class="label">Signature</span><div class="dsend-sig" data-dsend-sig>${dsendSigHtml(me)}</div>
-        <span class="help">Your name and position from the Hub${isAdmin() ? '' : ', your mobile from your Account page'}, and the club’s details from Club settings.</span></div>
+        <span class="help">Your name and position from the Hub, and the club’s phone, fax and links from Club settings.</span></div>
+      ${can ? dsendMeFields(me, { popup: true }) : ''}
       <p class="small muted" style="margin:0">${can ? (club ? 'Check everything, then press Send: Google asks you to sign in to the club account, and the email goes out from it. ' : '') + 'Or open it in Gmail or your email app and send it there.' : 'The President, Vice President or Secretary sends it. You can open it in Gmail or your email app.'}</p></div>
     <div class="modal-foot dsend-foot"><button class="btn btn-ghost" data-act="ds-copy">${ic('copy', 14)} Copy</button><a class="btn btn-ghost" id="ds-app" href="#" target="_blank" rel="noopener" data-close-after>${ic('mail', 14)} Email app</a><a class="btn btn-ghost" id="ds-gmail" href="#" target="_blank" rel="noopener noreferrer" data-close-after>${ic('mail', 14)} Open in Gmail</a>${sendBtn}</div>`,
   { wide: true, noFocus: true });
@@ -16475,7 +16595,17 @@ async function dsendRecord(d, m, msgId, from) {
 }
 Object.assign(ACTS, {
   'ds-email'(x) { const d = dsDoc(x.id); if (d) openDsendPopup(d); },
+  async 'dsend-me-save'(x, el) {
+    if (S.viewAs) return toast(friendlyError({ code: 'preview' }), true);
+    const e = dsendMeErr(); if (e) return toast(e, true);
+    const me = dsendMe();
+    await withBusy(el, async () => {
+      try { await dsendMeSave(me.altName, me.mobile); toast('Saved to your signature'); }
+      catch (err) { toast(friendlyError(err), true); }
+    });
+  },
   'ds-copy'() {
+    const e = dsendMeErr(); if (e) return toast(e, true);
     const f = dsendFields(), text = `Subject: ${f.subject}\n\n${dsendFull(f.text, dsendMe())}`;
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('Copied')).catch(() => { const t = $('#ds-msg'); if (t) t.select(); toast('Select the text and copy it.', true); });
   },
@@ -16483,7 +16613,7 @@ Object.assign(ACTS, {
     const d = dsDoc(x.id); if (!d) return;
     if (!dsendCanSend()) return toast(S.viewAs ? friendlyError({ code: 'preview' }) : 'The President, Vice President or Secretary sends it.', true);
     const m = dsendFields(), club = dsendClub(), latest = dsLatest(d);
-    const err = !m.to.length ? 'Type the Student Affairs email in To.' : !m.subject ? 'Give the email a subject.' : !m.text ? 'The message is empty.' : !latest ? 'Save the PDF to Drive first, so the email has a link.' : !club ? 'An Advisor sets the club email in Club settings first.' : !latest.url || !m.text.includes(latest.url) ? 'Put the link to the copy in the message (it was taken out).' : '';
+    const err = dsendMeErr() || (!m.to.length ? 'Type the Student Affairs email in To.' : !m.subject ? 'Give the email a subject.' : !m.text ? 'The message is empty.' : !latest ? 'Save the PDF to Drive first, so the email has a link.' : !club ? 'An Advisor sets the club email in Club settings first.' : !latest.url || !m.text.includes(latest.url) ? 'Put the link to the copy in the message (it was taken out).' : '');
     if (err) return toast(err, true);
     const conn = Backend.mode === 'demo' || dsendTokenOk() ? Promise.resolve() : dsendConnect();   // inside the click
     return withBusy(el, async () => {
@@ -16506,25 +16636,26 @@ Object.assign(ACTS, {
   },
 });
 
-/* ---------------- Account: the sender's mobile for the signature ---------------- */
+/* ---------------- Account: the sender's name in Chinese and mobile for the signature ---------------- */
 function dsendAccountCard() {
   if (!S.me || S.viewAs || isCrew() || !(isAdmin() || DSEND_ROLES.includes(myRole()))) return '';
   const me = dsendMe();
   return `<div class="card" data-dsend-account><div class="card-head"><div><h3>Email signature</h3><div class="sub">When you send a finished document from the club email</div></div></div>
     <div class="card-body stack" style="gap:12px"><div class="dsend-sig">${dsendSigHtml(me)}</div>
       <form data-form="dsend-mobile" class="row row-wrap" style="gap:8px;align-items:flex-end" novalidate>
-        <div class="field" style="flex:1;min-width:200px;margin:0"><label for="es-mobile">Your mobile (M)</label><input class="input" id="es-mobile" name="mobile" maxlength="30" inputmode="tel" value="${esc(me.mobile)}" placeholder="Optional, e.g. (60) 12-345 6789"></div>
+        ${dsendMeFields(me)}
         <button class="btn btn-primary" type="submit">Save</button><div class="form-error" data-err hidden style="flex-basis:100%"></div></form>
-      <p class="small muted" style="margin:0">Only you and the Advisors can see it. Your name and position come from the Hub; an Advisor sets the club’s phone, fax and links in Club settings.</p></div></div>`;
+      <p class="small muted" style="margin:0">Only you and the Advisors can see these. Your name and position come from the Hub; the club’s phone, fax and links are in Club settings (an Advisor can change them).</p></div></div>`;
 }
 HOOKS.accountCards.push(dsendAccountCard);
 Object.assign(FORMS, {
   async 'dsend-mobile'(form, fd, btn) {
     if (S.viewAs) return formErr(form, friendlyError({ code: 'preview' }));
-    const mobile = val(fd, 'mobile').replace(/\s+/g, ' ');
-    if (mobile && !/^[0-9+() #-]{6,30}$/.test(mobile)) return formErr(form, 'Use digits, spaces, +, ( ), - or #, like (60) 12-345 6789.');
+    const mobile = val(fd, 'mobile').replace(/\s+/g, ' '), altName = val(fd, 'altName').replace(/\s+/g, ' ');
+    if (!dsendAltOk(altName)) return formErr(form, 'Your name in Chinese: up to 40 characters, no numbers.');
+    if (mobile && !DSEND_MOBILE_RE.test(mobile)) return formErr(form, 'Use digits, spaces, +, ( ), - or #, like (60) 12-345 6789.');
     await withBusy(btn, async () => {
-      try { await Backend.setDoc('emailSigs', (S.realMe || S.me).uid, { mobile, updatedAt: now() }); toast(mobile ? 'Mobile saved for your signature' : 'Mobile removed from your signature'); }
+      try { await dsendMeSave(altName, mobile); toast('Saved to your signature'); render(); }
       catch (e) { formErr(form, friendlyError(e)); }
     });
   },
