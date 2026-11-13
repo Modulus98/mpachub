@@ -1508,7 +1508,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '13 Nov 2026 · 3';
+const HUB_VERSION = '13 Nov 2026 · 4';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -9140,7 +9140,13 @@ Object.assign(ACTS, {
    Data: settings/mail = { url, on, updatedAt, updatedBy, updatedByName } (committee read, Advisors write).
    Demo mode contacts nothing: MAIL.log keeps what would have gone.
    ===================================================================== */
-const MAIL_URL_RE = /^https:\/\/script\.google\.com\/(a\/[A-Za-z0-9.-]+\/)?macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
+// A deployed Apps Script web app: …/macros/s/ID/exec, or an organisation's …/a/DOMAIN/macros/s/… or …/a/macros/DOMAIN/s/….
+const MAIL_URL_RE = /^https:\/\/script\.google\.com\/((a\/[A-Za-z0-9.-]+\/)?macros|a\/macros\/[A-Za-z0-9.-]+)\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
+// The script belongs to an organisation's Google account (…/a/…): such accounts often may only share with their own
+// people, so the committee's browsers can't reach it.
+const mailOrgUrl = (u) => /^https:\/\/script\.google\.com\/a\//.test(str(u));
+// When the browser can't read the script's answer at all ("Failed to fetch"): what to check.
+const MAIL_NET_ERR = 'the Hub couldn’t reach the email script. Open the Web app URL in a private (incognito) window: it should show {"ok":true,"service":"MPAC Hub email notices"}. If Google asks you to sign in instead, open the script, Deploy → Manage deployments → Edit (pencil), set Execute as: Me and Who has access: Anyone, and Deploy. If “Anyone” isn’t offered, the account belongs to an organisation that doesn’t allow it: put the script in the club’s own Gmail account instead. If it says “Script function not found”, the script wasn’t saved before it was deployed: paste it again, Save, then Deploy → Manage deployments → Edit → Version: New version → Deploy.';
 const MAIL = { log: [], test: '' };
 HOOKS.data.mail = null;
 HOOKS.watch.push(({ wd, me }) => { if (me.type === 'admin' || me.type === 'member') wd('mail', 'settings', 'mail', { quiet: true }); });
@@ -9166,9 +9172,11 @@ async function mailPost(body) {
   const url = mailSet();
   if (!url) throw new Error('Email notices aren’t set up.');
   const idToken = await Backend.idToken();
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, idToken }) });
+  let r;
+  try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, idToken }) }); }
+  catch (_) { throw new Error(MAIL_NET_ERR); }   // a sign-in page or an error page has no CORS headers, so the browser can't read it
   let j = null; try { j = await r.json(); } catch (_) { j = null; }
-  if (!j) throw new Error(`the email service answered ${r.status || 'nothing'}. Check the web app’s access is “Anyone”.`);
+  if (!j) throw new Error(`the email script answered ${r.status || 'nothing'} instead of the Hub’s reply. ${MAIL_NET_ERR.replace(/^the Hub couldn’t reach the email script\. /, '')}`);
   if (!j.ok) throw new Error(str(j.error) || 'not sent');
   return j;
 }
@@ -9202,9 +9210,11 @@ function mailSettingsCard() {
         <div class="field full"><label for="mail-url">Web app URL</label><input class="input mono" id="mail-url" name="url" maxlength="300" autocomplete="off" spellcheck="false" value="${esc(url)}" placeholder="https://script.google.com/macros/s/…/exec"></div>
         <label class="check full" style="justify-self:start"><input type="checkbox" name="on" value="1"${m.on === false ? '' : ' checked'}> <span>Send email notices</span></label>
         <div class="form-error full" data-err hidden></div>
-        <div class="full row row-wrap" style="gap:8px"><button class="btn btn-primary" type="submit">Save</button>${set ? `<button type="button" class="btn btn-ghost" data-act="mail-test">${ic('mail', 14)} Send a test email</button>` : ''}</div>
+        <div class="full row row-wrap" style="gap:8px"><button class="btn btn-primary" type="submit">Save</button>${set ? `<button type="button" class="btn btn-ghost" data-act="mail-test">${ic('mail', 14)} Send a test email</button><a class="btn btn-ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-mail-check>${ic('external', 14)} Check the web app</a>` : ''}</div>
+        ${set ? `<p class="full small muted" style="margin:0">Check the web app opens it: you should see <code>{"ok":true,"service":"MPAC Hub email notices"}</code>. A Google sign-in page means its access isn’t <b>Anyone</b> yet; “Script function not found” means the script wasn’t saved before deploying (save it, then deploy a <b>New version</b>).</p>` : ''}
+        ${set && mailOrgUrl(url) ? `<div class="notice full">${ic('alert', 17)}<div>This script is in an organisation’s Google account. Organisations often let a web app be used only by their own people, which stops the committee’s browsers from reaching it. If the test fails, put the script in the club’s own Gmail account instead.</div></div>` : ''}
       </div></form>
-      ${MAIL.test ? `<p class="small" data-mail-test style="margin:0">${esc(MAIL.test)}</p>` : ''}
+      ${MAIL.test ? `<div class="notice ${/^Sent/.test(MAIL.test) ? 'info' : ''}" data-mail-test>${ic(/^Sent/.test(MAIL.test) ? 'check' : 'alert', 17)}<div>${esc(MAIL.test)}</div></div>` : ''}
       <p class="small muted" style="margin:0">The script can only send the Hub’s standard notices, about a decision the person really made in the last 30 minutes, to committee members. Changing the script later: deploy a new version under <b>Manage deployments</b> so the URL stays the same.</p>
     </div></div>`;
 }
@@ -9213,7 +9223,7 @@ Object.assign(FORMS, {
   async 'mail-settings'(form, fd, btn) {
     if (!isAdmin() || S.viewAs) return formErr(form, friendlyError({ code: 'preview' }));
     const url = val(fd, 'url').trim(), on = fd.get('on') === '1';
-    if (url && !MAIL_URL_RE.test(url)) return formErr(form, 'Paste the Web app URL from Deploy: it starts with https://script.google.com/ and ends with /exec.');
+    if (url && !MAIL_URL_RE.test(url)) return formErr(form, /\/dev$/.test(url) ? 'That’s the test URL (…/dev). Use the Web app URL from Deploy → Manage deployments: it ends with /exec.' : 'Paste the Web app URL from Deploy: it starts with https://script.google.com/ and ends with /exec.');
     await withBusy(btn, async () => {
       try { await Backend.setDoc('settings', 'mail', { url, on, updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name }); MAIL.test = ''; toast(url ? (on ? 'Email notices are on' : 'Saved; email notices are off') : 'Email notices removed'); }
       catch (e) { formErr(form, friendlyError(e)); }
@@ -9230,7 +9240,7 @@ Object.assign(ACTS, {
     if (Backend.mode === 'demo') { MAIL.test = 'Demo mode: no email is sent.'; render(); return; }
     await withBusy(el, async () => {
       try { await mailPost({ kind: 'test' }); MAIL.test = `Sent: check ${S.me.email}’s inbox (and spam).`; toast('Test email sent'); }
-      catch (e) { MAIL.test = `Not sent: ${str(e && e.message)}`; toast(MAIL.test, true); }
+      catch (e) { MAIL.test = `Not sent: ${str(e && e.message)}`; toast('The test email wasn’t sent. See Email notices for what to check.', true); }
       render();
     });
   },
