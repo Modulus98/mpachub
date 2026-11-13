@@ -1508,7 +1508,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '13 Nov 2026 · 1';
+const HUB_VERSION = '13 Nov 2026 · 2';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -1703,6 +1703,7 @@ function friendlyError(e) {
     'unavailable':'Can’t reach the database right now. Check your connection.',
     'not-found':'That item no longer exists. It may have been deleted.',
     'preview':'You’re previewing another role, so nothing is saved. Exit the preview to make changes.',
+    'viewonly':'You have view-only access as a former committee member, so nothing can be changed.',
   };
   for (const k in map) if (String(code).includes(k)) return map[k];
   return (e && e.message) ? e.message.replace(/^Firebase:\s*/, '') : 'Something went wrong.';
@@ -1847,6 +1848,7 @@ const DemoBackend = (() => {
       put('pendingMembers', p.email, { name: p.name, role: p.role, email: p.email, studentId: 'VC2400' + (31 + i), claimedBy: p.uid, claimedAt: t - (40 - i) * D, invitedAt: t - (45 - i) * D, invitedBy: DEMO_ADMINS[0].uid, invitedByName: DEMO_ADMINS[0].name, source: 'sheet' });
       put('memberLog', 'log' + i, { action: 'added', memberName: p.name, email: p.email, fromRole: '', toRole: p.role, reason: 'Committee sheet 2025-2026', byUid: DEMO_ADMINS[0].uid, byName: DEMO_ADMINS[0].name, at: t - (45 - i) * D });
     });
+    DEMO_FORMERS.forEach(f => put('formers', f.email, { name: f.name, email: f.email, role: f.role, term: f.term, since: t - 200 * D, by: DEMO_ADMINS[0].uid, byName: DEMO_ADMINS[0].name }));
     put('settings', 'links', { termLabel: '2025-2026', termStart: addDays(ctx.T, -200), termStarts: { '2025-2026': addDays(ctx.T, -200) }, advisorName: DEMO_ADMINS[0].name, advisor2Name: DEMO_ADMINS[1].name,
       published: true, previewed: {}, committeeImportedAt: t - 45 * D, updatedAt: t - 45 * D, updatedBy: DEMO_ADMINS[0].uid, updatedByName: DEMO_ADMINS[0].name });
     // Each module adds its own sample data.
@@ -1863,12 +1865,13 @@ const DemoBackend = (() => {
         ...DEMO_ADMINS.map(a => ({ uid: a.uid, name: a.name, role: 'Admin' })),
         ...DEMO_PEOPLE.map(p => ({ uid: p.uid, name: p.name, role: p.role })),
         ...DEMO_CREW.map(c => ({ uid: c.uid, name: c.name, role: 'Event crew' })),
+        ...DEMO_FORMERS.map(f => ({ uid: f.uid, name: f.name, role: `View only (former ${f.role})` })),
       ];
     },
     onAuth(cb) { authCb = cb; setTimeout(() => cb(current), 0); return () => {}; },
     async signInAs(uid) {
       await wait(120);
-      const a = C('admins').get(uid) || C('members').get(uid) || DEMO_CREW.find(c => c.uid === uid);
+      const a = C('admins').get(uid) || C('members').get(uid) || DEMO_CREW.find(c => c.uid === uid) || DEMO_FORMERS.find(f => f.uid === uid) || DEMO_PEOPLE.find(p => p.uid === uid);
       current = { uid, email: a ? a.email : uid + '@example.edu', emailVerified: true };
       authCb && authCb(current);
     },
@@ -1919,16 +1922,20 @@ const DEMO_PEOPLE = [
   { uid: 'demo-pr', name: 'Arjun Nair', role: 'Event Coordinator Exco' },
 ].map(p => ({ ...p, email: p.name.toLowerCase().replace(/[^a-z]+/g, '.') + '@students.example.edu' }));
 const DEMO_CREW = [{ uid: 'demo-crew', name: 'Chloe Wong', email: 'chloe.wong@students.example.edu' }];
+// A former committee member with view-only access (formers/{email}, 5-admin.js). Made up.
+const DEMO_FORMERS = [{ uid: 'demo-old', name: 'Hafiz Rahman', email: 'hafiz.rahman@students.example.edu', role: 'Secretary', term: '2024-2025' }];
 
-// Admin preview ("View as") is read-only: every write is refused before it reaches the database.
+// Admin preview ("View as") is read-only: every write is refused before it reaches the database. So is a former
+// committee member with view-only access (the rules refuse their writes too); their own password stays theirs.
 const Backend = (() => {
   const real = (IS_CONFIGURED && !PARAMS.has('demo')) ? FirebaseBackend : DemoBackend;
-  const guard = (fn) => function (...a) {
+  const guard = (fn, k) => function (...a) {
     if (typeof S !== 'undefined' && S.viewAs) { const e = new Error('preview'); e.code = 'preview'; return Promise.reject(e); }
+    if (typeof S !== 'undefined' && S.me && S.me.type === 'former' && k !== 'changePassword') { const e = new Error('viewonly'); e.code = 'viewonly'; return Promise.reject(e); }
     return fn.apply(this, a);
   };
   const wrapped = Object.create(real);
-  ['setDoc', 'addDoc', 'updateDoc', 'deleteDoc', 'batch', 'changePassword'].forEach(k => { wrapped[k] = guard(real[k]); });
+  ['setDoc', 'addDoc', 'updateDoc', 'deleteDoc', 'batch', 'changePassword'].forEach(k => { wrapped[k] = guard(real[k], k); });
   return wrapped;
 })();
 
@@ -1962,11 +1969,13 @@ let watchers = [];
 let taskWatchers = {};
 let resolveSeq = 0;
 const hookData = () => (typeof HOOKS === 'undefined' ? {} : Object.fromEntries(Object.entries(HOOKS.data).map(([k, v]) => [k, typeof v === 'function' ? v() : v])));
-const emptyData = () => ({ members: [], pending: [], admins: [], activities: [], tasks: {}, meetings: [], documents: [], journal: [], evaluations: [], evalSummaries: [], evalPrivate: [], memberLog: [], notifications: [], adminNotes: [], settings: null, accounts: null, evalItems: null, drive: null, google: null, adminSettings: null, ...hookData() });
+const emptyData = () => ({ members: [], pending: [], admins: [], activities: [], tasks: {}, meetings: [], documents: [], journal: [], evaluations: [], evalSummaries: [], evalPrivate: [], memberLog: [], formers: [], notifications: [], adminNotes: [], settings: null, accounts: null, evalItems: null, drive: null, google: null, adminSettings: null, ...hookData() });
 S.data = emptyData();
 
 const isAdmin = () => !!S.me && S.me.type === 'admin';
 const isCrew = () => !!S.me && S.me.type === 'crew';
+// A former committee member an Advisor made view only (formers/{email}): sees the Hub, changes nothing.
+const isFormer = () => !!S.me && S.me.type === 'former';
 const myRole = () => (S.me && S.me.type === 'member') ? S.me.role : null;
 const myEmail = () => str(S.me && S.me.email).toLowerCase();
 function can(perm, role) {
@@ -2041,6 +2050,12 @@ async function resolveAccess() {
     }
     S.invite = invite; // may be claimed by another account
 
+    // A former committee member with view-only access (an invite, above, brings them back onto the committee).
+    let former = null;
+    try { former = await Backend.getDoc('formers', u.email); } catch (_) { former = null; }
+    if (stale()) return;
+    if (former) return enterApp({ type: 'former', uid: u.uid, name: str(former.name) || u.email.split('@')[0], email: u.email, role: '', formerRole: str(former.role), formerTerm: str(former.term) });
+
     // Not on the committee: are they on an event committee?
     let crewOf = [];
     try { crewOf = await Backend.query('crewViews', [['crewEmails', 'array-contains', u.email]]); } catch (_) { crewOf = []; }
@@ -2090,11 +2105,15 @@ function startWatchers() {
   wd('google', 'settings', 'google', { quiet: true });   // Drive keys from Club settings
   w('notifications', 'notifications', [['to', '==', me.uid]], { quiet: true });
   if (me.type === 'admin') {
-    w('pending', 'pendingMembers'); w('admins', 'admins'); w('evaluations', 'evaluations'); w('evalSummaries', 'evalSummary', null, { quiet: true }); w('evalPrivate', 'evalPrivate', null, { quiet: true }); w('memberLog', 'memberLog');
+    w('pending', 'pendingMembers'); w('admins', 'admins'); w('formers', 'formers', null, { quiet: true }); w('evaluations', 'evaluations'); w('evalSummaries', 'evalSummary', null, { quiet: true }); w('evalPrivate', 'evalPrivate', null, { quiet: true }); w('memberLog', 'memberLog');
     w('adminNotes', 'notifications', [['to', '==', 'admins']], { quiet: true });
     wd('evalItems', 'settings', 'evalItems', { quiet: true });
     wd('adminSettings', 'settings', 'admin', { quiet: true });
     watchers.push(Backend.watchDoc('admins', me.uid, (d) => { if (!d && S.boot === 'app' && !S.viewAs) revoke(); else if (d && d.name && d.name !== (S.realMe || S.me).name) { (S.realMe || S.me).name = d.name; scheduleRender(); } }));
+  } else if (me.type === 'former') {
+    // View only: access ends when an Advisor removes it (or brings them back onto the committee).
+    w('evalSummaries', 'evalSummary', [['memberUid', '==', me.uid]], { quiet: true });
+    watchers.push(Backend.watchDoc('formers', me.email, (d) => { if (!d && S.boot === 'app') revoke(); }));
   } else {
     // Members never read the evaluations themselves: only their averaged results (evalSummary).
     w('evalSummaries', 'evalSummary', [['memberUid', '==', me.uid]], { quiet: true });
@@ -2324,6 +2343,13 @@ function navItems() {
       { v: 'settings', icon: 'link' },
     ], 'admin');
   }
+  if (isFormer()) {
+    return withHookNav([
+      { label: 'View only' },
+      { v: 'dashboard', icon: 'home' }, { v: 'activities', icon: 'flag' }, { v: 'meetings', icon: 'chat' }, { v: 'calendar', icon: 'calendar' },
+      { v: 'documents', icon: 'docs' }, { v: 'accounts', icon: 'book' }, { v: 'team', icon: 'users' }, { v: 'inbox', icon: 'bell', badge: unread },
+    ], 'former');
+  }
   return withHookNav([
     { label: 'Your role' },
     { v: 'dashboard', icon: 'home' },
@@ -2342,7 +2368,7 @@ const viewTitle = (v) => VIEW_TITLES[v] || (HOOKS.views[v] || {}).title || '';
 // Feature modules' nav items, placed after the view they name (or at the end of the group).
 function withHookNav(list, who) {
   const out = list.slice();
-  HOOKS.nav.filter(n => (n.who === 'both' || n.who === who) && (!n.show || hookCall(n.show))).forEach(n => {
+  HOOKS.nav.filter(n => (n.who === 'both' || n.who === who) && (who !== 'former' || n.v === 'handover') && (!n.show || hookCall(n.show))).forEach(n => {
     const item = { v: n.v, icon: n.icon, badge: n.badge ? hookCall(n.badge) || 0 : 0 };
     let at = n.after ? out.findIndex(x => x.v === n.after) : -1;
     if (at < 0) at = who === 'admin' ? out.findIndex(x => x.label === 'Advisor') - 1 : out.length - 1;
@@ -2358,11 +2384,12 @@ function renderShell() {
   const nav = navItems().map(n => n.label ? `<div class="nav-label">${n.label}</div>` :
     `<button class="nav-item ${active === n.v ? 'active' : ''}" data-act="nav" data-view="${n.v}" ${active === n.v ? 'aria-current="page"' : ''}>${ic(n.icon, 18)}<span>${viewTitle(n.v)}</span>${n.badge ? `<span class="nav-badge">${n.badge}</span>` : ''}</button>`).join('');
   const brand = `<div class="brand"><div class="brand-mark">${ic('music', 18)}</div><div><div class="brand-name">MPAC Hub</div><div class="brand-sub">${esc(CLUB_SHORT)} · ${esc(COLLEGE_NAME)}</div></div></div>`;
-  const roleLabel = isAdmin() ? 'Advisor (Admin)' : isCrew() ? 'Event committee' : me.role;
+  const roleLabel = isAdmin() ? 'Advisor (Admin)' : isCrew() ? 'Event committee' : isFormer() ? 'View only' : me.role;
   const preview = S.viewAs ? `<div class="preview-banner">${ic('eye', 16)}<span><b>Previewing as ${esc(S.viewAs.role)}</b>${S.me.name ? ' · ' + esc(S.me.name) : ''}. Read only: nothing you do here is saved.</span>
     <select class="input input-sm" data-change="viewas-switch" aria-label="Preview another role">${[...ALL_ROLES, 'Event crew'].map(r => `<option ${r === S.viewAs.role ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
-    <button class="btn btn-sm btn-primary" data-act="viewas-exit">Exit preview</button></div>` : '';
-  return `${preview}<div class="shell ${S.navOpen ? 'nav-open' : ''} ${S.viewAs ? 'has-preview' : ''}">
+    <button class="btn btn-sm btn-primary" data-act="viewas-exit">Exit preview</button></div>`
+    : isFormer() ? `<div class="preview-banner viewonly-banner">${ic('eye', 16)}<span><b>View only</b> · ${esc(formerLabel(me))}. You can look at the Hub, but not change anything.</span></div>` : '';
+  return `${preview}<div class="shell ${S.navOpen ? 'nav-open' : ''} ${S.viewAs || isFormer() ? 'has-preview' : ''}">
     <aside class="side" aria-label="Main navigation">
       ${brand}
       <div class="side-user">${avatar(me.name, 34)}<div style="min-width:0"><div class="nm">${esc(me.name)}</div><div class="rl">${esc(roleLabel)}</div></div></div>
@@ -2383,9 +2410,11 @@ function renderShell() {
   </div>`;
 }
 
+// "Former Secretary (2025-2026)": how a view-only former member is described.
+const formerLabel = (me) => `Former ${str(me.formerRole) ? str(me.formerRole) : 'committee member'}${str(me.formerTerm) ? ` (${str(me.formerTerm)})` : ''}`;
 function renderGate() {
   return renderCenter('clock', 'The Hub isn’t open yet',
-    `<p>The Advisor is still setting up MPAC Hub for this term. You’ll be able to use it as soon as it’s published. Your account is ready${isCrew() ? '' : ' as <b>' + esc(S.me.role) + '</b>'}.</p>`,
+    `<p>The Advisor is still setting up MPAC Hub for this term. You’ll be able to use it as soon as it’s published. Your account is ready${isCrew() ? '' : isFormer() ? ' (view only)' : ' as <b>' + esc(S.me.role) + '</b>'}.</p>`,
     `<button class="btn btn-ghost" data-act="reload">${ic('refresh', 16)} Check again</button><span class="spacer"></span><button class="btn btn-subtle" data-act="signout">Sign out</button>`);
 }
 
@@ -2511,6 +2540,7 @@ const FORMS = {
         await Backend.batch([
           { op: 'set', col: 'pendingMembers', id: email, data: { name, email, role, studentId, claimedBy: null, claimedAt: null, invitedAt: now(), invitedBy: S.me.uid, invitedByName: S.me.name, source: 'manual', ...(prog ? { prog } : {}) } },
           logOp('added', name, '', role, val(fd, 'note'), email),
+          ...(typeof formerOf === 'function' && formerOf(email) ? [{ op: 'delete', col: 'formers', id: email }] : []),   // view only until now: back on the committee
         ]);
         closeModal(); toast(`${callName(name)} can now sign up as ${role}`);
       } catch (e) { formErr(form, friendlyError(e)); }
@@ -2546,6 +2576,42 @@ const FORMS = {
     ops.push(logOp('removed', name, row ? row.role : '', '', reason, email));
     await withBusy(btn, async () => {
       try { await Backend.batch(ops); closeModal(); toast(`${callName(name)}’s access has been removed`); }
+      catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
+  async viewonly(form, fd, btn) {
+    const { email, uid } = form.dataset;
+    const row = memberRows().find(r => r.email === email && (r.uid || '') === (uid || ''));
+    if (!row) return formErr(form, 'This member no longer exists.');
+    if (!validEmail(row.email)) return formErr(form, 'There’s no email on record for them. Remove them instead.');
+    const reason = val(fd, 'reason'), term = val(fd, 'term');
+    if (!reason) return formErr(form, 'Give a reason. It’s kept in the change history (Art. 15.3).');
+    if (!/^[A-Za-z0-9 \/-]{0,40}$/.test(term)) return formErr(form, 'Term: like 2025-2026.');
+    await withBusy(btn, async () => {
+      try { await Backend.batch(formerOps(row, term, reason)); closeModal(); toast(`${callName(row.name)} now has view-only access`); }
+      catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
+  async 'former-add'(form, fd, btn) {
+    const name = val(fd, 'name').replace(/\s+/g, ' '), email = val(fd, 'email').toLowerCase(), role = val(fd, 'role'), term = val(fd, 'term'), reason = val(fd, 'reason');
+    if (!name) return formErr(form, 'Enter their full name.');
+    if (!isEmail(email) || email.includes('/')) return formErr(form, 'Enter a valid email address.');
+    if (role && !ALL_ROLES.includes(role)) return formErr(form, 'Choose a position.');
+    if (!/^[A-Za-z0-9 \/-]{0,40}$/.test(term)) return formErr(form, 'Term: like 2025-2026.');
+    if (!reason) return formErr(form, 'Give a reason. It’s kept in the change history (Art. 15.3).');
+    if (S.data.members.some(m => str(m.email).toLowerCase() === email) || S.data.pending.some(p => p.id === email)) return formErr(form, 'That email is on the committee now. Use View only on their row instead.');
+    if (formerOf(email)) return formErr(form, 'They already have view-only access.');
+    await withBusy(btn, async () => {
+      try { await Backend.batch(formerOps({ name, email, role }, term, reason)); closeModal(); toast(`${callName(name)} now has view-only access`); }
+      catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
+  async 'former-remove'(form, fd, btn) {
+    const f = formerOf(form.dataset.email); if (!f) return formErr(form, 'They no longer have view-only access.');
+    const reason = val(fd, 'reason');
+    if (!reason) return formErr(form, 'Give a reason. It’s kept in the change history (Art. 15.3).');
+    await withBusy(btn, async () => {
+      try { await Backend.batch([{ op: 'delete', col: 'formers', id: f.id }, logOp('removed', f.name, 'View only', '', reason, f.id)]); closeModal(); toast(`${callName(f.name)}’s view-only access has been removed`); }
       catch (e) { formErr(form, friendlyError(e)); }
     });
   },
@@ -2606,6 +2672,9 @@ const ACTS = {
   invite: () => openInviteForm(),
   'change-role': (d) => openRoleForm(d.email, d.uid),
   'remove-member': (d) => openRemoveForm(d.email, d.uid, d.name),
+  'make-viewonly': (d) => openViewOnlyForm(d.email, d.uid),
+  'former-add': () => openFormerAddForm(),
+  'former-remove': (d) => openFormerRemoveForm(d.email),
 
   'cal-prev': () => { let { y, m } = S.cal; m--; if (m < 0) { m = 11; y--; } Object.assign(S.cal, { y, m }); render(); },
   'cal-next': () => { let { y, m } = S.cal; m++; if (m > 11) { m = 0; y++; } Object.assign(S.cal, { y, m }); render(); },
@@ -2715,7 +2784,25 @@ function calRow(it) {
     <div class="li-main"><div class="li-title">${esc(it.title)}</div><div class="li-sub">${esc([it.kind === 'meeting' ? 'Meeting' : it.idea ? 'Idea (proposed date)' : 'Activity', relDay(it.date) || fmtDate(it.date), fmtTime(it.time), it.place].filter(Boolean).join(' · '))}</div></div>${weekChip(it.date) ? `<span class="li-side wk-side">${weekChip(it.date)}</span>` : ''}</button>`;
 }
 
+// A former committee member with view-only access: what's coming up and the latest records, nothing to do.
+function renderFormerDashboard() {
+  const me = S.me, T = todayStr(), up = upcomingItems(30, 6);
+  const recent = S.data.documents.filter(d => ['approved', 'issued'].includes(d.status)).sort((a, b) => num(b.updatedAt) - num(a.updatedAt)).slice(0, 6);
+  return `
+  <section class="hero">
+    <div class="hero-top"><span class="role-chip">${ic('eye', 15)} View only</span><span class="hero-eyebrow">${esc(fmtDate(T, { long: true }))}</span></div>
+    <h2>${greeting()}, ${esc(callName(me.name))}</h2>
+    <p>${esc(formerLabel(me))}. You can look at the club’s activities, meetings, documents and records, but not change anything. To be on the committee again, ask an Advisor.</p>
+  </section>
+  <div class="grid g-main" style="margin-top:16px;align-items:start">
+    <div class="card"><div class="card-head"><div><h3>Coming up</h3><div class="sub">Events and meetings in the next 30 days</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="calendar">Calendar</button></div>
+      <div class="list">${up.length ? up.map(calRow).join('') : emptyState('calendar', 'Nothing in the next 30 days', '')}</div></div>
+    <div class="card"><div class="card-head"><div><h3>Latest documents</h3><div class="sub">Approved and issued</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="documents">Documents</button></div>
+      <div class="list">${recent.length ? recent.map(d => docRow(d)).join('') : emptyState('docs', 'No documents yet', '')}</div></div>
+  </div>`;
+}
 function renderRoleDashboard() {
+  if (isFormer()) return renderFormerDashboard();
   const role = myRole();
   const me = S.me;
   const T = todayStr();
@@ -2964,13 +3051,15 @@ function renderMembers() {
       <div class="li-side">${r.uid && flagged.has(r.uid) ? `<span class="chip chip-rejected plain" title="Absent without a reason from the last 3 committee meetings">3 absences · Art. 7.3.3</span>` : ''}${RENAMED_ROLES[r.role] ? '<span class="chip chip-rejected plain" title="Renamed in the constitution update">Old position name</span>' : ''}<span class="role-chip">${roleIcon(r.role, 15)} ${esc(r.role)}</span>${status(r)}
         ${memberProgSelect(r)}
         <button class="btn btn-ghost btn-sm" data-act="change-role" data-email="${esc(r.email)}" data-uid="${esc(r.uid || '')}">Change position</button>
+        <button class="btn btn-ghost btn-sm" data-act="make-viewonly" data-email="${esc(r.email)}" data-uid="${esc(r.uid || '')}">${ic('eye', 14)} View only</button>
         <button class="btn btn-danger btn-sm" data-act="remove-member" data-email="${esc(r.email)}" data-uid="${esc(r.uid || '')}" data-name="${esc(r.name)}">Remove</button></div>
     </div>`).join('') : emptyState('users', 'No members yet', 'Import the committee sheet, or add people one by one.')}</div></div>
+    ${formersCard()}
     <div class="section-title">Advisors (Admins)</div><div class="card"><div class="list">${S.data.admins.map(a => `<div class="li">${avatar(a.name || a.email || a.id, 32)}<div class="li-main"><div class="li-title">${esc(a.name || '(no name set)')}${a.id === S.me.uid ? ' <span class="muted">(you)</span>' : ''}</div><div class="li-sub">${esc(a.email || '')}</div></div></div>`).join('')}</div></div>
     <p class="small muted" style="margin-top:8px">Advisors sign in with ${ADMIN_EMAILS.map(esc).join(' or ')} and become Admins automatically. To change this list, edit ADMIN_EMAILS in the Hub’s config block and in the security rules.</p>
     <div class="section-title">Change history</div>
-    <div class="card"><div class="list">${log.length ? log.slice(0, 40).map(l => `<div class="li"><span class="role-ic" style="width:30px;height:30px">${ic(l.action === 'removed' ? 'x' : l.action === 'added' ? 'userPlus' : 'swap', 14)}</span>
-      <div class="li-main"><div class="li-title" style="font-size:13px;white-space:normal">${esc(l.memberName)} ${l.action === 'added' ? 'added as ' + esc(l.toRole) : l.action === 'removed' ? 'removed from ' + esc(l.fromRole) : 'moved from ' + esc(l.fromRole) + ' to ' + esc(l.toRole)}</div>
+    <div class="card"><div class="list">${log.length ? log.slice(0, 40).map(l => `<div class="li"><span class="role-ic" style="width:30px;height:30px">${ic(l.action === 'removed' ? 'x' : l.action === 'added' ? 'userPlus' : l.action === 'view-only' ? 'eye' : 'swap', 14)}</span>
+      <div class="li-main"><div class="li-title" style="font-size:13px;white-space:normal">${esc(l.memberName)} ${l.action === 'added' ? 'added as ' + esc(l.toRole) : l.action === 'removed' ? 'removed from ' + esc(l.fromRole || 'view only') : l.action === 'view-only' ? 'made view only' + (l.fromRole ? ' (former ' + esc(l.fromRole) + ')' : '') : 'moved from ' + esc(l.fromRole) + ' to ' + esc(l.toRole)}</div>
       <div class="li-sub" style="white-space:normal">${esc(fmtStamp(l.at))} by ${esc(l.byName)}${l.reason ? ' · “' + esc(l.reason) + '”' : ''}</div></div></div>`).join('') : emptyState('clock', 'No changes recorded yet', 'Reasons for reassigning or removing a member are kept here (Art. 15.3).')}</div></div>`;
 }
 
@@ -3011,6 +3100,77 @@ function openRemoveForm(email, uid, name) {
     <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-danger" type="submit">Remove access</button></div></form>`);
 }
 
+/* ---------------- former committee: view only (formers/{email}) ----------------
+   A former committee member keeps signing in and sees the Hub's pages (activities, meetings, documents, accounts,
+   records), but changes nothing: the app refuses every write and the rules allow them reads only (reader()).
+   Made from a member's row, from the committee sheet import (people not on the new sheet), or added by hand
+   (someone already removed). Inviting them again puts them back on the committee. */
+const formerList = () => arr(S.data.formers).slice().sort((a, b) => str(a.term).localeCompare(str(b.term)) * -1 || ALL_ROLES.indexOf(a.role) - ALL_ROLES.indexOf(b.role) || str(a.name).localeCompare(str(b.name)));
+const formerOf = (email) => arr(S.data.formers).find(f => f.id === str(email).toLowerCase()) || null;
+function formerOps(p, term, reason) {   // p: { name, email, role, uid? }
+  const email = str(p.email).toLowerCase(), ops = [];
+  if (S.data.pending.some(x => x.id === email)) ops.push({ op: 'delete', col: 'pendingMembers', id: email });
+  if (p.uid && S.data.members.some(m => m.id === p.uid)) ops.push({ op: 'delete', col: 'members', id: p.uid });
+  ops.push({ op: 'set', col: 'formers', id: email, data: { name: str(p.name).slice(0, 120), email, role: str(p.role).slice(0, 60), term: str(term).slice(0, 40), since: now(), by: S.me.uid, byName: str(S.me.name).slice(0, 120) } });
+  ops.push(logOp('view-only', p.name, p.role, 'View only', reason, email));
+  return ops;
+}
+function formersCard() {
+  const list = formerList(), loading = !S.loaded.formers;
+  return `<div class="section-title">Former committee (view only)</div>
+    <div class="card" data-formers><div class="card-head"><div><h3>View only</h3><div class="sub">They can sign in and look at the Hub, but can’t change anything</div></div>
+      <button class="btn btn-ghost btn-sm" data-act="former-add">${ic('userPlus', 14)} Add someone</button></div>
+    <div class="list">${loading ? `<div class="empty"><div class="spinner" style="margin:0 auto"></div></div>` : list.length ? list.map(f => {
+      const back = S.data.members.some(m => str(m.email).toLowerCase() === f.id) || S.data.pending.some(p => p.id === f.id);
+      return `<div class="li" style="flex-wrap:wrap" data-former="${esc(f.id)}">${avatar(f.name, 34)}
+        <div class="li-main" style="min-width:200px"><div class="li-title">${esc(f.name)}</div><div class="li-sub">${esc(f.id)}</div>
+          <div class="li-sub">${esc(formerLabel({ formerRole: f.role, formerTerm: f.term }))} · view only since ${esc(fmtStamp(f.since))}${f.byName ? ' by ' + esc(f.byName) : ''}</div></div>
+        <div class="li-side">${back ? '<span class="chip chip-accent plain" title="Invited or on the committee again: their committee access applies">Back on the committee</span>' : '<span class="chip plain">View only</span>'}
+          <button class="btn btn-danger btn-sm" data-act="former-remove" data-email="${esc(f.id)}">Remove access</button></div></div>`;
+    }).join('') : emptyState('eye', 'No one has view-only access', 'Use View only on a member above when their term ends, or Add someone who has already left.')}</div></div>`;
+}
+function openViewOnlyForm(email, uid) {
+  const row = memberRows().find(r => r.email === email && (r.uid || '') === (uid || ''));
+  if (!row) return;
+  const s = S.data.settings || {}, term = str(s.termLabel);
+  const ho = typeof hoFor === 'function' && term && ALL_ROLES.includes(row.role) ? hoFor(term, row.role) : null;
+  const hoNote = ALL_ROLES.includes(row.role) && (!ho || ho.status === 'draft') ? `<div class="notice full">${ic('alert', 17)}<div>${esc(callName(row.name))} hasn’t ${ho ? 'submitted' : 'written'} handover notes for ${esc(row.role)}${term ? ' (' + esc(term) + ')' : ''}. Once view only, they can’t write them (an Advisor still can).</div></div>` : '';
+  openModal(`${modalHead('Make ' + esc(row.name) + ' view only?')}
+    <form data-form="viewonly" data-email="${esc(email)}" data-uid="${esc(uid || '')}" novalidate><div class="modal-body"><div class="form-grid">
+      <p class="full" style="color:var(--ink-2);margin:0">They leave the committee (${esc(row.role)} becomes vacant) but can still sign in and look at the Hub: activities, meetings, documents, accounts and their own handover notes. They can’t change anything. You can remove their access later, or invite them again to bring them back.</p>
+      ${row.email ? '' : `<div class="notice full">${ic('alert', 17)}<div>There’s no email on record for them, so view-only access can’t be set. Remove them instead.</div></div>`}
+      ${hoNote}
+      <div class="field"><label for="vo-term">Their term</label><input class="input" id="vo-term" name="term" maxlength="40" value="${esc(term)}" placeholder="e.g. 2025-2026"><span class="help">Shown as “Former ${esc(row.role)} (term)”</span></div>
+      <div class="field full"><label for="vo-reason">Reason<span class="req">*</span></label><textarea class="input" id="vo-reason" name="reason" maxlength="500" rows="2">${esc(term ? `Term ${term} ended` : 'Term ended')}</textarea><span class="help">Recorded in the change history (Art. 15.3).</span></div>
+      <div class="form-error full" data-err hidden></div>
+    </div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit"${row.email ? '' : ' disabled'}>${ic('eye', 15)} Make view only</button></div></form>`);
+}
+function openFormerAddForm() {
+  const prev = typeof termPrevLabel === 'function' ? termPrevLabel() : '';
+  openModal(`${modalHead('Add someone with view-only access')}
+    <form data-form="former-add" novalidate><div class="modal-body"><div class="form-grid">
+      <p class="full" style="color:var(--ink-2);margin:0">For a former committee member who has already been removed. They sign in with this email and can look at the Hub, but can’t change anything.</p>
+      <div class="field full"><label for="fa-name">Full name<span class="req">*</span></label><input class="input" id="fa-name" name="name" maxlength="80" required></div>
+      <div class="field full"><label for="fa-email">Email<span class="req">*</span></label><input class="input" id="fa-email" name="email" type="email" maxlength="120" required placeholder="The email they sign in with"></div>
+      <div class="field"><label for="fa-role">Former position</label><select class="input" id="fa-role" name="role"><option value="">Committee member</option>${ALL_ROLES.map(r => `<option>${esc(r)}</option>`).join('')}</select></div>
+      <div class="field"><label for="fa-term">Their term</label><input class="input" id="fa-term" name="term" maxlength="40" value="${esc(prev === 'last term' ? '' : prev)}" placeholder="e.g. 2025-2026"></div>
+      <div class="field full"><label for="fa-reason">Reason<span class="req">*</span></label><input class="input" id="fa-reason" name="reason" maxlength="500" value="Former committee member: view only"></div>
+      <div class="form-error full" data-err hidden></div>
+    </div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">${ic('eye', 15)} Give view-only access</button></div></form>`);
+}
+function openFormerRemoveForm(email) {
+  const f = formerOf(email); if (!f) return;
+  openModal(`${modalHead('Remove ' + esc(f.name) + '’s view-only access?')}
+    <form data-form="former-remove" data-email="${esc(f.id)}" novalidate><div class="modal-body"><div class="form-grid">
+      <p class="full" style="color:var(--ink-2);margin:0">They can no longer sign in to the Hub. What they did as a committee member is kept.</p>
+      <div class="field full"><label for="fr-reason">Reason<span class="req">*</span></label><input class="input" id="fr-reason" name="reason" maxlength="500" value="View-only access ended"></div>
+      <div class="form-error full" data-err hidden></div>
+    </div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-danger" type="submit">Remove access</button></div></form>`);
+}
+
 /* ---------------- committee sheet import (Position | Name | Email) ---------------- */
 function openSheetImport() {
   const s = S.data.settings || {};
@@ -3043,7 +3203,10 @@ function openSheetImport() {
       <div class="table-wrap"><table class="imp-table"><thead><tr><th>Position</th><th>Name and email</th><th>What happens</th></tr></thead><tbody>
         ${plan.rows.map(r => `<tr><td>${esc(r.role)}</td><td><b>${esc(r.name)}</b><div class="small ${r.email && !validEmail(r.email) ? 'bad' : 'muted'}" style="overflow-wrap:anywhere">${esc(r.email) || 'No email'}</div></td><td><span class="chip ${label[r.status][1]}">${label[r.status][0]}</span>${r.status === 'role' ? `<div class="small muted">was ${esc(r.was)}</div>` : ''}</td></tr>`).join('')}
       </tbody></table></div>
-      ${plan.gone.length ? `<label class="check" style="margin-top:12px;align-items:flex-start"><input type="checkbox" id="si-remove" ${plan.newTerm ? 'checked' : ''}> <span>Remove the ${plan.gone.length} ${plan.gone.length === 1 ? 'person' : 'people'} not on this sheet: ${plan.gone.map(g => esc(g.name) + ' (' + esc(g.role) + ')').join(', ')}. Reason recorded: “Not on the committee sheet${I.term ? ' for ' + esc(I.term) : ''}”.</span></label>` : ''}
+      ${plan.gone.length ? `<div class="field" style="margin-top:12px"><label for="si-gone">The ${plan.gone.length} ${plan.gone.length === 1 ? 'person' : 'people'} not on this sheet: ${plan.gone.map(g => esc(g.name) + ' (' + esc(g.role) + ')').join(', ')}</label>
+        <select class="input" id="si-gone"><option value="viewonly"${plan.newTerm ? ' selected' : ''}>Make them view only (former committee): they can look, not change</option><option value="remove">Remove their access</option><option value="keep"${plan.newTerm ? '' : ' selected'}>Leave them as they are</option></select>
+        <span class="help">Reason recorded: “Not on the committee sheet${I.term ? ' for ' + esc(I.term) : ''}”.</span></div>` : ''}
+      ${plan.rows.some(r => r.status === 'new' && formerOf(r.email)) ? `<p class="small muted" style="margin-top:8px">${esc(plan.rows.filter(r => r.status === 'new' && formerOf(r.email)).map(r => r.name).join(', '))}: view only now; the invite brings them back onto the committee.</p>` : ''}
       ${plan.rows.some(r => r.status === 'bad') ? `<p class="small" style="color:var(--rejected);margin-top:8px">Rows marked “Not a committee position” are skipped. The Hub uses the constitution’s positions: ${ALL_ROLES.map(esc).join(', ')}.</p>` : ''}
     </div>
     <div class="modal-foot"><button class="btn btn-ghost" data-act="si-back">Back</button><button class="btn btn-primary" data-act="si-apply">${ic('check', 15)} Apply</button></div>`, { wide: true, noFocus: true, onClose: () => { S.sheetImport = null; } });
@@ -3083,7 +3246,7 @@ async function applySheetImport(btn) {
   I.term = str(($('#si-term') || {}).value).trim().slice(0, 40);
   const start = str(($('#si-start') || {}).value);
   const plan = sheetPlan(I.result.people);
-  const removeGone = !!($('#si-remove') || {}).checked;
+  const gone = str(($('#si-gone') || {}).value) || 'keep', removeGone = gone !== 'keep';
   const s = S.data.settings || {};
   const ops = [];
   const t = now();
@@ -3092,6 +3255,7 @@ async function applySheetImport(btn) {
     if (r.status === 'new') {
       ops.push({ op: 'set', col: 'pendingMembers', id: r.email, data: { name: r.name, email: r.email, role: r.role, studentId: r.studentId || '', claimedBy: null, claimedAt: null, invitedAt: t, invitedBy: S.me.uid, invitedByName: S.me.name, source: 'sheet' } });
       ops.push(logOp('added', r.name, '', r.role, reason, r.email));
+      if (formerOf(r.email)) ops.push({ op: 'delete', col: 'formers', id: r.email });   // back on the committee
     } else if (r.status === 'role') {
       if (S.data.pending.some(p => p.id === r.email)) ops.push({ op: 'update', col: 'pendingMembers', id: r.email, data: { role: r.role } });
       const m = S.data.members.find(x => str(x.email).toLowerCase() === r.email);
@@ -3099,10 +3263,15 @@ async function applySheetImport(btn) {
       ops.push(logOp('role-changed', r.name, r.was, r.role, reason, r.email));
     }
   });
-  if (removeGone) plan.gone.forEach(g => {
+  const goneWhy = `Not on the committee sheet${I.term ? ' for ' + I.term : ''}`;
+  if (gone === 'viewonly') plan.gone.forEach(g => {
+    if (g.email && validEmail(g.email)) ops.push(...formerOps(g, str(s.termLabel), goneWhy));   // the term they served: the one before this import
+    else { if (g.uid) ops.push({ op: 'delete', col: 'members', id: g.uid }); ops.push(logOp('removed', g.name, g.role, '', goneWhy, g.email)); }
+  });
+  else if (gone === 'remove') plan.gone.forEach(g => {
     if (g.email && S.data.pending.some(p => p.id === g.email)) ops.push({ op: 'delete', col: 'pendingMembers', id: g.email });
     if (g.uid) ops.push({ op: 'delete', col: 'members', id: g.uid });
-    ops.push(logOp('removed', g.name, g.role, '', `Not on the committee sheet${I.term ? ' for ' + I.term : ''}`, g.email));
+    ops.push(logOp('removed', g.name, g.role, '', goneWhy, g.email));
   });
   const label = I.term || str(s.termLabel);
   const settings = { ...s, termLabel: label, ...withTermStart(s, label, /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : termStartOf(label)), committeeImportedAt: t, updatedAt: t, updatedBy: S.me.uid, updatedByName: S.me.name,
@@ -3116,7 +3285,7 @@ async function applySheetImport(btn) {
       for (let i = 0; i < ops.length; i += 450) await Backend.batch(ops.slice(i, i + 450));
       const n = plan.rows.filter(r => r.status === 'new').length, c = plan.rows.filter(r => r.status === 'role').length;
       S.sheetImport = null; modalCleanup = null; closeModal();
-      toast(`Done: ${n} invited, ${c} changed${removeGone && plan.gone.length ? ', ' + plan.gone.length + ' removed' : ''}`);
+      toast(`Done: ${n} invited, ${c} changed${removeGone && plan.gone.length ? `, ${plan.gone.length} ${gone === 'viewonly' ? 'made view only' : 'removed'}` : ''}`);
     } catch (e) { toast(friendlyError(e), true); }
   });
 }
@@ -3151,7 +3320,7 @@ function renderAccount() {
   const me = S.realMe || S.me, u = S.user || {};
   return pageHead('Account', '') + `<div class="grid g-2" style="align-items:start">
     <div class="card"><div class="card-head"><h3>Your details</h3></div><div class="card-body">
-      <div class="row" style="margin-bottom:12px">${avatar(me.name, 46)}<div><div style="font-weight:700;font-size:16px">${esc(me.name)}</div><div class="muted small">${esc(me.type === 'admin' ? 'Advisor (Admin)' : me.type === 'crew' ? 'Event committee' : me.role)}</div></div></div>
+      <div class="row" style="margin-bottom:12px">${avatar(me.name, 46)}<div><div style="font-weight:700;font-size:16px">${esc(me.name)}</div><div class="muted small">${esc(me.type === 'admin' ? 'Advisor (Admin)' : me.type === 'crew' ? 'Event committee' : me.type === 'former' ? formerLabel(me) + ' · view only' : me.role)}</div></div></div>
       <dl class="kv" style="margin:0"><dt>Email</dt><dd>${esc(me.email)}</dd>${Backend.mode === 'firebase' ? `<dt>Email verified</dt><dd>${u.emailVerified ? 'Yes' : 'No'}</dd>` : ''}</dl>
       ${me.type === 'admin' && !S.viewAs ? `<form data-form="admin-name" style="margin-top:16px" class="field"><label for="a-name">Display name</label><div class="row"><input class="input" id="a-name" name="name" maxlength="60" value="${esc(me.name)}"><button class="btn btn-ghost" type="submit">Save</button></div></form>` : `<p class="small muted" style="margin-top:12px">Your name and position are set by the Advisor. Ask them if something is wrong.</p>`}
     </div></div>
@@ -3159,7 +3328,7 @@ function renderAccount() {
       ${Backend.mode === 'firebase' ? `<div><b>Password</b><p class="small muted" style="margin:3px 0 10px">We’ll email you a link to set a new password.</p><button class="btn btn-ghost btn-sm" data-act="reset-own">${ic('mail', 14)} Send reset link</button></div>` : `<p class="small muted">Password tools are available once the Hub is connected to Firebase.</p>`}
       ${hookHtml(HOOKS.securityItems)}
       ${S.viewAs ? '' : `<div><b>Sign out</b><p class="small muted" style="margin:3px 0 10px">Sign out of MPAC Hub on this device.</p><button class="btn btn-ghost btn-sm" data-act="signout">${ic('logout', 14)} ${Backend.mode === 'demo' ? 'Switch person' : 'Sign out'}</button></div>`}
-    </div></div></div>${HOOKS.accountCards.length ? `<div class="stack" style="margin-top:16px">${hookHtml(HOOKS.accountCards)}</div>` : ''}`;
+    </div></div></div>${HOOKS.accountCards.length && !isFormer() ? `<div class="stack" style="margin-top:16px">${hookHtml(HOOKS.accountCards)}</div>` : ''}`;
 }
 
 /* ---------------- wiring ---------------- */
@@ -13296,10 +13465,12 @@ Object.assign(ACTS, {
    map pins, and the campus location. Planners pick a venue in the idea, event-details
    and meeting forms; event and meeting pages then show the map (free OpenStreetMap
    maps, n2-clubmap.js) with Route, Google Maps and Waze.
-   Data: settings/venues = { venues: [{ id, name, kind, place, address, lat?, lng?, tips, capacity?, cm?, cx?, cy? }],
+   Data: settings/venues = { venues: [{ id, name, kind, place, address, lat?, lng?, tips, capacity?, book?, cm?, cx?, cy? }],
                              campus?: { lat, lng, label }, updatedAt, updatedBy, updatedByName }   (staff read, Advisors write)
          campus: where the college is; campus rooms without a pin of their own get their route there.
          cm, cx, cy: the venue's place on a campus map picture (n3-campusmap.js), 0–1 across and down.
+         book: the venue's page in the college's booking system (https://, since 13 Nov 2026 · 2): a Booking page
+           button on its cards, the Venues page and the venue picker.
          settings/maps   = { key, … } the Google Maps key of earlier versions: no longer used (Club settings can remove it).
    Rules: src/rules/68-venues.rules.
    ===================================================================== */
@@ -13422,6 +13593,11 @@ function venPinHint(input) {
 }
 
 /* ---------------- venue picker (idea, event details, meeting forms) ---------------- */
+// The venue's booking page (the college's booking system): an https:// link, or '' when not set or not usable.
+const VEN_BOOK_MAX = 500;
+const venBookOk = (u) => /^https:\/\/[^\s"'<>]+$/i.test(str(u)) && str(u).length <= VEN_BOOK_MAX;
+const venBook = (v) => (v && venBookOk(v.book) ? str(v.book) : '');
+const venBookBtn = (v, cls = 'btn-ghost') => venBook(v) ? `<a class="btn ${cls} btn-sm" href="${esc(venBook(v))}" target="_blank" rel="noopener noreferrer" data-ven-book="${esc(v.id)}" aria-label="${esc('Booking page for ' + v.name)}">${ic('calendar', 14)} Booking page</a>` : '';
 const venLinkIn = (t) => (/https:\/\/[^\s"'<>]+/i.exec(str(t)) || [])[0] || '';
 const venLooksOnline = (t) => /^[a-z][a-z0-9+.-]*:\/\//i.test(t) || /\b(google meet|meet|zoom|teams|webex|skype|discord|online)\b/i.test(t);
 function venDescribe(v) {
@@ -13431,7 +13607,7 @@ function venPickTip(text) {
   const t = str(text).trim();
   if (!t) return '';
   const v = venFind(t);
-  if (v) return `${ic('pin', 13)}<span><b>Saved venue</b> · ${esc(venDescribe(v))}${v.tips ? `. <b>Tip:</b> ${esc(v.tips)}` : ''}</span>`;
+  if (v) return `${ic('pin', 13)}<span><b>Saved venue</b> · ${esc(venDescribe(v))}${v.tips ? `. <b>Tip:</b> ${esc(v.tips)}` : ''}${venBook(v) ? `. <a href="${esc(venBook(v))}" target="_blank" rel="noopener noreferrer" data-ven-book="${esc(v.id)}">Book it on the booking page</a>` : ''}</span>`;
   if (venLooksOnline(t) || !venList().length) return '';
   return `${ic('info', 13)}<span>Not on the venue list, so the page shows a Google Maps search link instead of a map.</span>`;
 }
@@ -13475,7 +13651,7 @@ function venPlaceCard(v, label) {
   const where = cp ? ` · on ${esc(cmapMapLabel(cp.m))}` : t && t.site ? ' · route to the campus' : venHasPin(v) ? '' : v.address ? ' · found by address' : '';
   const go = typeof vmapGoBtns === 'function' ? vmapGoBtns(v) : '';
   const walk = typeof cwalkBtn === 'function' ? cwalkBtn(v) : '';
-  const btns = go + walk + (cp ? `<button class="btn ${go || walk ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="cmap-full" data-id="${esc(cp.m.id)}" data-v="${esc(v.id)}">${ic('cmap-full', 14)} Campus map full size</button>` : '');
+  const btns = go + walk + (cp ? `<button class="btn ${go || walk ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="cmap-full" data-id="${esc(cp.m.id)}" data-v="${esc(v.id)}">${ic('cmap-full', 14)} Campus map full size</button>` : '') + venBookBtn(v);
   return `<div class="card ven-card" data-ven-card="${esc(v.id)}"><div class="card-head"><div><h3>${esc(label)}: ${esc(v.name)}</h3><div class="sub">${esc(VEN_KINDS[v.kind] || VEN_KINDS.campus)}${where}</div></div></div>
     <div class="card-body ${map ? 'ven-body' : ''}">${map}<div class="ven-info">
       ${meta ? `<dl class="detail-meta">${meta}</dl>` : ''}
@@ -13531,6 +13707,7 @@ function venRow(v, admin) {
     <div class="li-side">${uses ? `<span class="chip plain" title="Activities and meetings with this venue">Used by ${uses}</span>` : ''}
       ${cp || (venHasPin(v) && !(v.kind !== 'outside' && typeof cmapActive === 'function' && cmapActive())) ? `<button class="btn btn-ghost btn-sm" data-act="vmap-focus" data-id="${esc(v.id)}" aria-label="${esc('Show ' + v.name + ' on the club map')}">${ic('pin', 14)} Show</button>` : ''}
       ${venTarget(v) || str(v.address).trim() ? `<button class="btn btn-ghost btn-sm" data-act="vmap-route" data-id="${esc(v.id)}" aria-label="${esc('Route to ' + v.name)}">${ic('ven-dir', 14)} Route</button>` : ''}
+      ${venBookBtn(v)}
       ${admin ? `<span class="row-btns"><button class="btn btn-ghost btn-icon btn-sm" data-act="ven-edit" data-id="${esc(v.id)}" aria-label="${esc('Edit ' + v.name)}">${ic('edit', 15)}</button><button class="btn btn-ghost btn-icon btn-sm" data-act="ven-del" data-id="${esc(v.id)}" aria-label="${esc('Remove ' + v.name)}">${ic('trash', 15)}</button></span>` : ''}</div></div>`;
 }
 function renderVenues() {
@@ -13562,7 +13739,7 @@ HOOKS.nav.push({ v: 'venues', icon: 'pin', who: 'admin', after: 'settings' });
 /* ---------------- add / edit / remove (Advisor) ---------------- */
 function venOpenForm(v, preset = {}) {
   if (!isAdmin()) return toast('Only the Advisor can change the venue list.', true);
-  const x = v || { name: preset.name || '', kind: 'campus', place: '', address: '', tips: '', capacity: '' };
+  const x = v || { name: preset.name || '', kind: 'campus', place: '', address: '', tips: '', capacity: '', book: '' };
   const pin = v && venHasPin(v) ? `${v.lat}, ${v.lng}` : '';
   const uses = v ? venUses(v.name) : 0;
   // With a campus map, a campus room is placed on that picture; the street map to place a pin is for outside places
@@ -13579,6 +13756,7 @@ function venOpenForm(v, preset = {}) {
       <div class="field full"><label for="vn-pin">Map pin${campus ? ' (street map)' : ''}</label><input class="input mono" id="vn-pin" name="pin" maxlength="2000" autocomplete="off" spellcheck="false" value="${esc(pin)}" placeholder="Tap the map below, search, or paste a Google Maps link or 5.2765, 100.4321"><span class="help" id="vn-pin-hint" aria-live="polite">${venPinHintHtml(venParsePin(pin))}</span></div>
       ${gpick !== null ? `<div class="field full" data-gpick-field${gpick ? '' : ' hidden'}><span class="label">Place the pin</span>${typeof vmapSearchHtml === 'function' ? vmapSearchHtml('vn-pin') : ''}<div data-gpick>${gpick}</div><span class="help">Tap where the venue is, or drag the pin. The other venues${venCampusSite() ? ' and the campus' : ''} are shown faintly.</span></div>` : ''}
       <div class="field full"><label for="vn-addr">Address</label><input class="input" id="vn-addr" name="address" maxlength="200" value="${esc(x.address)}" placeholder="Street address"><span class="help">Used for the map when there’s no pin.</span></div>
+      <div class="field full"><label for="vn-book">Booking page</label><input class="input mono" id="vn-book" name="book" maxlength="${VEN_BOOK_MAX}" autocomplete="off" spellcheck="false" value="${esc(str(x.book))}" placeholder="https://… (the venue’s page in the college booking system)"><span class="help">Paste the link to this venue in the booking system. Its cards, the Venues page and the venue picker then show a Booking page button.</span></div>
       <div class="field full"><label for="vn-tips">Tips for planners</label><textarea class="input" id="vn-tips" name="tips" maxlength="300" rows="3" placeholder="e.g. Switch the alarm off a day before">${esc(x.tips)}</textarea><span class="help">Shown under the venue field and on event and meeting pages.</span></div>
       ${uses ? `<div class="notice info full">${ic('info', 17)}<div>${uses === 1 ? 'One activity or meeting uses' : uses + ' activities and meetings use'} this venue. They match it by name, so a new name only applies to the ones you change.</div></div>` : ''}
       <div class="form-error full" data-err hidden></div>
@@ -13592,7 +13770,7 @@ Object.assign(FORMS, {
     const id = form.dataset.id || '';
     const name = val(fd, 'name').replace(/\s+/g, ' ');
     const kind = val(fd, 'kind') === 'outside' ? 'outside' : 'campus';
-    const place = val(fd, 'place'), tips = val(fd, 'tips'), capRaw = val(fd, 'capacity');
+    const place = val(fd, 'place'), tips = val(fd, 'tips'), capRaw = val(fd, 'capacity'), book = val(fd, 'book').trim();
     let address = val(fd, 'address').replace(/\s+/g, ' ');
     if (!name) return formErr(form, 'Give the venue a name.');
     if (name.length > 80) return formErr(form, 'Keep the name to 80 characters.');
@@ -13600,6 +13778,7 @@ Object.assign(FORMS, {
     const dup = cur.find(v => v.id !== id && venNorm(v.name) === venNorm(name));
     if (dup) return formErr(form, `There’s already a venue called “${dup.name}”. Use a different name or edit that one.`);
     if (place.length > 120 || address.length > 200 || tips.length > 300) return formErr(form, 'One of the fields is too long.');
+    if (book && !venBookOk(book)) return formErr(form, book.length > VEN_BOOK_MAX ? 'The booking page link is too long.' : 'The booking page link starts with https:// and has no spaces.');
     let capacity = 0;
     if (capRaw !== '') {
       capacity = Number(capRaw);
@@ -13619,6 +13798,7 @@ Object.assign(FORMS, {
     if (pin.kind === 'pin') { v.lat = pin.lat; v.lng = pin.lng; }
     if (cpin) Object.assign(v, cpin);
     if (capacity) v.capacity = capacity;
+    if (book) v.book = book;
     if (id && !cur.some(x => x.id === id)) return formErr(form, 'Someone removed this venue while you were editing. Close this and add it again.');
     if (!id && cur.length >= VEN_MAX) return formErr(form, `The list holds up to ${VEN_MAX} venues. Remove one the club no longer uses first.`);
     const next = id ? cur.map(x => x.id === id ? v : x) : [...cur, v];
@@ -15627,6 +15807,7 @@ HOOKS.data.hoRole = () => [];
 HOOKS.watch.push(({ w, me }) => {
   HO.open = null; HO.edit = null; HO.term = '';    // a new sign-in starts fresh
   if (me.type === 'admin') w('hoAll', 'handovers', null, { quiet: true });
+  else if (me.type === 'former') w('hoMine', 'handovers', [['fromUid', '==', me.uid]], { quiet: true });   // their own notes, to read
   else if (me.type === 'member') {
     w('hoMine', 'handovers', [['fromUid', '==', me.uid]], { quiet: true });
     if (me.role) w('hoRole', 'handovers', [['role', '==', me.role]], { quiet: true });
@@ -15735,6 +15916,12 @@ function renderHandover() {
   if (isCrew()) return '';
   if (HO.open) return hoAdminOne(HO.open.role, HO.open.term);
   if (isAdmin()) return hoAdminPage();
+  if (isFormer()) {   // view only: the notes they wrote, to read
+    const mine = hoList().filter(h => h.fromUid === S.me.uid).sort((a, b) => num(b.updatedAt) - num(a.updatedAt));
+    return pageHead('Handover', 'The handover notes you wrote. You have view-only access, so an Advisor makes any change.')
+      + (mine.length ? mine.map(h => `<div class="card" style="margin-bottom:16px"><div class="card-head"><div><h3>${esc(h.role)}, ${esc(h.term)}</h3><div class="sub">${esc(fmtStamp(h.updatedAt))}</div></div>${hoStatusChip(h)}</div><div class="card-body">${hoView(h)}</div></div>`).join('')
+        : `<div class="card">${emptyState('swap', 'No handover notes', 'You didn’t write handover notes in the Hub.')}</div>`);
+  }
   if (!myRole()) return pageHead('Handover', '');
   return hoMemberPage();
 }
