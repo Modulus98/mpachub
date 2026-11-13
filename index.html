@@ -1508,7 +1508,7 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-const HUB_VERSION = '13 Nov 2026 · 2';
+const HUB_VERSION = '13 Nov 2026 · 3';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -1785,6 +1785,8 @@ const FirebaseBackend = {
     await u.updatePassword(next);
   },
   sendVerification() { return this.auth.currentUser.sendEmailVerification(); },
+  // The signed-in person's ID token, for the club's email-notice script (e2-mail.js) to read Firestore as them.
+  async idToken() { const u = this.auth.currentUser; return u ? u.getIdToken() : ''; },
   async refreshUser() {
     const u = this.auth.currentUser; if (!u) return null;
     await u.reload(); await u.getIdToken(true);
@@ -1880,6 +1882,7 @@ const DemoBackend = (() => {
     async changePassword(current, next) { await wait(); if (!current) { const e = new Error('wrong'); e.code = 'auth/wrong-password'; throw e; } },
     async sendVerification() { await wait(); },
     async refreshUser() { return current; },
+    async idToken() { return current ? 'demo' : ''; },
     async getDoc(col, id) { await wait(30); const d = C(col).get(id); return d ? { id, ...clone(d) } : null; },
     async query(col, where) { await wait(30); return [...C(col)].map(([id, d]) => ({ id, ...clone(d) })).filter(d => matches(d, where)); },
     newId() { return rid(); },
@@ -6020,8 +6023,12 @@ Object.assign(ACTS, {
     const verb = d.type === 'report' ? 'Verify' : d.type === 'proposal' ? 'Approve' : 'Mark as checked';
     const sig = d.type !== 'proposal' && typeof esigNote === 'function' ? esigNote(esigUid(), 'checked') : '';
     if (!(await confirmDialog({ title: verb + '?', body: (d.type === 'proposal' ? 'You approve the proposal and it goes to the Advisor to confirm (Part D).' : `Your name goes in the “${d.type === 'report' ? 'Verified by President' : 'Checked by'}” box and the document moves on to the Advisor.`) + (sig ? ' ' + esc(sig) : ''), confirm: verb }))) return;
-    try { await Backend.batch([{ op: 'update', col: 'documents', id: d.id, data: { status: 'checked', checkedBy: S.me.uid, checkedByName: S.me.name, checkedByRole: S.me.role, checkedAt: now(), ...docStamp() } }, ...noteOps('admins', `${d.type === 'proposal' ? 'Confirm' : d.type === 'report' ? 'Review' : 'Approve'}: ${d.title}`, `${verb === 'Approve' ? 'Approved' : verb === 'Verify' ? 'Verified' : 'Checked'} by ${S.me.name} (${S.me.role}).`, { view: 'doc', id: d.id })]); toast('Sent to the Advisor'); }
+    const did = `${verb === 'Approve' ? 'Approved' : verb === 'Verify' ? 'Verified' : 'Checked'} by ${S.me.name} (${S.me.role}).`;
+    const who = typeof docMailWho === 'function' ? docMailWho({ ...d, checkedBy: S.me.uid }) : [];   // the people concerned (e2-mail.js)
+    try { await Backend.batch([{ op: 'update', col: 'documents', id: d.id, data: { status: 'checked', checkedBy: S.me.uid, checkedByName: S.me.name, checkedByRole: S.me.role, checkedAt: now(), ...docStamp() } }, ...noteOps('admins', `${d.type === 'proposal' ? 'Confirm' : d.type === 'report' ? 'Review' : 'Approve'}: ${d.title}`, did, { view: 'doc', id: d.id }),
+      ...noteOps(who, `${verb === 'Approve' ? 'Approved by the ' + S.me.role : verb === 'Verify' ? 'Verified' : 'Checked'}: ${d.title}`, `${did} It now goes to the Advisor.`, { view: 'doc', id: d.id })]); toast('Sent to the Advisor'); }
     catch (e) { return toast(friendlyError(e), true); }
+    if (typeof mailNotify === 'function') mailNotify('doc', d.id, who);
     if (typeof esigSignOff === 'function') await esigSignOff(d.id, 'checked');
   },
   'doc-return': () => openDocDecision('return'),
@@ -6152,8 +6159,9 @@ Object.assign(FORMS, {
         const upd = approve
           ? { status: 'approved', approvedBy: S.me.uid, approvedByName: S.me.name, approvedAt: t, approveNote: note, ...docStamp() }
           : { status: 'returned', returnNote: note, returnedBy: S.me.uid, returnedByName: S.me.name, returnedByRole: isAdmin() ? 'Advisor' : S.me.role, returnedAt: t, ...docStamp() };
-        const tell = [d.preparedBy || d.createdBy, ...(approve ? [] : [])];
+        const tell = typeof docMailWho === 'function' ? docMailWho(d) : [d.preparedBy || d.createdBy];   // the people concerned (e2-mail.js)
         await Backend.batch([{ op: 'update', col: 'documents', id: d.id, data: upd }, ...noteOps(tell, `${approve ? (d.type === 'proposal' ? 'Confirmed' : d.type === 'report' ? 'Reviewed' : 'Approved') : 'Returned'}: ${d.title}`, approve ? (note || 'By the Advisor.') : `${S.me.name}: ${note}`, { view: 'doc', id: d.id })]);
+        if (typeof mailNotify === 'function') mailNotify('doc', d.id, tell);
         if (approve && typeof esigSignOff === 'function') await esigSignOff(d.id, 'approved');   // before the PDF is made
         closeModal(); toast(approve ? (conn ? 'Done. Saving the approved copy to Google Drive…' : 'Done. The names and date now print in the sign-off boxes.') : 'Returned for changes');
         if (conn) dsAutoSave(d.id, conn);
@@ -6383,10 +6391,10 @@ function actOverviewTab(a) {
     `<button class="btn btn-primary" data-act="act-director" data-id="${esc(a.id)}">${ic('user', 14)} Choose director</button>`));
   if (admin && a.stage === 'director') out.push(actionCard('user', `Approve ${esc(a.director.name)} as event director`, `Chosen by ${esc((a.directorSetBy || {}).name || '')}${a.directorNote ? ': “' + esc(a.directorNote) + '”' : ''}. Approving starts the planning: Gantt chart, itinerary, proposal, budget and publicity.`,
     `<button class="btn btn-danger" data-act="act-director-decide" data-id="${esc(a.id)}" data-decision="reject">Choose someone else</button><button class="btn btn-approve" data-act="act-director-decide" data-id="${esc(a.id)}" data-decision="approve">${ic('check', 14)} Approve director</button>`));
-  const editable = isProposer(a) && ['idea', 'rejected'].includes(a.stage);
+  const editable = canEditIdea(a);
   const p = a.proposer || {};
   out.push(`<div class="card"><div class="card-head"><div><h3>The idea</h3><div class="sub">Proposed by ${esc(p.name || '')}${p.role ? ' (' + esc(p.role) + ')' : ''} · ${esc(fmtStamp(a.createdAt))}</div></div>
-      ${editable ? `<button class="btn btn-ghost btn-sm" data-act="edit-idea" data-id="${esc(a.id)}">${ic('edit', 14)} ${a.stage === 'rejected' ? 'Edit & resubmit' : 'Edit'}</button>` : ''}</div>
+      ${editable ? `<button class="btn btn-ghost btn-sm" data-act="edit-idea" data-id="${esc(a.id)}">${ic('edit', 14)} ${ideaEditMode(a) === 'resubmit' ? 'Edit & resubmit' : 'Edit'}</button>` : ''}</div>
     <div class="card-body">
       <div class="prose">${esc(a.summary || '')}</div>
       <dl class="detail-meta" style="margin-top:14px">
@@ -6634,11 +6642,31 @@ function renderCrewHome() {
 }
 
 /* ---------------- forms ---------------- */
+// Who can edit the idea (title, what it is, objectives, proposed date and venue, who it's for, rough budget):
+// the proposer until the Advisor decides (a recommended idea then goes back for a fresh review; a rejected one is
+// resubmitted), the President and VP until the Advisor decides, and the Advisors at any stage but withdrawn.
+function ideaEditMode(a) {
+  if (!a || a.stage === 'withdrawn' || S.viewAs || isCrew() || (typeof isFormer === 'function' && isFormer())) return '';
+  if (isProposer(a) && a.stage === 'rejected') return 'resubmit';
+  if (isAdmin()) return 'edit';
+  if (['idea', 'recommended'].includes(a.stage) && PLANNER_ROLES.includes(myRole())) return 'edit';
+  if (isProposer(a)) return a.stage === 'idea' ? 'edit' : a.stage === 'recommended' ? 'rereview' : a.stage === 'rejected' ? 'resubmit' : '';
+  return '';
+}
+const canEditIdea = (a) => !!ideaEditMode(a);
 function openIdeaForm(a) {
   const x = a || { title: '', summary: '', objectives: '', proposedDate: '', proposedVenue: '', audience: '', estBudget: '' };
-  openModal(`${modalHead(a ? (a.stage === 'rejected' ? 'Edit & resubmit the idea' : 'Edit the idea') : 'Propose an activity idea')}
+  const mode = a ? ideaEditMode(a) : 'new';
+  if (a && !mode) return toast('This idea can’t be edited now.', true);
+  const p = a ? (a.proposer || {}) : {};
+  const note = !a ? `<div class="notice info full">${ic('info', 17)}<div>The President or Vice President reviews your idea first, then the Advisor decides. You’ll get a notification either way.</div></div>`
+    : mode === 'resubmit' ? `<div class="notice full">${ic('undo', 17)}<div>Saving sends it back to the President and VP for a fresh review.</div></div>`
+    : mode === 'rereview' ? `<div class="notice full">${ic('undo', 17)}<div>${esc((a.review || {}).byName || 'The President or VP')} recommended the idea as it was. Saving your changes sends it back to the President and VP for a fresh review.</div></div>`
+    : !['idea', 'recommended', 'rejected'].includes(a.stage) ? `<div class="notice info full">${ic('info', 17)}<div>This idea is already ${a.stage === 'approved' ? 'approved' : 'past the idea stage'}: you’re changing the idea as recorded. The event’s own date, time and venue are under Event details.</div></div>`
+    : p.uid && p.uid !== S.me.uid ? `<div class="notice info full">${ic('info', 17)}<div>${esc(p.name || 'The proposer')} proposed this idea; they’re told you edited it.</div></div>` : '';
+  openModal(`${modalHead(a ? (mode === 'resubmit' ? 'Edit & resubmit the idea' : 'Edit the idea') : 'Propose an activity idea')}
     <form data-form="idea" data-id="${a ? esc(a.id) : ''}" novalidate><div class="modal-body"><div class="form-grid">
-      ${!a ? `<div class="notice info full">${ic('info', 17)}<div>The President or Vice President reviews your idea first, then the Advisor decides. You’ll get a notification either way.</div></div>` : a.stage === 'rejected' ? `<div class="notice full">${ic('undo', 17)}<div>Saving sends it back to the President and VP for a fresh review.</div></div>` : ''}
+      ${note}
       <div class="field full"><label for="i-title">Activity name<span class="req">*</span></label><input class="input" id="i-title" name="title" maxlength="120" required value="${esc(x.title)}" placeholder="e.g. Open Mic Night"></div>
       <div class="field full"><label for="i-sum">What is it?<span class="req">*</span></label><textarea class="input" id="i-sum" name="summary" maxlength="2000" rows="4" placeholder="What happens, who it’s for, why the club should do it">${esc(x.summary)}</textarea></div>
       <div class="field full"><label for="i-obj">Objectives</label><textarea class="input" id="i-obj" name="objectives" maxlength="1000" rows="2" placeholder="What the activity should achieve">${esc(x.objectives)}</textarea></div>
@@ -6648,7 +6676,7 @@ function openIdeaForm(a) {
       <div class="field"><label for="i-bud">Rough budget (RM)</label><input class="input" id="i-bud" name="estBudget" type="number" min="0" step="1" value="${esc(str(x.estBudget))}" placeholder="0"></div>
       <div class="form-error full" data-err hidden></div>
     </div></div>
-    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">${a ? (a.stage === 'rejected' ? 'Resubmit' : 'Save') : 'Send to President & VP'}</button></div></form>`, { wide: true });
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">${a ? (mode === 'resubmit' ? 'Resubmit' : mode === 'rereview' ? 'Save and send for review' : 'Save') : 'Send to President & VP'}</button></div></form>`, { wide: true });
 }
 function openDecisionForm(a, kind, decision) {
   const reject = decision === 'reject';
@@ -6966,9 +6994,15 @@ Object.assign(FORMS, {
           closeModal(); toast('Idea sent to the President and VP'); openActivity(newId);
         } else {
           const a = actById(id); if (!a) return formErr(form, 'This activity no longer exists.');
-          const resub = a.stage === 'rejected';
-          await actUpdate(a, { ...f, ...(resub ? { stage: 'idea', review: null, decision: null } : {}) }, resub ? noteOps(holderUids(PLANNER_ROLES), `Idea resubmitted: ${f.title}`, `${S.me.name} changed the idea after it was rejected.`, actLink(a)) : []);
-          closeModal(); toast(resub ? 'Resubmitted for review' : 'Saved');
+          const mode = ideaEditMode(a);
+          if (!mode) return formErr(form, 'This idea can’t be edited now (its stage has changed).');
+          const p = a.proposer || {};
+          const changes = mode === 'resubmit' ? { stage: 'idea', review: null, decision: null } : mode === 'rereview' ? { stage: 'idea', review: null } : {};
+          const notes = mode === 'resubmit' ? noteOps(holderUids(PLANNER_ROLES), `Idea resubmitted: ${f.title}`, `${S.me.name} changed the idea after it was rejected.`, actLink(a))
+            : mode === 'rereview' ? noteOps(holderUids(PLANNER_ROLES), `Idea changed, review it again: ${f.title}`, `${S.me.name} changed the idea after it was recommended.`, actLink(a))
+            : p.uid && p.uid !== S.me.uid ? noteOps(p.uid, `Your idea was edited: ${f.title}`, `${S.me.name}${isAdmin() ? ' (Advisor)' : ' (' + myRole() + ')'} changed the details.`, actLink(a)) : [];
+          await actUpdate(a, { ...f, ...changes }, notes);
+          closeModal(); toast(mode === 'resubmit' ? 'Resubmitted for review' : mode === 'rereview' ? 'Saved and sent back for review' : 'Saved');
         }
       } catch (e) { formErr(form, friendlyError(e)); }
     });
@@ -7004,7 +7038,8 @@ Object.assign(FORMS, {
       try {
         await actUpdate(a, data, notes);
         closeModal(); toast(done);
-        if (reject && kind !== 'director') {
+        if (typeof mailNotify === 'function') mailNotify('act', a.id, noteTargets(notes));   // email the same people (e2-mail.js)
+        if (reject && kind !== 'director' && !(typeof mailOn === 'function' && mailOn())) {
           const m = memberByUid(proposerUid);
           if (m && m.email && proposerUid !== S.me.uid) offerEmail(m.name, m.email, `Your MPAC activity idea: ${a.title}`, `Hi ${callName(m.name)},\n\nThank you for proposing “${a.title}”. We aren’t taking it forward for now.\n\nReason: ${note}\n\nYou can edit and resubmit it in MPAC Hub.\n\n${S.me.name}`, `${esc(callName(m.name))} has been told in the Hub. You can also send an email.`);
         }
@@ -9092,6 +9127,287 @@ Object.assign(ACTS, {
     await withBusy(el, async () => { try { for (let i = 0; i < ops.length; i += 400) await Backend.batch(ops.slice(i, i + 400)); toast('All caught up'); } catch (e) { toast(friendlyError(e), true); } });
   },
 });
+
+/* =====================================================================
+   EMAIL NOTICES (since 13 Nov 2026 · 3): when a document or an activity idea is approved, reviewed or returned,
+   the people concerned (the same people the Hub's bell tells: whoever prepared it or proposed it, and the officers in
+   charge of it) get an email from the club's Google account.
+   How: the Hub posts which item was decided, and to whom, to a small Google Apps Script web app that an Advisor puts
+   in the club's Google account (Club settings → Email notices; the script is MAIL_GS below, filled in when copied).
+   With the decider's own Hub sign-in, the script reads that item from Firestore and checks they made that decision in
+   the last 30 minutes, then emails a standard notice to those people if they're on the committee. It sends nothing
+   else and to no one else, and keeps nothing but a 6-hour note so each notice goes once.
+   Data: settings/mail = { url, on, updatedAt, updatedBy, updatedByName } (committee read, Advisors write).
+   Demo mode contacts nothing: MAIL.log keeps what would have gone.
+   ===================================================================== */
+const MAIL_URL_RE = /^https:\/\/script\.google\.com\/(a\/[A-Za-z0-9.-]+\/)?macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
+const MAIL = { log: [], test: '' };
+HOOKS.data.mail = null;
+HOOKS.watch.push(({ wd, me }) => { if (me.type === 'admin' || me.type === 'member') wd('mail', 'settings', 'mail', { quiet: true }); });
+const mailSet = () => { const m = S.data.mail || {}; return MAIL_URL_RE.test(str(m.url)) ? str(m.url) : ''; };
+const mailOn = () => !!mailSet() && (S.data.mail || {}).on !== false;
+// Committee members to email: no Advisors (they keep their bell notices), never the person who decided.
+function mailWho(uids) {
+  const me = (S.realMe || S.me || {}).uid;
+  return [...new Set(arr(uids))].filter(u => u && u !== 'admins' && u !== me && S.data.members.some(m => m.id === u));
+}
+// Who a document's decision concerns: whoever prepared it, whoever checked it, the President, VP and Secretary,
+// and the event director (proposal, report) or the meeting's writers (notice, minutes).
+function docMailWho(d) {
+  const ids = [d.preparedBy || d.createdBy, d.checkedBy, ...holderUids(['President', 'Vice President', 'Secretary'])];
+  const a = d.linkId && typeof actById === 'function' ? actById(d.linkId) : null;
+  if (a && a.director && a.director.uid) ids.push(a.director.uid);
+  const m = d.linkId && typeof meetingById === 'function' ? meetingById(d.linkId) : null;
+  if (m) ids.push(...arr(d.type === 'notice' ? m.noticeWriters : d.type === 'minutes' ? m.minuteWriters : []));
+  return [...new Set(ids.filter(Boolean))];
+}
+const noteTargets = (ops) => arr(ops).map(o => o && o.data && o.data.to).filter(Boolean);
+async function mailPost(body) {
+  const url = mailSet();
+  if (!url) throw new Error('Email notices aren’t set up.');
+  const idToken = await Backend.idToken();
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, idToken }) });
+  let j = null; try { j = await r.json(); } catch (_) { j = null; }
+  if (!j) throw new Error(`the email service answered ${r.status || 'nothing'}. Check the web app’s access is “Anyone”.`);
+  if (!j.ok) throw new Error(str(j.error) || 'not sent');
+  return j;
+}
+// After a decision is saved: email the people concerned. It never holds up or undoes the decision.
+function mailNotify(kind, id, uids) {
+  if (S.viewAs) return;
+  const to = mailWho(uids);
+  if (!to.length) return;
+  if (Backend.mode === 'demo') { MAIL.log.push({ kind, id, to, at: now() }); return; }
+  if (!mailOn()) return;
+  mailPost({ kind, id, to })
+    .then(j => { if (j.sent) toast(`Emailed ${j.sent} committee member${j.sent === 1 ? '' : 's'}`); })
+    .catch(e => toast(`The email notice wasn’t sent: ${str(e && e.message).slice(0, 160)}`, true));
+}
+
+/* ---------------- Club settings: Email notices (Advisors) ---------------- */
+function mailSettingsCard() {
+  if (!isAdmin() || S.viewAs) return '';
+  const m = S.data.mail || {}, url = str(m.url), set = !!mailSet(), on = mailOn();
+  const club = typeof dsendClub === 'function' ? dsendClub() : '';
+  return `<div class="card" data-mail-settings><div class="card-head"><div><h3>Email notices</h3><div class="sub">Email the people concerned when a document or an activity idea is approved, reviewed or returned</div></div>
+      <span class="chip ${on ? 'chip-approved' : set ? 'chip-pending' : 'plain'}">${on ? 'On' : set ? 'Off' : 'Not set up'}</span></div>
+    <div class="card-body stack" style="gap:12px">
+      <p class="small" style="margin:0;color:var(--ink-2)">The emails go from the club’s Google account to the committee members concerned: whoever prepared the document or proposed the idea, whoever checked it, the officers in charge (President, VP, Secretary) and the event director or the meeting’s writers. Advisors keep their bell notices. Set it up once:</p>
+      <ol class="small mail-steps" style="margin:0;padding-left:20px;color:var(--ink-2)">
+        <li>Open <a href="https://script.google.com/home" target="_blank" rel="noopener noreferrer">script.google.com</a> signed in as the club’s Google account${club ? ` (<b>${esc(club)}</b>)` : ''} and press <b>New project</b>.</li>
+        <li>Delete what’s there and paste the script: <button type="button" class="btn btn-ghost btn-sm" data-act="mail-copy">${ic('copy', 14)} Copy the script</button></li>
+        <li><b>Deploy → New deployment</b>, type <b>Web app</b>, <b>Execute as: Me</b>, <b>Who has access: Anyone</b>, then <b>Deploy</b> and allow it (Google asks once).</li>
+        <li>Copy the <b>Web app URL</b> into the box below, save, then press <b>Send a test email</b>.</li></ol>
+      <form data-form="mail-settings" novalidate><div class="form-grid">
+        <div class="field full"><label for="mail-url">Web app URL</label><input class="input mono" id="mail-url" name="url" maxlength="300" autocomplete="off" spellcheck="false" value="${esc(url)}" placeholder="https://script.google.com/macros/s/…/exec"></div>
+        <label class="check full" style="justify-self:start"><input type="checkbox" name="on" value="1"${m.on === false ? '' : ' checked'}> <span>Send email notices</span></label>
+        <div class="form-error full" data-err hidden></div>
+        <div class="full row row-wrap" style="gap:8px"><button class="btn btn-primary" type="submit">Save</button>${set ? `<button type="button" class="btn btn-ghost" data-act="mail-test">${ic('mail', 14)} Send a test email</button>` : ''}</div>
+      </div></form>
+      ${MAIL.test ? `<p class="small" data-mail-test style="margin:0">${esc(MAIL.test)}</p>` : ''}
+      <p class="small muted" style="margin:0">The script can only send the Hub’s standard notices, about a decision the person really made in the last 30 minutes, to committee members. Changing the script later: deploy a new version under <b>Manage deployments</b> so the URL stays the same.</p>
+    </div></div>`;
+}
+HOOKS.settingsCards.push(mailSettingsCard);
+Object.assign(FORMS, {
+  async 'mail-settings'(form, fd, btn) {
+    if (!isAdmin() || S.viewAs) return formErr(form, friendlyError({ code: 'preview' }));
+    const url = val(fd, 'url').trim(), on = fd.get('on') === '1';
+    if (url && !MAIL_URL_RE.test(url)) return formErr(form, 'Paste the Web app URL from Deploy: it starts with https://script.google.com/ and ends with /exec.');
+    await withBusy(btn, async () => {
+      try { await Backend.setDoc('settings', 'mail', { url, on, updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name }); MAIL.test = ''; toast(url ? (on ? 'Email notices are on' : 'Saved; email notices are off') : 'Email notices removed'); }
+      catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
+});
+Object.assign(ACTS, {
+  'mail-copy'() {
+    const text = mailScript();
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('Script copied. Paste it into the Apps Script project.'))
+      .catch(() => { openModal(`${modalHead('Copy the script')}<div class="modal-body"><p class="small" style="margin:0 0 8px">Select all of it (Ctrl+A) and copy (Ctrl+C).</p><textarea class="input mono" rows="16" readonly data-mail-script>${esc(text)}</textarea></div>`, { wide: true }); });
+  },
+  async 'mail-test'(d, el) {
+    if (Backend.mode === 'demo') { MAIL.test = 'Demo mode: no email is sent.'; render(); return; }
+    await withBusy(el, async () => {
+      try { await mailPost({ kind: 'test' }); MAIL.test = `Sent: check ${S.me.email}’s inbox (and spam).`; toast('Test email sent'); }
+      catch (e) { MAIL.test = `Not sent: ${str(e && e.message)}`; toast(MAIL.test, true); }
+      render();
+    });
+  },
+});
+// The script, filled in for this Hub (project, address, club).
+function mailScript() {
+  const hub = /^https:\/\//.test(location.href) ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://mpachub-eight.vercel.app/';
+  return MAIL_GS.replace(/__PROJECT__/g, FIREBASE_CONFIG.projectId).replace(/__HUB__/g, hub.replace(/'/g, '')).replace(/__CLUB__/g, CLUB_FULL.replace(/'/g, '’'));
+}
+
+/* ---------------- the Apps Script (Google's JavaScript), copied from Club settings ---------------- */
+const MAIL_GS = String.raw`/* MPAC Hub: email notices. A Google Apps Script for the club's Google account.
+   Deploy: Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone. Paste the Web app URL in the
+   Hub (Club settings > Email notices) and press Send a test email.
+   What it does: the Hub tells it which document or activity was just decided and who should hear about it. With the
+   decider's own Hub sign-in it reads that item from Firestore and checks they made the decision in the last
+   30 minutes, then emails a standard notice from this account to those people if they are on the committee.
+   It sends nothing else and to no one else. It keeps only a 6-hour note of what was sent, so a notice goes once. */
+var PROJECT_ID = '__PROJECT__';
+var HUB_URL = '__HUB__';
+var CLUB = '__CLUB__';
+var TZ = 'Asia/Kuala_Lumpur';
+var DB = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents/';
+
+function doGet() { return out_({ ok: true, service: 'MPAC Hub email notices' }); }
+function doPost(e) {
+  try { return out_(handle_(JSON.parse(e.postData.contents))); }
+  catch (err) { return out_({ ok: false, error: String((err && err.message) || err).slice(0, 300) }); }
+}
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+function handle_(req) {
+  var token = String(req.idToken || '');
+  var me = who_(token);
+  if (req.kind === 'test') {
+    if (!get_('admins/' + me.uid, token)) throw new Error('Only an Advisor can send a test email.');
+    send_([me.email], 'Email notices work', ['Email notices from MPAC Hub are set up.',
+      'When a document or an activity idea is approved, reviewed or returned, the committee members concerned get an email like this one from this account.']);
+    return { ok: true, sent: 1 };
+  }
+  var id = String(req.id || '');
+  if (['doc', 'act'].indexOf(req.kind) < 0 || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error('Unknown item.');
+  var item = get_((req.kind === 'doc' ? 'documents/' : 'activities/') + id, token);
+  if (!item) throw new Error('That item no longer exists.');
+  var ev = req.kind === 'doc' ? docEvent_(item) : actEvent_(item);
+  if (!ev) throw new Error('There is no decision on it to email about.');
+  if (ev.by !== me.uid) throw new Error('Only the person who made the decision can send its notice.');
+  var age = Date.now() - Number(ev.at || 0);
+  if (!(age < 30 * 60 * 1000 && age > -10 * 60 * 1000)) throw new Error('That decision was made too long ago to email about.');
+  var key = ['n', req.kind, id, ev.key, ev.at].join(':');
+  var cache = CacheService.getScriptCache();
+  if (cache.get(key)) return { ok: true, sent: 0, already: true };
+  var members = members_(token), to = [];
+  (Array.isArray(req.to) ? req.to : []).slice(0, 40).forEach(function (u) {
+    var m = members[String(u)];
+    if (String(u) !== me.uid && m && /^[^@\s]+@[^@\s]+$/.test(m.email) && to.indexOf(m.email) < 0) to.push(m.email);
+  });
+  if (!to.length) return { ok: true, sent: 0 };
+  send_(to, ev.subject, ev.lines);
+  cache.put(key, '1', 21600);
+  return { ok: true, sent: to.length };
+}
+
+// The signed-in person, from their Hub sign-in token. Firestore checks the token itself on every read below, so
+// nothing is sent unless it is genuine.
+function who_(token) {
+  var p = token.split('.');
+  if (p.length !== 3) throw new Error('Sign in to the Hub again.');
+  var s = p[1].replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  var c = JSON.parse(Utilities.newBlob(Utilities.base64Decode(s)).getDataAsString());
+  if (c.aud !== PROJECT_ID || c.iss !== 'https://securetoken.google.com/' + PROJECT_ID || !c.sub || Number(c.exp) * 1000 < Date.now()) throw new Error('Sign in to the Hub again.');
+  return { uid: String(c.sub), email: String(c.email || '').toLowerCase() };
+}
+function fetch_(path, token) {
+  return UrlFetchApp.fetch(DB + path, { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+}
+function get_(path, token) {
+  var r = fetch_(path, token), code = r.getResponseCode();
+  if (code === 404) return null;
+  if (code === 401 || code === 403) throw new Error('The Hub sign-in was refused. Sign in again.');
+  if (code !== 200) throw new Error('Firestore answered ' + code + '.');
+  return fields_(JSON.parse(r.getContentText()).fields || {});
+}
+function members_(token) {
+  var out = {}, page = '';
+  for (var i = 0; i < 10; i++) {
+    var r = fetch_('members?pageSize=300' + (page ? '&pageToken=' + encodeURIComponent(page) : ''), token);
+    if (r.getResponseCode() !== 200) throw new Error('Could not read the committee list (' + r.getResponseCode() + ').');
+    var j = JSON.parse(r.getContentText());
+    (j.documents || []).forEach(function (d) {
+      var f = fields_(d.fields || {});
+      out[String(d.name).split('/').pop()] = { email: String(f.email || '').toLowerCase().trim(), name: String(f.name || '') };
+    });
+    page = j.nextPageToken || '';
+    if (!page) break;
+  }
+  return out;
+}
+function val_(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('mapValue' in v) return fields_(v.mapValue.fields || {});
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(val_);
+  return null;
+}
+function fields_(f) { var o = {}; Object.keys(f).forEach(function (k) { o[k] = val_(f[k]); }); return o; }
+function when_(ms) { return Utilities.formatDate(new Date(Number(ms)), TZ, 'd MMM yyyy, h:mm a'); }
+
+// A document's latest decision: checked (President or VP), approved (Advisor), or returned for changes.
+function docEvent_(d) {
+  var t = String(d.title || 'A document'), type = String(d.type || '');
+  if (d.status === 'approved') {
+    var w = type === 'proposal' ? 'confirmed' : type === 'report' ? 'reviewed' : 'approved';
+    return { key: 'approved', by: d.approvedBy, at: d.approvedAt, subject: w.charAt(0).toUpperCase() + w.slice(1) + ': ' + t,
+      lines: [t + ' was ' + w + ' by ' + (d.approvedByName || 'the Advisor') + ' (Advisor) on ' + when_(d.approvedAt) + '.',
+        d.approveNote ? 'Note: ' + d.approveNote : '', 'It is finished: the PDF with the names and dates is in the Hub.'] };
+  }
+  if (d.status === 'checked') {
+    var c = type === 'proposal' ? 'approved' : type === 'report' ? 'verified' : 'checked';
+    return { key: 'checked', by: d.checkedBy, at: d.checkedAt, subject: c.charAt(0).toUpperCase() + c.slice(1) + ': ' + t,
+      lines: [t + ' was ' + c + ' by ' + (d.checkedByName || 'the President') + ' (' + (d.checkedByRole || 'President') + ') on ' + when_(d.checkedAt) + '.',
+        'It now goes to the Advisor.'] };
+  }
+  if (d.status === 'returned') {
+    return { key: 'returned', by: d.returnedBy, at: d.returnedAt, subject: 'Returned for changes: ' + t,
+      lines: [t + ' was returned for changes by ' + (d.returnedByName || 'a reviewer') + ' (' + (d.returnedByRole || 'reviewer') + ') on ' + when_(d.returnedAt) + '.',
+        d.returnNote ? 'What to change: ' + d.returnNote : '', 'Make the changes in the Hub and submit it again.'] };
+  }
+  return null;
+}
+// An activity's latest decision: the President's or VP's review of the idea, the Advisor's decision, or the
+// Advisor's decision on the event director.
+function actEvent_(a) {
+  var t = String(a.title || 'An activity'), all = [];
+  if (a.review && a.review.at) all.push({ k: 'review', r: a.review });
+  if (a.decision && a.decision.at) all.push({ k: 'decision', r: a.decision });
+  if (a.directorApproval && a.directorApproval.at) all.push({ k: 'director', r: a.directorApproval });
+  if (!all.length) return null;
+  all.sort(function (x, y) { return Number(y.r.at) - Number(x.r.at); });
+  var e = all[0], r = e.r, no = r.decision === 'reject', name = r.byName || 'Someone', when = when_(r.at), note = r.note ? 'Note: ' + r.note : '';
+  var base = { key: e.k + '-' + r.decision, by: r.by, at: r.at };
+  if (e.k === 'review') {
+    base.subject = (no ? 'Idea not taken forward: ' : 'Idea recommended: ') + t;
+    base.lines = [no ? 'The idea "' + t + '" was not taken forward by ' + name + ' (' + (r.byRole || 'President or VP') + ') on ' + when + '.'
+      : 'The idea "' + t + '" was recommended to the Advisor by ' + name + ' (' + (r.byRole || 'President or VP') + ') on ' + when + '.',
+      note, no ? 'The proposer can change it and resubmit it in the Hub.' : 'The Advisor decides next.'];
+  } else if (e.k === 'decision') {
+    base.subject = (no ? 'Not approved: ' : 'Approved: ') + t;
+    base.lines = [(no ? 'The idea "' + t + '" was not approved' : 'The idea "' + t + '" was approved') + ' by ' + name + ' (Advisor) on ' + when + '.',
+      note, no ? '' : 'Next, the President or VP assigns the event director.'];
+  } else {
+    var dn = (a.director && a.director.name) || 'The event director';
+    base.subject = (no ? 'Choose another director: ' : 'Planning starts: ') + t;
+    base.lines = [no ? 'The Advisor (' + name + ') did not approve ' + dn + ' as event director of "' + t + '" on ' + when + '. The President or VP chooses someone else.'
+      : dn + ' was approved as event director of "' + t + '" by ' + name + ' (Advisor) on ' + when + '. Planning starts: Gantt chart, itinerary, proposal, budget and publicity.', note];
+  }
+  return base;
+}
+function esc_(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function send_(to, subject, lines) {
+  lines = lines.filter(function (l) { return !!l; });
+  var tail = 'An automatic notice from MPAC Hub, ' + CLUB + '.';
+  MailApp.sendEmail({
+    to: to.join(','), subject: 'MPAC Hub: ' + subject, name: 'MPAC Hub',
+    body: lines.concat(['', 'Open MPAC Hub: ' + HUB_URL, '', tail]).join('\n'),
+    htmlBody: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222222">'
+      + lines.map(function (l) { return '<p style="margin:0 0 10px">' + esc_(l) + '</p>'; }).join('')
+      + '<p style="margin:18px 0"><a href="' + esc_(HUB_URL) + '" style="background:#5B3FD9;color:#ffffff;padding:9px 16px;border-radius:8px;text-decoration:none;font-weight:bold">Open MPAC Hub</a></p>'
+      + '<p style="margin:0;font-size:12px;color:#777777">' + esc_(tail) + '</p></div>'
+  });
+}
+`;
 
 /* =====================================================================
    ACADEMIC CALENDAR (module "cal") — which teaching week a date falls in.
