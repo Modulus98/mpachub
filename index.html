@@ -1482,6 +1482,35 @@ a.btn.disabled{opacity:.45;pointer-events:none}
 .clq-pub-go{width:100%;justify-content:center;min-height:46px;font-size:16px}
 .clq-pub-agree{align-items:flex-start;font-size:13px;line-height:1.45}
 .clq-ok{background:var(--ok-soft, #dcfce7);color:var(--ok, #15803d)}
+/* ---------- members' pages (y-memberportal.js) ---------- */
+.mp-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px;padding:22px 24px;border-radius:18px;color:#fff;background:linear-gradient(135deg,#6d28d9,#db2777)}
+.mp-hello{font-size:24px;font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere}
+.mp-sub{opacity:.9;margin-top:4px;font-size:14px}
+.mp-hero-btn{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.45)}
+.mp-list{display:flex;flex-direction:column}
+.mp-post{display:flex;gap:14px;padding:14px 18px;border-top:1px solid var(--line)}
+.mp-list > .mp-post:first-child{border-top:0}
+.mp-date{flex:none;width:52px;height:56px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.mp-date b{font-size:20px;font-weight:800}.mp-date span{font-size:11px;font-weight:700;text-transform:uppercase;margin-top:3px}
+.mp-post-main{min-width:0;flex:1}
+.mp-kind{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.mp-title{font-weight:700;font-size:15px;margin-top:2px;overflow-wrap:anywhere}
+.mp-when{font-size:13px;color:var(--ink-2);margin-top:2px;overflow-wrap:anywhere}
+.mp-body{margin:8px 0 0;white-space:pre-wrap;font-size:14px;line-height:1.5;color:var(--ink-2);overflow-wrap:anywhere}
+.mp-agenda{margin-top:8px}.mp-agenda ol{margin:4px 0 0 18px;padding:0;font-size:14px;line-height:1.55}
+.mp-link{margin-top:10px}
+.mp-rsvp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.mp-member{border-radius:18px;overflow:hidden;background:var(--card);box-shadow:0 0 0 1px var(--line)}
+.mp-member-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;color:#fff;background:linear-gradient(135deg,#6d28d9,#db2777)}
+.mp-member-club{font-weight:700;font-size:14px}
+.mp-status{font-size:12px;font-weight:700;background:rgba(255,255,255,.2);padding:3px 9px;border-radius:999px;white-space:nowrap}
+.mp-member-body{display:flex;gap:18px;align-items:center;padding:18px;flex-wrap:wrap}
+.mp-qrbox{flex:none;background:#fff;border-radius:12px;padding:8px;box-shadow:0 0 0 1px var(--line)}
+.mp-qr{display:block;width:200px;height:200px;image-rendering:pixelated}
+.mp-member-text{min-width:180px;flex:1}
+.mp-member-name{font-size:20px;font-weight:800;overflow-wrap:anywhere}
+.mp-member-id{font-family:var(--mono, ui-monospace, monospace);color:var(--ink-2);margin-top:2px}
+@media (max-width:640px){.mp-hero{padding:18px}.mp-hello{font-size:21px}.mp-member-body{justify-content:center;text-align:center}.mp-qr{width:220px;height:220px}}
 
 </style>
 </head>
@@ -1549,9 +1578,10 @@ const ALL_ROLES = ['President', 'Vice President', 'Secretary', 'Treasurer', 'Pub
 const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Public Relations Exco': 'Event Coordinator Exco' };
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
-// Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members) and
+// Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
+// 4.0 = members' pages) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '3.0 · 16 Nov 2026';
+const HUB_VERSION = '4.0 · 19 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -1911,12 +1941,13 @@ const DemoBackend = (() => {
         ...DEMO_PEOPLE.map(p => ({ uid: p.uid, name: p.name, role: p.role })),
         ...DEMO_CREW.map(c => ({ uid: c.uid, name: c.name, role: 'Event crew' })),
         ...DEMO_FORMERS.map(f => ({ uid: f.uid, name: f.name, role: `View only (former ${f.role})` })),
+        ...DEMO_CLUB.map(c => ({ uid: c.uid, name: c.name, role: 'Club member' })),
       ];
     },
     onAuth(cb) { authCb = cb; setTimeout(() => cb(current), 0); return () => {}; },
     async signInAs(uid) {
       await wait(120);
-      const a = C('admins').get(uid) || C('members').get(uid) || DEMO_CREW.find(c => c.uid === uid) || DEMO_FORMERS.find(f => f.uid === uid) || DEMO_PEOPLE.find(p => p.uid === uid);
+      const a = C('admins').get(uid) || C('members').get(uid) || DEMO_CREW.find(c => c.uid === uid) || DEMO_FORMERS.find(f => f.uid === uid) || DEMO_CLUB.find(c => c.uid === uid) || DEMO_PEOPLE.find(p => p.uid === uid);
       current = { uid, email: a ? a.email : uid + '@example.edu', emailVerified: true };
       authCb && authCb(current);
     },
@@ -1969,6 +2000,8 @@ const DEMO_PEOPLE = [
 ].map(p => ({ ...p, email: p.name.toLowerCase().replace(/[^a-z]+/g, '.') + '@students.example.edu' }));
 const DEMO_CREW = [{ uid: 'demo-crew', name: 'Chloe Wong', email: 'chloe.wong@students.example.edu' }];
 // A former committee member with view-only access (formers/{email}, 5-admin.js). Made up.
+// A club member on the Club members list who signs in to their own pages (y-memberportal.js). Made up.
+const DEMO_CLUB = [{ uid: 'demo-cm', name: 'Lim Jun Hao', email: 'lim.jun.hao@students.example.edu' }];
 const DEMO_FORMERS = [{ uid: 'demo-old', name: 'Hafiz Rahman', email: 'hafiz.rahman@students.example.edu', role: 'Secretary', term: '2024-2025' }];
 
 // Admin preview ("View as") is read-only: every write is refused before it reaches the database. So is a former
@@ -1976,11 +2009,14 @@ const DEMO_FORMERS = [{ uid: 'demo-old', name: 'Hafiz Rahman', email: 'hafiz.rah
 const Backend = (() => {
   const real = (IS_CONFIGURED && !PARAMS.has('demo')) ? FirebaseBackend : DemoBackend;
   // A view-only former committee member may still write their handover notes (x-formeredit.js; the rules check the rest).
+  // A club member (y-memberportal.js) writes only their own "I'm going" (the rules check it is theirs).
+  const rsvpOnly = (k, a) => ['setDoc', 'deleteDoc'].includes(k) && /^memberPosts\/[^/]+\/rsvps$/.test(String(a[0]));
   const handoverOnly = (k, a) => (['setDoc', 'updateDoc', 'deleteDoc'].includes(k) && a[0] === 'handovers')
     || (k === 'batch' && Array.isArray(a[0]) && a[0].length > 0 && a[0].every(o => o && o.col === 'handovers'));
   const guard = (fn, k) => function (...a) {
     if (typeof S !== 'undefined' && S.viewAs) { const e = new Error('preview'); e.code = 'preview'; return Promise.reject(e); }
     if (typeof S !== 'undefined' && S.me && S.me.type === 'former' && k !== 'changePassword' && !handoverOnly(k, a)) { const e = new Error('viewonly'); e.code = 'viewonly'; return Promise.reject(e); }
+    if (typeof S !== 'undefined' && S.me && S.me.type === 'clubmember' && k !== 'changePassword' && !rsvpOnly(k, a)) { const e = new Error('viewonly'); e.code = 'viewonly'; return Promise.reject(e); }
     return fn.apply(this, a);
   };
   const wrapped = Object.create(real);
@@ -2040,6 +2076,8 @@ function adminPeople() {
 const isCrew = () => !!S.me && S.me.type === 'crew';
 // A former committee member an Advisor made view only (formers/{email}): sees the Hub, changes nothing.
 const isFormer = () => !!S.me && S.me.type === 'former';
+// A club member (Club members list) signed in to their own pages (y-memberportal.js, since 4.0).
+const isClubMember = () => !!S.me && S.me.type === 'clubmember';
 const myRole = () => (S.me && S.me.type === 'member') ? S.me.role : null;
 const myEmail = () => str(S.me && S.me.email).toLowerCase();
 function can(perm, role) {
@@ -2128,6 +2166,11 @@ async function resolveAccess() {
       const entry = crewOf.map(a => arr(a.crew).find(c => str(c.email).toLowerCase() === u.email)).find(Boolean) || {};
       return enterApp({ type: 'crew', uid: u.uid, name: entry.name || u.email.split('@')[0], email: u.email, role: 'Event crew' });
     }
+    // A club member on the list (y-memberportal.js): their own pages. (Event crew, above, see their event instead.)
+    let access = null;
+    try { access = await Backend.getDoc('memberAccess', u.email); } catch (_) { access = null; }
+    if (stale()) return;
+    if (access && access.active === true && access.memberId) return enterApp({ type: 'clubmember', uid: u.uid, name: str(access.name) || u.email.split('@')[0], email: u.email, role: 'Club member', clubId: str(access.memberId), clubKey: str(access.key) });
     S.boot = 'awaiting'; render();
   } catch (e) {
     if (stale()) return;
@@ -2135,7 +2178,7 @@ async function resolveAccess() {
   }
 }
 
-const homeView = () => isAdmin() ? 'overview' : isCrew() ? 'crewhome' : 'dashboard';
+const homeView = () => isAdmin() ? 'overview' : isCrew() ? 'crewhome' : isClubMember() ? 'mhome' : 'dashboard';
 function enterApp(me) {
   S.me = me;
   S.view = homeView();
@@ -2156,6 +2199,7 @@ function startWatchers() {
   const wd = (key, col, id, opt = {}) => watchers.push(Backend.watchDoc(col, id, (d) => { S.data[key] = d; S.loaded[key] = true; scheduleRender(); }, () => { S.loaded[key] = true; if (!opt.quiet) S.errors[key] = 'Couldn’t load ' + key; scheduleRender(); }));
   wd('settings', 'settings', 'links', { quiet: true });
   const hookWatch = () => HOOKS.watch.forEach(f => hookCall(f, { w, wd, me }));
+  if (me.type === 'clubmember') { if (typeof mpWatch === 'function') mpWatch({ w, wd, me }); return; }   // their own pages only
   if (me.type === 'crew') {
     // Crew see only the event slice in crewViews (same id as the activity), never the activity itself.
     w('activities', 'crewViews', [['crewEmails', 'array-contains', me.email]], { after: syncTaskWatchers });
@@ -2211,7 +2255,13 @@ function startViewAs(role, email) {
   const real = S.realMe || S.me;
   if (!real || real.type !== 'admin') return;
   let me;
-  if (role === 'Former committee') {   // a view-only former committee member (x-formeredit.js)
+  if (role === 'Club member') {   // a member on the Club members list (y-memberportal.js); email = their list id
+    const list = typeof clmList === 'function' ? clmList().filter(x => x.status !== 'left' && validEmail(str(x.email).toLowerCase())) : [];
+    const m = list.find(x => x.id === email) || list[0];
+    if (!m) return toast('There is no club member with an email to preview.', true);
+    me = { type: 'clubmember', uid: 'preview-cm', name: str(m.name), email: str(m.email).toLowerCase(), role: 'Club member', clubId: m.id, clubKey: clmIdKey(m.studentId) };
+    email = m.id;
+  } else if (role === 'Former committee') {   // a view-only former committee member (x-formeredit.js)
     const list = typeof formerList === 'function' ? formerList() : [];
     const f = list.find(x => x.id === str(email).toLowerCase()) || list[0];
     if (!f) return toast('There is no former committee member to preview.', true);
@@ -2230,7 +2280,7 @@ function startViewAs(role, email) {
   const data = { ...s, previewed: { ...(s.previewed || {}), [role]: now() }, updatedAt: now(), updatedBy: real.uid, updatedByName: real.name };
   delete data.id;
   Backend.setDoc('settings', 'links', data).catch(() => {});
-  S.realMe = real; S.me = me; S.viewAs = { role, email: role === 'Former committee' ? email : '' };
+  S.realMe = real; S.me = me; S.viewAs = { role, email: role === 'Former committee' || role === 'Club member' ? email : '' };
   S.view = homeView(); S.doc = null; S.act = null; S.meetingId = null; S.navOpen = false;
   closeModal(); render(); window.scrollTo(0, 0);
 }
@@ -2355,7 +2405,7 @@ function renderAuth() {
   const signin = S.authTab === 'signin';
   return `<div class="auth-wrap">${authArt()}<div class="auth-panel"><div class="auth-card">
     <h2>${signin ? 'Sign in' : 'Create your account'}</h2>
-    <p class="lead">${signin ? 'Welcome back. Use the email you registered with.' : 'Committee members and event crew can join with the exact email the club registered for them.'}</p>
+    <p class="lead">${signin ? 'Welcome back. Use the email you registered with.' : 'Committee members, event crew and club members can join with the exact email the club registered for them.'}</p>
     ${S.authError ? `<div class="form-error" style="margin-bottom:14px">${esc(S.authError)}</div>` : ''}
     <form data-form="${signin ? 'signin' : 'signup'}" novalidate>
       <div class="field"><label for="au-email">Email</label><input class="input" id="au-email" name="email" type="email" autocomplete="email" required></div>
@@ -2396,6 +2446,7 @@ const VIEW_TITLES = { overview: 'Overview', dashboard: 'Dashboard', crewhome: 'M
 
 function navItems() {
   if (isCrew()) return [{ label: 'Event committee' }, { v: 'crewhome', icon: 'flag' }];
+  if (isClubMember()) return typeof mpNav === 'function' ? mpNav() : [];
   const unread = unreadCount();
   if (isAdmin()) {
     return withHookNav([
@@ -2459,7 +2510,7 @@ function renderShell() {
   const brand = `<div class="brand"><div class="brand-mark">${ic('music', 18)}</div><div><div class="brand-name">MPAC Hub</div><div class="brand-sub">${esc(CLUB_SHORT)} · ${esc(COLLEGE_NAME)}</div></div></div>`;
   const roleLabel = isAdmin() ? 'Advisor (Admin)' : isCrew() ? 'Event committee' : isFormer() ? 'View only' : me.role;
   const preview = S.viewAs ? `<div class="preview-banner">${ic('eye', 16)}<span><b>Previewing as ${esc(S.viewAs.role)}</b>${S.me.name ? ' · ' + esc(S.me.name) : ''}. Read only: nothing you do here is saved.</span>
-    <select class="input input-sm" data-change="viewas-switch" aria-label="Preview another role">${[...ALL_ROLES, 'Event crew'].map(r => `<option value="${esc(r)}" ${r === S.viewAs.role ? 'selected' : ''}>${esc(r)}</option>`).join('')}${typeof formerList === 'function' && formerList().length ? `<optgroup label="Former committee (term ended)">${formerList().map(f => `<option value="former:${esc(f.id)}" ${S.viewAs.role === 'Former committee' && S.viewAs.email === f.id ? 'selected' : ''}>${esc(f.name)}${f.role ? ' · ' + esc(f.role) : ''}${f.term ? ' ' + esc(f.term) : ''}</option>`).join('')}</optgroup>` : ''}</select>
+    <select class="input input-sm" data-change="viewas-switch" aria-label="Preview another role">${[...ALL_ROLES, 'Event crew'].map(r => `<option value="${esc(r)}" ${r === S.viewAs.role ? 'selected' : ''}>${esc(r)}</option>`).join('')}${typeof formerList === 'function' && formerList().length ? `<optgroup label="Former committee (term ended)">${formerList().map(f => `<option value="former:${esc(f.id)}" ${S.viewAs.role === 'Former committee' && S.viewAs.email === f.id ? 'selected' : ''}>${esc(f.name)}${f.role ? ' · ' + esc(f.role) : ''}${f.term ? ' ' + esc(f.term) : ''}</option>`).join('')}</optgroup>` : ''}${typeof clmList === 'function' && clmList().some(x => x.status !== 'left' && validEmail(str(x.email).toLowerCase())) ? `<option value="club:${esc(S.viewAs.role === 'Club member' ? S.viewAs.email : '')}" ${S.viewAs.role === 'Club member' ? 'selected' : ''}>Club member${S.viewAs.role === 'Club member' ? ' · ' + esc(S.me.name) : ''}</option>` : ''}</select>
     <button class="btn btn-sm btn-primary" data-act="viewas-exit">Exit preview</button></div>`
     : isFormer() ? `<div class="preview-banner viewonly-banner">${ic('eye', 16)}<span><b>View only</b> · ${esc(formerLabel(me))}. You can look at the Hub and write your handover notes, but not change anything else.</span></div>` : '';
   return `${preview}<div class="shell ${S.navOpen ? 'nav-open' : ''} ${S.viewAs || isFormer() ? 'has-preview' : ''}">
@@ -2477,8 +2528,8 @@ function renderShell() {
     <div class="scrim" data-act="close-nav"></div>
     <div class="main">
       <header class="topbar"><button class="btn btn-icon btn-sm" style="background:transparent;color:inherit" data-act="open-nav" aria-label="Open menu">${ic('menu', 20)}</button>${brand}
-        ${isCrew() ? '' : `<button class="btn btn-icon btn-sm topbar-bell" style="background:transparent;color:inherit" data-act="nav" data-view="inbox" aria-label="Notifications">${ic('bell', 19)}${unreadCount() ? `<span class="dot-badge">${unreadCount()}</span>` : ''}</button>`}</header>
-      <main class="page" id="page">${renderErrorsBanner()}${isCrew() ? '' : hookHtml(HOOKS.banners)}${renderView()}</main>
+        ${isCrew() || isClubMember() ? '' : `<button class="btn btn-icon btn-sm topbar-bell" style="background:transparent;color:inherit" data-act="nav" data-view="inbox" aria-label="Notifications">${ic('bell', 19)}${unreadCount() ? `<span class="dot-badge">${unreadCount()}</span>` : ''}</button>`}</header>
+      <main class="page" id="page">${renderErrorsBanner()}${isCrew() || isClubMember() ? '' : hookHtml(HOOKS.banners)}${renderView()}</main>
     </div>
   </div>`;
 }
@@ -2499,6 +2550,8 @@ function renderErrorsBanner() {
 
 function renderView() {
   const adminOnly = (fn) => isAdmin() ? fn() : '';
+  // A club member sees their own pages and Account, nothing else.
+  if (isClubMember() && S.view !== 'account' && !(HOOKS.views[S.view] || {}).club) S.view = 'mhome';
   switch (S.view) {
     case 'overview': return adminOnly(renderOverview);
     case 'dashboard': return renderRoleDashboard();
@@ -2781,7 +2834,7 @@ const ACTS = {
 
 const CHANGES = {
   'cal-filter': (el) => { S.cal[el.value] = el.checked; render(); },
-  'viewas-switch': (el) => { const r = el.value; S.me = S.realMe; S.realMe = null; S.viewAs = null; if (r.startsWith('former:')) startViewAs('Former committee', r.slice(7)); else startViewAs(r); },
+  'viewas-switch': (el) => { const r = el.value; S.me = S.realMe; S.realMe = null; S.viewAs = null; if (r.startsWith('former:')) startViewAs('Former committee', r.slice(7)); else if (r.startsWith('club:')) startViewAs('Club member', r.slice(5)); else startViewAs(r); },
 };
 
 document.addEventListener('click', (e) => {
@@ -3434,7 +3487,7 @@ function renderPreview() {
         <div class="top"><span class="role-ic">${r === 'Event crew' ? ic('tasks', 18) : roleIcon(r, 18)}</span><div style="min-width:0"><div class="rn">${esc(r === 'Event crew' ? 'Event committee (non-Exco)' : r)}</div><div class="holder ${h && !h.length ? 'vacant' : ''}">${r === 'Event crew' ? 'Sees only their events' : h.length ? esc(h.map(x => x.name).join(', ')) : 'Vacant'}</div></div></div>
         <div class="small ${prev[r] ? '' : 'muted'}" style="margin-top:8px">${prev[r] ? ic('check', 12) + ' Previewed ' + esc(fmtStamp(prev[r])) : 'Not previewed yet'}</div></button>`;
     }).join('')}</div>
-    ${typeof fmPreviewTiles === 'function' ? fmPreviewTiles() : ''}<div class="section-title" style="margin-top:24px">Permission grid <span style="text-transform:none;letter-spacing:0;font-weight:500">· articles from the ${extLink(clubLinks().constitutionUrl, esc(constitutionName()), { icon: false, fallback: esc(constitutionName()) })}</span></div>
+    ${typeof fmPreviewTiles === 'function' ? fmPreviewTiles() : ''}${typeof mpPreviewTiles === 'function' ? mpPreviewTiles() : ''}<div class="section-title" style="margin-top:24px">Permission grid <span style="text-transform:none;letter-spacing:0;font-weight:500">· articles from the ${extLink(clubLinks().constitutionUrl, esc(constitutionName()), { icon: false, fallback: esc(constitutionName()) })}</span></div>
     <div class="card"><div class="table-wrap"><table class="grid-table">
       <thead><tr><th>Permission</th>${ALL_ROLES.map(r => `<th>${esc(r)}</th>`).join('')}<th>Advisor</th></tr></thead>
       <tbody>${PERMS.map(p => `<tr><td>${esc(p.label)}${permRef(p) ? `<div class="perm-ref" style="margin:2px 0 0">${esc(refLabel(permRef(p)))}</div>` : ''}</td>${ALL_ROLES.map(r => `<td>${p.roles.includes(r) ? `<span class="tick">${ic('check', 13)}</span>` : '<span class="dash">–</span>'}</td>`).join('')}<td><span class="tick">${ic('check', 13)}</span></td></tr>`).join('')}
@@ -18721,7 +18774,7 @@ HOOKS.watch.push(({ me }) => {
   S.clmErr = '';
   if (me.type === 'crew' || me.type === 'former') return;   // event crew and view-only former members never read the list
   // Its own listener (not the quiet one), so the page can say why the list didn't load.
-  watchers.push(Backend.watchCol('clubMembers', (list) => { S.data.clubMembers = list; S.loaded.clubMembers = true; S.clmErr = ''; scheduleRender(); }, null,
+  watchers.push(Backend.watchCol('clubMembers', (list) => { S.data.clubMembers = list; S.loaded.clubMembers = true; S.clmErr = ''; if (typeof mpSyncSoon === 'function') mpSyncSoon(); scheduleRender(); }, null,
     (e) => { S.data.clubMembers = []; S.loaded.clubMembers = true; S.clmErr = friendlyError(e); scheduleRender(); }));
 });
 
@@ -18816,7 +18869,7 @@ function clmRow(m, o) {
     <div class="li-main"><div class="li-title">${esc(m.name)}${ex ? ` <span class="clm-exco">${esc(ex.role)}</span>` : ''}</div>
       ${bits.length ? `<div class="li-sub">${esc(bits.join(' · '))}</div>` : ''}${when ? `<div class="li-sub">${esc(when)}</div>` : ''}</div>
     <div class="li-side">${m.status === 'left' ? '<span class="chip plain">Left</span>' : ''}${clmFeeCell(m, o.term, o.fee, o.inUse)}
-      ${typeof clqRowBtn === 'function' ? clqRowBtn(m) : ''}${o.ed ? `<button class="btn btn-ghost btn-sm" data-act="clm-edit" data-id="${esc(m.id)}" aria-label="${esc('Edit ' + m.name)}">${ic('edit', 14)} Edit</button>` : ''}</div>
+      ${typeof mpRowPreview === 'function' ? mpRowPreview(m) : ''}${typeof clqRowBtn === 'function' ? clqRowBtn(m) : ''}${o.ed ? `<button class="btn btn-ghost btn-sm" data-act="clm-edit" data-id="${esc(m.id)}" aria-label="${esc('Edit ' + m.name)}">${ic('edit', 14)} Edit</button>` : ''}</div>
   </div>`;
 }
 function clmQuorumCard() {
@@ -18875,7 +18928,7 @@ function renderClubMembers() {
     <div class="list" data-clm-list>${shown.length ? shown.map(m => clmRow(m, o)).join('') : empty}</div>
     ${list.length > shown.length ? `<div class="li"><button class="btn btn-subtle btn-sm" data-act="clm-all">Show all ${list.length}</button><span class="small muted">Showing the first ${shown.length}</span></div>` : ''}</div>`;
   const committeeNote = missing.length ? `<div class="notice info" style="margin-bottom:16px" data-clm-missing>${ic('info', 17)}<div><b>${clmPlural(missing.length, 'committee member isn’t', 'committee members aren’t')} on the list yet:</b> ${esc(missing.map(c => c.name).join(', '))}. They are club members too and count for the quorum. <button class="link-btn" data-act="clm-committee">Add ${missing.length === 1 ? 'them' : 'all ' + missing.length}</button></div></div>` : '';
-  return head + stats + committeeNote + tools + `<div class="grid g-main" style="align-items:start"><div class="stack">${typeof clqSignupList === 'function' ? clqSignupList() : ''}${main}</div><div class="stack">${clmQuorumCard()}${typeof clqSideCards === 'function' ? clqSideCards() : ''}${clmAboutCard()}</div></div>`;
+  return head + stats + committeeNote + tools + `<div class="grid g-main" style="align-items:start"><div class="stack">${typeof clqSignupList === 'function' ? clqSignupList() : ''}${main}</div><div class="stack">${clmQuorumCard()}${typeof clqSideCards === 'function' ? clqSideCards() : ''}${typeof mpSigninCard === 'function' ? mpSigninCard() : ''}${clmAboutCard()}</div></div>`;
 }
 HOOKS.views.register = { title: 'Club members', render: renderClubMembers, crew: false };
 HOOKS.nav.push({ v: 'register', icon: 'clm-card', who: 'admin', after: 'accounts' });
@@ -20073,6 +20126,372 @@ HOOKS.banners.push(() => {
   const f = S.data.myFormer;
   if (!S.me || S.me.type !== 'member' || S.viewAs || !f || typeof f !== 'object' || !f.name) return '';
   return `<div class="notice info" style="margin-bottom:16px" data-fm-banner>${ic('info', 17)}<div><b>Your term${f.term ? ' (' + esc(f.term) + ')' : ''} has ended.</b> An Advisor has given you edit rights as ${esc(myRole())} for now; they’ll set you back to view only when you’re done.</div></div>`;
+});
+
+/* =====================================================================
+   MEMBERS' PAGES (module "mp", since 4.0) — club members (Club members list) sign in and see their own pages.
+   WHO: anyone active on the list with an email signs in with that email (verified), like the committee. Not the fee:
+        since 2026-2027 no fee is needed, and members never see fee records.
+   WHAT THEY SEE (type 'clubmember'): Home, Events (with "I'm going"), Club records (AGM / EGM notices, minutes,
+        accounts the committee shares) and My membership (their details, their own QR, the events they checked in to).
+        Nothing of the committee's working records: only what is shared with them, and their own entry on the list.
+     memberAccess/{email}   = { memberId, key, name, active: true, updatedAt, by }    who may sign in as a club member.
+                              Kept in step with clubMembers by the Secretary's / an Advisor's Hub (mpSync, automatic).
+     memberPosts/{kind_refId} = { kind: 'event' | 'notice' | 'minutes' | 'accounts', refId, title, date, time, endTime,
+                              venue, body, agenda[], link, rsvp, publishedAt, publishedBy, publishedByName, stamps }
+     memberPosts/{id}/rsvps/{clubMembers id} = { name, at }     written by that member; read by them and the committee
+   SHARED BY: events — the President, VP, Secretary, Publicity Exco, Advisors (activity page); notices and minutes — the
+        President, VP, Secretary, Advisors; accounts — the Treasurer, Advisors (AGM / EGM meeting page).
+   Rules: src/rules/65c-memberportal.rules; isClubMember() / mAccess() in 00-head.rules.
+   ===================================================================== */
+const MP_KINDS = { event: 'Event', notice: 'Notice of meeting', minutes: 'Minutes', accounts: 'Accounts' };
+const MP_WRITERS = { event: ['President', 'Vice President', 'Secretary', 'Publicity Exco'], notice: ['President', 'Vice President', 'Secretary'], minutes: ['President', 'Vice President', 'Secretary'], accounts: ['Treasurer'] };
+const MP_LINK_LABEL = { notice: 'Open the notice', minutes: 'Open the minutes', accounts: 'Open the accounts', event: 'More details' };
+const mpCanShare = (kind) => !!S.me && (isAdmin() || (S.me.type === 'member' && MP_WRITERS[kind].includes(myRole())));
+const mpPosts = () => arr(S.data.memberPosts).filter(p => p && MP_KINDS[p.kind] && str(p.title).trim());
+const mpPost = (kind, refId) => mpPosts().find(p => p.id === kind + '_' + refId) || null;
+const mpYmd = (v) => /^\d{4}-\d{2}-\d{2}$/.test(str(v));
+const mpUpcoming = (p) => !mpYmd(p.date) || p.date >= todayStr();
+const mpByDate = (a, b) => str(a.date || '9999').localeCompare(str(b.date || '9999')) || num(a.publishedAt) - num(b.publishedAt);
+// The club member signed in (or previewed): their entry on the list.
+const mpMine = () => (isClubMember() ? (S.data.mpMe && S.data.mpMe.id ? S.data.mpMe : arr(S.data.clubMembers).find(m => m.id === S.me.clubId) || null) : null);
+const mpWhen = (p) => [mpYmd(p.date) ? fmtDate(p.date, { year: true }) : '', p.time ? timeRange(p.time, p.endTime) : '', str(p.venue)].filter(Boolean).join(' · ');
+
+/* ---------------- data ---------------- */
+HOOKS.data.memberPosts = () => [];
+HOOKS.data.memberAccess = () => [];
+HOOKS.data.mpMe = null;
+HOOKS.data.mpRsvps = () => ({});       // committee: post id → [{ id: member id, name, at }]
+HOOKS.data.mpMyRsvp = () => ({});      // club member: post id → their RSVP or null
+const MP_RSVP_W = {};
+function mpRsvpStop() { Object.keys(MP_RSVP_W).forEach(k => { try { MP_RSVP_W[k](); } catch (_) {} delete MP_RSVP_W[k]; }); }
+// One listener per event that takes "I'm going": the whole list for the committee, their own answer for a member.
+function mpRsvpSync(list) {
+  const want = new Set(arr(list).filter(p => p.kind === 'event' && p.rsvp).map(p => p.id));
+  Object.keys(MP_RSVP_W).forEach(k => { if (!want.has(k)) { try { MP_RSVP_W[k](); } catch (_) {} delete MP_RSVP_W[k]; } });
+  want.forEach(pid => {
+    if (MP_RSVP_W[pid] || !S.me) return;
+    if (S.me.type === 'clubmember') MP_RSVP_W[pid] = Backend.watchDoc(`memberPosts/${pid}/rsvps`, S.me.clubId, (d) => { S.data.mpMyRsvp[pid] = d || null; scheduleRender(); }, () => {});
+    else MP_RSVP_W[pid] = Backend.watchCol(`memberPosts/${pid}/rsvps`, (l) => { S.data.mpRsvps[pid] = l; scheduleRender(); }, null, () => { S.data.mpRsvps[pid] = []; scheduleRender(); });
+  });
+}
+HOOKS.watch.push(({ w, me }) => {   // the committee and the Advisors
+  S.mpCi = null; S.mpSyncErr = '';
+  if (me.type !== 'admin' && me.type !== 'member') return;
+  watchers.push(mpRsvpStop);
+  w('memberPosts', 'memberPosts', null, { quiet: true, after: mpRsvpSync });
+  // Who may sign in: kept up to date quietly. Only the Club members page shows it, so other pages aren't redrawn
+  // (and a form being filled in isn't disturbed) when the list of sign-ins changes.
+  if (me.type === 'admin' || me.role === 'Secretary') watchers.push(Backend.watchCol('memberAccess', (list) => { S.data.memberAccess = list; S.loaded.memberAccess = true; mpSyncSoon(); if (S.view === 'register') scheduleRender(); }, null,
+    () => { S.data.memberAccess = []; S.loaded.memberAccess = true; }));
+});
+// A club member's data (3-app.js startWatchers calls this instead of the committee's listeners).
+function mpWatch({ w, wd, me }) {
+  S.mpCi = null;
+  watchers.push(mpRsvpStop);
+  w('memberPosts', 'memberPosts', null, { quiet: true, after: mpRsvpSync });
+  wd('mpMe', 'clubMembers', me.clubId, { quiet: true });
+  // Taken off the list, or marked as left: the access goes at once.
+  watchers.push(Backend.watchDoc('memberAccess', me.email, (d) => { if ((!d || d.active !== true) && S.boot === 'app' && !S.viewAs) revoke(); }));
+}
+
+/* ---------------- keeping memberAccess in step with the list (the Secretary's / an Advisor's Hub) ---------------- */
+let mpSyncT = 0, mpSyncBusy = false;
+function mpSyncSoon() { clearTimeout(mpSyncT); mpSyncT = setTimeout(mpSync, 700); }
+function mpWant() {
+  const out = new Map();
+  clmList().forEach(m => {
+    const e = str(m.email).toLowerCase();
+    if (m.status !== 'left' && validEmail(e) && !e.includes('/') && !out.has(e)) out.set(e, { memberId: m.id, key: clmIdKey(m.studentId).slice(0, 30), name: str(m.name).slice(0, 80), active: true });
+  });
+  return out;
+}
+function mpSyncOps() {
+  const want = mpWant(), have = new Map(arr(S.data.memberAccess).map(d => [d.id, d])), ops = [];
+  want.forEach((v, e) => { const h = have.get(e); if (!h || h.memberId !== v.memberId || str(h.key) !== v.key || h.name !== v.name || h.active !== true) ops.push({ op: 'set', col: 'memberAccess', id: e, data: { ...v, updatedAt: now(), by: S.me.uid } }); });
+  have.forEach((h, e) => { if (!want.has(e)) ops.push({ op: 'delete', col: 'memberAccess', id: e }); });
+  return ops;
+}
+async function mpSync() {
+  if (!S.me || S.viewAs || !clmCanEdit() || !S.loaded.clubMembers || !S.loaded.memberAccess || S.clmErr || mpSyncBusy) return;
+  const ops = mpSyncOps(); if (!ops.length) { if (S.mpSyncErr) { S.mpSyncErr = ''; scheduleRender(); } return; }
+  mpSyncBusy = true;
+  try { for (let i = 0; i < ops.length; i += 400) await Backend.batch(ops.slice(i, i + 400)); S.mpSyncErr = ''; }
+  catch (e) { S.mpSyncErr = friendlyError(e); scheduleRender(); }
+  mpSyncBusy = false;
+}
+// Club members page: who can sign in.
+function mpSigninCard() {
+  if (!clmCanSee()) return '';
+  const active = clmList().filter(m => m.status !== 'left'), withMail = active.filter(m => validEmail(str(m.email).toLowerCase()));
+  const keeper = clmCanEdit(), pending = keeper && S.loaded.memberAccess ? mpSyncOps().length : 0;
+  return `<div class="card" data-mp-signin><div class="card-head"><div><h3>Member sign-in</h3><div class="sub">Club members see their own pages in the Hub</div></div></div>
+    <div class="card-body small" style="color:var(--ink-2);line-height:1.6">
+      <p style="margin:0 0 8px"><b>${withMail.length} of ${active.length}</b> active members can sign in: they press <b>Create an account</b> with the email on this list. They see events, the notices, minutes and accounts the committee shares, their own QR and their check-ins. Never other members’ details, and no fees.</p>
+      ${active.length > withMail.length ? `<p style="margin:0 0 8px">${clmPlural(active.length - withMail.length, 'member has', 'members have')} no email on the list, so ${active.length - withMail.length === 1 ? 'they' : 'they'} can’t sign in yet.</p>` : ''}
+      <p style="margin:0">Someone marked as left loses access straight away.</p>
+      ${keeper ? (S.mpSyncErr ? `<div class="notice" role="alert" style="margin-top:10px">${ic('alert', 17)}<div><b>Sign-in couldn’t be updated.</b> ${esc(S.mpSyncErr)} If the Hub was updated recently, an Advisor needs to publish the new <span class="mono">firestore.rules</span>.</div></div>` : pending ? `<p class="muted" style="margin:8px 0 0">Updating who can sign in…</p>` : '') : ''}
+    </div></div>`;
+}
+// Advisors: preview the Hub as this member.
+const mpRowPreview = (m) => (isAdmin() && !S.viewAs && m.status !== 'left' && validEmail(str(m.email).toLowerCase())
+  ? `<button class="btn btn-subtle btn-sm" data-act="viewas" data-role="Club member" data-email="${esc(m.id)}" aria-label="${esc('Preview as ' + m.name)}">${ic('eye', 14)}</button>` : '');
+function mpPreviewTiles() {
+  const m = clmList().find(x => x.status !== 'left' && validEmail(str(x.email).toLowerCase()));
+  if (!m) return '';
+  const prev = (S.data.settings || {}).previewed || {};
+  return `<div class="section-title">Club members</div><div class="role-grid" style="margin-bottom:18px" data-mp-tiles>
+    <button class="role-tile" data-act="viewas" data-role="Club member" data-email="${esc(m.id)}"><div class="top"><span class="role-ic">${ic('clm-card', 18)}</span><div style="min-width:0"><div class="rn">Club member</div><div class="holder">For example ${esc(m.name)}</div></div></div>
+      <div class="small ${prev['Club member'] ? '' : 'muted'}" style="margin-top:8px">${prev['Club member'] ? ic('check', 12) + ' Previewed ' + esc(fmtStamp(prev['Club member'])) : 'Not previewed yet'}</div></button></div>`;
+}
+
+/* =====================================================================
+   THE MEMBER'S PAGES
+   ===================================================================== */
+const mpNav = () => [{ label: 'Club member' }, { v: 'mhome', icon: 'home' }, { v: 'mevents', icon: 'calendar' }, { v: 'mrecords', icon: 'docs' }, { v: 'mcard', icon: 'clq-qr' }];
+const mpDateTile = (p) => {
+  if (!mpYmd(p.date)) return `<div class="mp-date mp-date-none">${ic(p.kind === 'event' ? 'calendar' : 'docs', 18)}</div>`;
+  const d = parseDate(p.date);
+  return `<div class="mp-date"><b>${d.getDate()}</b><span>${MON3[d.getMonth()]}</span></div>`;
+};
+function mpGoing(pid) {
+  if (!isClubMember()) return false;
+  if (S.viewAs) return arr(S.data.mpRsvps[pid]).some(r => r.id === S.me.clubId);
+  return !!S.data.mpMyRsvp[pid];
+}
+function mpRsvpCtl(p) {
+  if (p.kind !== 'event' || !p.rsvp || !mpUpcoming(p) || !isClubMember()) return '';
+  return mpGoing(p.id)
+    ? `<div class="mp-rsvp"><span class="chip chip-approved plain">${ic('check', 12)} You’re going</span><button class="link-btn small" data-act="mp-rsvp" data-id="${esc(p.id)}" data-on="0">Can’t go any more</button></div>`
+    : `<div class="mp-rsvp"><button class="btn btn-primary btn-sm" data-act="mp-rsvp" data-id="${esc(p.id)}" data-on="1">${ic('check', 14)} I’m going</button><span class="small muted">So the committee knows how many to expect</span></div>`;
+}
+function mpPostCard(p, o = {}) {
+  const agenda = arr(p.agenda).filter(x => str(x).trim());
+  const ci = o.ci && S.mpCi && S.mpCi.done ? S.mpCi.here[p.id] : undefined;
+  return `<div class="mp-post" data-mp-post="${esc(p.id)}">${mpDateTile(p)}
+    <div class="mp-post-main">
+      <div class="mp-kind">${esc(MP_KINDS[p.kind])}</div>
+      <div class="mp-title">${esc(p.title)}</div>
+      ${mpWhen(p) ? `<div class="mp-when">${esc(mpWhen(p))}</div>` : ''}
+      ${ci === true ? `<div style="margin-top:6px"><span class="chip chip-approved plain" style="margin-left:0">${ic('check', 11)} You checked in</span></div>` : ''}
+      ${!o.compact && str(p.body).trim() ? `<p class="mp-body">${esc(p.body)}</p>` : ''}
+      ${!o.compact && agenda.length ? `<div class="mp-agenda"><div class="small muted">Agenda</div><ol>${agenda.map(a => `<li>${esc(a)}</li>`).join('')}</ol></div>` : ''}
+      ${/^https:\/\//i.test(str(p.link)) ? `<a class="btn btn-ghost btn-sm mp-link" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">${ic('external', 13)} ${esc(MP_LINK_LABEL[p.kind])}</a>` : ''}
+      ${o.noRsvp ? '' : mpRsvpCtl(p)}
+    </div></div>`;
+}
+function mpNoAccess() { return `<div class="card">${emptyState('clm-card', 'Your membership record isn’t available', 'Ask the club’s Secretary to check your entry on the list of members.')}</div>`; }
+function mpHome() {
+  if (!isClubMember()) return '';
+  const me = mpMine(); if (!me) return pageHead('Home', '') + (S.loaded.mpMe || S.viewAs ? mpNoAccess() : `<div class="card"><div class="empty"><div class="spinner" style="margin:0 auto"></div></div></div>`);
+  const up = mpPosts().filter(p => (p.kind === 'event' || p.kind === 'notice') && mpUpcoming(p)).sort(mpByDate);
+  const recs = mpPosts().filter(p => p.kind !== 'event').sort((a, b) => str(b.date).localeCompare(str(a.date)) || num(b.publishedAt) - num(a.publishedAt));
+  const since = clmYmd(me.joined) ? ` since ${clmDate(me.joined)}` : '';
+  return `<div class="mp-hero" data-mp-hero><div><div class="mp-hello">Hi, ${esc(callName(me.name))}</div>
+      <div class="mp-sub">Active member of ${esc(CLUB_FULL)}${esc(since)}</div></div>
+      <button class="btn mp-hero-btn" data-act="nav" data-view="mcard">${ic('clq-qr', 16)} My QR</button></div>
+    <div class="grid g-main" style="align-items:start"><div class="stack">
+      <div class="card"><div class="card-head"><div><h3>Coming up</h3><div class="sub">Events and general meetings</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="mevents">All events</button></div>
+        <div class="mp-list">${up.length ? up.slice(0, 3).map(p => mpPostCard(p)).join('') : emptyState('calendar', 'Nothing planned yet', 'Events the committee shares with members appear here.')}</div></div></div>
+      <div class="stack"><div class="card"><div class="card-head"><div><h3>Club records</h3><div class="sub">Notices, minutes and accounts</div></div>${recs.length ? `<button class="btn btn-subtle btn-sm" data-act="nav" data-view="mrecords">All</button>` : ''}</div>
+        <div class="mp-list">${recs.length ? recs.slice(0, 3).map(p => mpPostCard(p, { compact: true })).join('') : emptyState('docs', 'Nothing shared yet', 'The notice of the AGM, its minutes and the accounts appear here once the committee shares them.')}</div></div></div>
+    </div>`;
+}
+function mpEvents() {
+  if (!isClubMember()) return '';
+  if (!mpMine()) return pageHead('Events', '') + mpNoAccess();
+  const all = mpPosts().filter(p => p.kind === 'event' || p.kind === 'notice');
+  const up = all.filter(mpUpcoming).sort(mpByDate), past = all.filter(p => !mpUpcoming(p)).sort((a, b) => mpByDate(b, a));
+  mpLoadCi();
+  return pageHead('Events', 'What’s coming up, and the general meetings you’re called to. Press <b>I’m going</b> so the committee knows how many to expect.')
+    + `<div class="card"><div class="card-head"><div><h3>Coming up</h3></div></div><div class="mp-list" data-mp-upcoming>${up.length ? up.map(p => mpPostCard(p)).join('') : emptyState('calendar', 'Nothing planned yet', 'Events the committee shares with members appear here.')}</div></div>`
+    + (past.length ? `<div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Earlier</h3></div></div><div class="mp-list" data-mp-past>${past.slice(0, 20).map(p => mpPostCard(p, { compact: true, noRsvp: true, ci: true })).join('')}</div></div>` : '');
+}
+function mpRecords() {
+  if (!isClubMember()) return '';
+  if (!mpMine()) return pageHead('Club records', '') + mpNoAccess();
+  const by = (k) => mpPosts().filter(p => p.kind === k).sort((a, b) => str(b.date).localeCompare(str(a.date)) || num(b.publishedAt) - num(a.publishedAt));
+  const sec = (k, title, sub, none) => `<div class="card" style="margin-bottom:16px" data-mp-sec="${k}"><div class="card-head"><div><h3>${title}</h3><div class="sub">${sub}</div></div></div>
+    <div class="mp-list">${by(k).length ? by(k).map(p => mpPostCard(p, { noRsvp: true })).join('') : emptyState('docs', none, '')}</div></div>`;
+  return pageHead('Club records', 'What the committee shares with members: notices of general meetings, their approved minutes and the accounts.')
+    + sec('notice', 'Notices of general meetings', 'The AGM and any EGM: when, where and the agenda (Art. 7.1.2)', 'No notices shared yet')
+    + sec('minutes', 'Minutes', 'Approved minutes of general meetings', 'No minutes shared yet')
+    + sec('accounts', 'Accounts', 'The club’s accounts as presented to members', 'No accounts shared yet');
+}
+// Which shared events and general meetings this member checked in to (their own check-in entries, read one by one).
+async function mpLoadCi() {
+  if (!isClubMember() || (S.mpCi && (S.mpCi.busy || S.mpCi.done && S.mpCi.n === mpPosts().length))) return;
+  const me = mpMine(); if (!me) return;
+  const past = mpPosts().filter(p => (p.kind === 'event' || p.kind === 'notice') && mpYmd(p.date) && p.date <= todayStr()).slice(0, 30);
+  S.mpCi = { busy: true, done: false, here: {}, n: mpPosts().length };
+  const key = clmIdKey(me.studentId).slice(0, 30);
+  await Promise.all(past.map(async (p) => {
+    const cid = (p.kind === 'notice' ? 'm_' : 'a_') + p.refId;
+    try {
+      const [a, b] = await Promise.all([key.length >= 3 ? Backend.getDoc(`checkins/${cid}/entries`, key) : null, Backend.getDoc(`checkins/${cid}/entries`, 'm_' + me.id)]);
+      S.mpCi.here[p.id] = !!(a || b);
+    } catch (_) { S.mpCi.here[p.id] = false; }
+  }));
+  S.mpCi.busy = false; S.mpCi.done = true; scheduleRender();
+}
+function mpCard() {
+  if (!isClubMember()) return '';
+  const me = mpMine(); if (!me) return pageHead('My membership', '') + mpNoAccess();
+  mpLoadCi();
+  const url = typeof window.QRCode === 'function' ? clqQrUrl(CLQ_MEMBER_TAG + me.id, 480) : '';
+  if (!url && typeof clqLib === 'function' && !S.mpQrTried) { S.mpQrTried = true; clqLib().then(() => scheduleRender()).catch(() => {}); }
+  S.clqDl = url ? { url, name: `MPAC QR - ${str(me.name).replace(/[^\w -]+/g, '').trim() || 'member'}.png` } : null;
+  const rows = [['Name', me.name], ['Student ID', str(me.studentId)], ['Programme', clmProgLabel(me.prog)], ['Sings, plays or does', str(me.interest)], ['Member since', clmYmd(me.joined) ? clmDate(me.joined) : '']].filter(r => r[1]);
+  const visits = mpPosts().filter(p => (p.kind === 'event' || p.kind === 'notice') && mpYmd(p.date) && p.date <= todayStr()).sort((a, b) => mpByDate(b, a));
+  const ci = S.mpCi && S.mpCi.done ? visits.filter(p => S.mpCi.here[p.id]) : null;
+  return pageHead('My membership', 'Your entry on the club’s list of members, and your QR for the registration desk.')
+    + `<div class="grid g-main" style="align-items:start"><div class="stack">
+      <div class="mp-member" data-mp-member><div class="mp-member-top"><div class="mp-member-club">${esc(CLUB_NAME)}</div><span class="mp-status">${ic('check', 12)} Active member</span></div>
+        <div class="mp-member-body"><div class="mp-qrbox">${url ? `<img class="mp-qr" src="${url}" alt="Your QR code" width="200" height="200">` : `<div class="small muted" style="padding:18px">The QR picture couldn’t be made (no internet for the QR library).</div>`}</div>
+          <div class="mp-member-text"><div class="mp-member-name">${esc(me.name)}</div>${str(me.studentId) ? `<div class="mp-member-id">${esc(me.studentId)}</div>` : ''}<p class="small" style="margin:10px 0 0">Show this at the registration desk: a committee member scans it to check you in.</p>
+            ${url ? `<button class="btn btn-ghost btn-sm" style="margin-top:10px" data-act="clq-dl">${ic('clq-dl', 14)} Save the picture</button>` : ''}</div></div></div>
+      <div class="card"><div class="card-head"><div><h3>Your details</h3><div class="sub">If something is wrong, tell the club’s Secretary</div></div></div>
+        <div class="card-body"><dl class="kv" style="margin:0">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div></div></div>
+      <div class="stack"><div class="card" data-mp-ci><div class="card-head"><div><h3>Your check-ins</h3><div class="sub">Shared events and general meetings</div></div></div>
+        <div class="mp-list">${!ci ? `<div class="empty"><div class="spinner" style="margin:0 auto"></div></div>` : ci.length ? ci.map(p => mpPostCard(p, { compact: true, noRsvp: true })).join('') : emptyState('clq-qr', 'No check-ins yet', 'When you check in at an event or the AGM, it shows here.')}</div></div></div></div>`;
+}
+HOOKS.views.mhome = { title: 'Home', render: mpHome, crew: false, club: true };
+HOOKS.views.mevents = { title: 'Events', render: mpEvents, crew: false, club: true };
+HOOKS.views.mrecords = { title: 'Club records', render: mpRecords, crew: false, club: true };
+HOOKS.views.mcard = { title: 'My membership', render: mpCard, crew: false, club: true };
+Object.assign(ACTS, {
+  async 'mp-rsvp'(d, el) {
+    if (!isClubMember()) return;
+    if (S.viewAs) return toast(friendlyError({ code: 'preview' }), true);
+    const p = mpPosts().find(x => x.id === d.id); if (!p || !p.rsvp) return toast('This event isn’t taking names any more.', true);
+    await withBusy(el, async () => {
+      try {
+        if (d.on === '1') { await Backend.setDoc(`memberPosts/${p.id}/rsvps`, S.me.clubId, { name: str(S.me.name).slice(0, 80), at: now() }); toast('You’re on the list'); }
+        else { await Backend.deleteDoc(`memberPosts/${p.id}/rsvps`, S.me.clubId); toast('Taken off the list'); }
+      } catch (e) { toast(friendlyError(e), true); }
+    });
+  },
+});
+
+/* =====================================================================
+   SHARING — the committee's side: an activity's overview, an AGM / EGM meeting page
+   ===================================================================== */
+const mpLatestFile = (doc) => { const f = arr(doc && doc.files).filter(x => x && /^https:\/\//.test(str(x.url))); return f.length ? f[f.length - 1].url : ''; };
+function mpDefaults(kind, refId) {
+  const old = mpPost(kind, refId);
+  if (old) return { ...old, agendaText: arr(old.agenda).join('\n') };
+  if (kind === 'event') {
+    const a = actById(refId) || {};
+    return { title: str(a.title), date: str(a.date || a.proposedDate), time: str(a.startTime), endTime: str(a.endTime), venue: str(a.venue || a.proposedVenue), body: str(a.summary).slice(0, 2000), link: '', rsvp: true, agendaText: '' };
+  }
+  const m = meetingById(refId) || {};
+  const docOf = (t) => (typeof docsFor === 'function' ? docsFor(refId, t) : [])[0] || null;
+  if (kind === 'notice') return { title: str(m.title), date: str(m.date), time: str(m.time), endTime: str(m.endTime), venue: str(m.venue), body: '', link: mpLatestFile(docOf('notice')), rsvp: false, agendaText: arr(m.agenda).map(x => typeof x === 'string' ? x : str(x && (x.title || x.text))).filter(Boolean).join('\n') };
+  if (kind === 'minutes') return { title: `Minutes: ${str(m.title)}`.slice(0, 120), date: str(m.date), time: '', endTime: '', venue: '', body: '', link: mpLatestFile(docOf('minutes')), rsvp: false, agendaText: '' };
+  return { title: `Accounts presented at ${str(m.title)}`.slice(0, 120), date: str(m.date), time: '', endTime: '', venue: '', body: '', link: '', rsvp: false, agendaText: '' };
+}
+function mpShareForm(kind, refId) {
+  if (!mpCanShare(kind)) return toast('You can’t share this with members.', true);
+  const v = mpDefaults(kind, refId), old = mpPost(kind, refId);
+  const needLink = kind === 'minutes' || kind === 'accounts';
+  openModal(`${modalHead(old ? 'Update what members see' : `Share with members: ${esc(MP_KINDS[kind].toLowerCase())}`)}
+    <form data-form="mp-share" data-kind="${kind}" data-ref="${esc(refId)}" novalidate><div class="modal-body"><div class="form-grid">
+      <p class="full small" style="color:var(--ink-2);margin:0">Every club member who signs in sees this. Only what you write here is shared, nothing else from the Hub.</p>
+      <div class="field full"><label for="mp-title">Title<span class="req">*</span></label><input class="input" id="mp-title" name="title" maxlength="120" value="${esc(v.title)}"></div>
+      <div class="field"><label for="mp-date">Date</label><input class="input" id="mp-date" name="date" type="date" value="${esc(mpYmd(v.date) ? v.date : '')}"></div>
+      ${kind === 'event' || kind === 'notice' ? `<div class="field"><label for="mp-venue">Venue</label><input class="input" id="mp-venue" name="venue" maxlength="200" value="${esc(v.venue)}"></div>
+      <div class="field"><label for="mp-time">Starts</label><input class="input" id="mp-time" name="time" type="time" value="${esc(v.time)}"></div>
+      <div class="field"><label for="mp-end">Ends</label><input class="input" id="mp-end" name="endTime" type="time" value="${esc(v.endTime)}"></div>` : ''}
+      ${kind === 'notice' ? `<div class="field full"><label for="mp-agenda">Agenda</label><textarea class="input" id="mp-agenda" name="agenda" rows="5" placeholder="One item per line">${esc(v.agendaText)}</textarea></div>` : ''}
+      <div class="field full"><label for="mp-body">${kind === 'event' ? 'About the event' : 'Note for members'}</label><textarea class="input" id="mp-body" name="body" rows="${kind === 'event' ? 4 : 2}" maxlength="2000">${esc(v.body)}</textarea></div>
+      <div class="field full"><label for="mp-link">${needLink ? 'Link to the file' : 'Link (optional)'}${needLink ? '<span class="req">*</span>' : ''}</label><input class="input" id="mp-link" name="link" type="url" maxlength="500" value="${esc(v.link)}" placeholder="https://drive.google.com/…"><span class="help">${needLink ? 'The approved copy on Google Drive, shared so members can open it.' : 'A poster, a form or the notice on Google Drive.'}</span></div>
+      ${kind === 'event' ? `<label class="check full"><input type="checkbox" name="rsvp" ${v.rsvp ? 'checked' : ''}> <span>Members can press <b>I’m going</b></span></label>` : ''}
+      <div class="form-error full" data-err hidden></div>
+    </div></div>
+    <div class="modal-foot">${old ? `<div class="left"><button type="button" class="btn btn-danger" data-act="mp-unshare" data-kind="${kind}" data-ref="${esc(refId)}">Stop sharing</button></div>` : ''}<button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">${old ? 'Save' : 'Share with members'}</button></div></form>`);
+}
+Object.assign(FORMS, {
+  async 'mp-share'(form, fd, btn) {
+    const kind = form.dataset.kind, refId = form.dataset.ref;
+    if (!MP_KINDS[kind] || !mpCanShare(kind)) return formErr(form, 'You can’t share this with members.');
+    const one = (k, n) => val(fd, k).replace(/[ \t]+/g, ' ').slice(0, n);
+    const title = one('title', 120), date = val(fd, 'date'), time = val(fd, 'time'), endTime = val(fd, 'endTime'), venue = one('venue', 200), body = val(fd, 'body').slice(0, 2000), link = val(fd, 'link');
+    const agenda = val(fd, 'agenda').split('\n').map(x => x.replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean);
+    if (!title) return formErr(form, 'Give it a title.');
+    if (date && !mpYmd(date)) return formErr(form, 'Check the date.');
+    if (link && !/^https:\/\/[^ ]+$/i.test(link)) return formErr(form, 'The link should start with https://');
+    if ((kind === 'minutes' || kind === 'accounts') && !link) return formErr(form, 'Paste the link to the approved copy, so members can open it.');
+    if (agenda.length > 25) return formErr(form, 'Up to 25 agenda items.');
+    const old = mpPost(kind, refId), t = now();
+    const data = { kind, refId, title, date: date || '', time: /^\d{2}:\d{2}$/.test(time) ? time : '', endTime: /^\d{2}:\d{2}$/.test(endTime) ? endTime : '', venue, body, agenda: kind === 'notice' ? agenda : [], link, rsvp: kind === 'event' && !!fd.get('rsvp'),
+      publishedAt: old ? num(old.publishedAt) : t, publishedBy: old ? str(old.publishedBy) : S.me.uid, publishedByName: old ? str(old.publishedByName) : str(S.me.name).slice(0, 120), updatedAt: t, lastEditedBy: S.me.uid, lastEditedByName: str(S.me.name).slice(0, 120) };
+    await withBusy(btn, async () => {
+      try { await Backend.setDoc('memberPosts', kind + '_' + refId, data); closeModal(); toast(old ? 'Updated for members' : 'Shared with members'); }
+      catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
+});
+Object.assign(ACTS, {
+  'mp-share': (d) => mpShareForm(d.kind, d.ref),
+  async 'mp-unshare'(d) {
+    const p = mpPost(d.kind, d.ref); if (!p || !mpCanShare(d.kind)) return;
+    const going = arr(S.data.mpRsvps[p.id]);
+    const yes = await confirmDialog({ title: 'Stop sharing with members?', danger: true, confirm: 'Stop sharing', body: `Members won’t see <b>${esc(p.title)}</b> any more.${going.length ? ` The list of ${going.length} going is deleted too.` : ''}` });
+    if (!yes) return;
+    try { await clmBatches([...going.map(r => ({ op: 'delete', col: `memberPosts/${p.id}/rsvps`, id: r.id })), { op: 'delete', col: 'memberPosts', id: p.id }], 400); closeModal(); toast('No longer shared'); }
+    catch (e) { toast(friendlyError(e), true); }
+  },
+  'mp-rsvp-csv': (d) => {
+    const p = mpPosts().find(x => x.id === d.id); if (!p) return;
+    const rows = [['Name', 'Student ID', 'Said they’re going']];
+    arr(S.data.mpRsvps[p.id]).slice().sort((a, b) => num(a.at) - num(b.at)).forEach(r => { const m = clmById(r.id); rows.push([str(r.name), m ? str(m.studentId) : '', fmtStamp(r.at)]); });
+    recDownloadText(`MPAC going ${str(p.date)} ${str(p.title).replace(/[^\w -]+/g, '').slice(0, 40)}.csv`, recCsv(rows));
+  },
+});
+const mpShareRow = (kind, refId, label, hint) => {
+  const p = mpPost(kind, refId), can = mpCanShare(kind);
+  return `<div class="li" data-mp-row="${kind}"><div class="li-main"><div class="li-title">${label}</div><div class="li-sub">${p ? `Shared ${esc(fmtStamp(p.publishedAt))}${p.updatedAt && p.updatedAt !== p.publishedAt ? ' · updated ' + esc(fmtStamp(p.updatedAt)) : ''}` : esc(hint)}</div></div>
+    <div class="li-side">${p ? '<span class="chip chip-approved plain">Shared</span>' : ''}${can ? `<button class="btn ${p ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="mp-share" data-kind="${kind}" data-ref="${esc(refId)}">${p ? 'Update' : 'Share'}</button>` : ''}</div></div>`;
+};
+HOOKS.actCards.push((a, tab) => {
+  if (tab !== 'overview' || !a || a.legacy || !S.me || isCrew() || isFormer() || !['approved', 'director', 'planning', 'held'].includes(a.stage)) return '';
+  const p = mpPost('event', a.id), going = p ? arr(S.data.mpRsvps[p.id]) : [], can = mpCanShare('event');
+  if (!p && !can) return '';
+  return `<div class="card" style="margin-top:16px" data-mp-act><div class="card-head"><div><h3>Members’ page</h3><div class="sub">${p ? `Club members see this event${p.rsvp ? ' and can say they’re going' : ''}` : 'Not shared with club members yet'}</div></div>
+      ${can ? `<button class="btn ${p ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="mp-share" data-kind="event" data-ref="${esc(a.id)}">${p ? 'Update' : `${ic('send', 14)} Share with members`}</button>` : ''}</div>
+    ${p && p.rsvp ? `<div class="card-body"><div class="row row-wrap" style="justify-content:space-between;gap:10px"><div><b data-mp-going>${going.length}</b> ${going.length === 1 ? 'member is' : 'members are'} going${going.length ? `: <span class="small muted">${esc(going.slice(0, 8).map(r => r.name).join(', '))}${going.length > 8 ? ` and ${going.length - 8} more` : ''}</span>` : ''}</div>
+      ${going.length ? `<button class="btn btn-subtle btn-sm" data-act="mp-rsvp-csv" data-id="${esc(p.id)}">${ic('file', 14)} List</button>` : ''}</div></div>` : ''}</div>`;
+});
+HOOKS.meetingCards.push((m) => {
+  if (!m || m.legacy || !S.me || isCrew() || isFormer() || typeof agmIs !== 'function' || !agmIs(m) || m.status === 'cancelled') return '';
+  if (!['notice', 'minutes', 'accounts'].some(k => mpPost(k, m.id) || mpCanShare(k))) return '';
+  return `<div class="card" data-mp-meeting><div class="card-head"><div><h3>Members’ page</h3><div class="sub">What club members see of this meeting</div></div></div>
+    <div class="list">${mpShareRow('notice', m.id, 'Notice of the meeting', 'Call members to it: date, venue and agenda (Art. 7.1.2)')}
+      ${mpShareRow('minutes', m.id, 'Minutes', 'Once they’re approved: a link to the approved copy')}
+      ${mpShareRow('accounts', m.id, 'Accounts', 'The Treasurer shares the accounts presented at the meeting')}</div></div>`;
+});
+
+/* ---------------- demo data ---------------- */
+HOOKS.seed.push((ctx) => {
+  const { t, D, T, put, all } = ctx;
+  const sec = ctx.people.find(p => p.role === 'Secretary') || ctx.people[0], tre = ctx.people.find(p => p.role === 'Treasurer') || ctx.people[0];
+  const stamp = (by, days) => ({ publishedAt: t - days * D, publishedBy: by.uid, publishedByName: by.name, updatedAt: t - days * D, lastEditedBy: by.uid, lastEditedByName: by.name });
+  // The member who signs in (demo-cm) is on the list as clm-1; the Secretary's Hub adds everyone else when it opens.
+  put('memberAccess', 'lim.jun.hao@students.example.edu', { memberId: 'clm-1', key: 'VC250011', name: 'Lim Jun Hao', active: true, updatedAt: t - 5 * D, by: sec.uid });
+  const acts = all('activities').map(([id, a]) => ({ id, ...a }));
+  const ev = acts.find(a => a.stage === 'planning' && !a.legacy && a.date >= T) || acts.find(a => a.stage === 'planning' && !a.legacy);
+  if (ev) put('memberPosts', 'event_' + ev.id, { kind: 'event', refId: ev.id, title: str(ev.title), date: str(ev.date), time: str(ev.startTime), endTime: str(ev.endTime), venue: str(ev.venue), body: str(ev.summary).slice(0, 2000), agenda: [], link: '', rsvp: true, ...stamp(sec, 3) });
+  const agm = all('meetings').map(([id, m]) => ({ id, ...m })).find(m => m.id === 'mt-agm27');
+  if (agm) put('memberPosts', 'notice_' + agm.id, { kind: 'notice', refId: agm.id, title: str(agm.title), date: str(agm.date), time: str(agm.time), endTime: str(agm.endTime), venue: str(agm.venue), body: 'All members are welcome. Bring your student card.', agenda: (arr(agm.agenda).length ? arr(agm.agenda).map(x => typeof x === 'string' ? x : str(x && (x.title || x.text))).filter(Boolean) : ['Confirmation of the minutes of the last AGM', 'President’s report', 'Treasurer’s report and the accounts', 'Election of the Executive Committee', 'Appointment of the auditor', 'Any other business']).slice(0, 25), link: '', rsvp: false, ...stamp(sec, 2) });
+  const last = all('meetings').map(([id, m]) => ({ id, ...m })).find(m => m.id === 'mt-agm');
+  if (last) {
+    put('memberPosts', 'notice_' + last.id, { kind: 'notice', refId: last.id, title: str(last.title), date: str(last.date), time: str(last.time), endTime: str(last.endTime), venue: str(last.venue), body: '', agenda: [], link: '', rsvp: false, ...stamp(sec, 300) });
+    put('memberPosts', 'minutes_' + last.id, { kind: 'minutes', refId: last.id, title: `Minutes: ${str(last.title)}`, date: str(last.date), time: '', endTime: '', venue: '', body: 'Approved by the Advisor.', agenda: [], link: 'https://drive.google.com/file/d/demo-minutes-2025/view', rsvp: false, ...stamp(sec, 280) });
+    put('memberPosts', 'accounts_' + last.id, { kind: 'accounts', refId: last.id, title: `Accounts presented at ${str(last.title)}`, date: str(last.date), time: '', endTime: '', venue: '', body: 'Audited by the club’s auditor (Art. 12).', agenda: [], link: 'https://drive.google.com/file/d/demo-accounts-2025/view', rsvp: false, ...stamp(tre, 280) });
+    // Lim Jun Hao was ticked in at last year's AGM.
+    put('checkins', 'm_' + last.id, { kind: 'meeting', refId: last.id, title: str(last.title), date: str(last.date), open: false, rotate: true, code: 'DemoClosedCode1', prev: '', rotatedAt: t - 300 * D, openedAt: t - 300 * D, closedAt: t - 300 * D, createdAt: t - 300 * D, createdBy: sec.uid, createdByName: sec.name, updatedAt: t - 300 * D, lastEditedBy: sec.uid, lastEditedByName: sec.name });
+    put('checkins/m_' + last.id + '/entries', 'm_clm-1', { memberId: 'clm-1', name: 'Lim Jun Hao', sid: 'VC250011', at: t - 300 * D, via: 'desk', by: sec.uid, byName: sec.name });
+  }
 });
 
 /* Start the app last, after every module has registered its actions. */

@@ -22,11 +22,27 @@ service cloud.firestore {
     function me() { return get(/databases/$(database)/documents/members/$(uid())).data; }
     function hasRole(allowed) { return isMember() && me().role in allowed; }
     function staff() { return isAdmin() || isMember(); }
+    // Former committee members an Advisor made view only (formers/{email}, 5-admin.js): they read the club's
+    // records (reader()) but write nothing; every write rule still asks for staff(), a role or an Advisor.
+    function isFormer() {
+      return signedIn() && emailVerified()
+        && exists(/databases/$(database)/documents/formers/$(myEmail()));
+    }
+    function reader() { return staff() || isFormer(); }
+    // Club members who sign in to their own pages (y-memberportal.js, since 4.0): memberAccess/{my verified email},
+    // kept in step with clubMembers by the Secretary's or an Advisor's Hub. They read only what 65c-memberportal.rules
+    // and 65-clubmembers.rules (their own entry) allow, and write only their own "I'm going".
+    function mAccess() { return get(/databases/$(database)/documents/memberAccess/$(myEmail())).data; }
+    function isClubMember() {
+      return signedIn() && emailVerified()
+        && exists(/databases/$(database)/documents/memberAccess/$(myEmail()))
+        && mAccess().get('active', false) == true;
+    }
 
-    // Executive Committee positions (constitution Art. 5.1).
+    // Executive Committee positions (constitution Art. 5.1; Event Coordinator Exco replaced Public Relation Exco).
     function allRoles() {
       return ['President', 'Vice President', 'Secretary', 'Treasurer',
-              'Publicity Exco', 'Multimedia Exco', 'Public Relation Exco'];
+              'Publicity Exco', 'Multimedia Exco', 'Event Coordinator Exco'];
     }
     function plannerRoles() { return ['President', 'Vice President']; }
 
@@ -49,6 +65,20 @@ service cloud.firestore {
     function stamped(d) { return d.lastEditedBy == uid() && d.updatedAt is int; }
     function changed(d, old) { return d.diff(old).affectedKeys(); }
     function stampKeys() { return ['updatedAt', 'lastEditedBy', 'lastEditedByName']; }
+    // New term (p-term.js): an Advisor's decision on an activity or meeting started last term.
+    // Only Advisors write it (members' steps never list 'carry' among the keys they may change).
+    function carryOk(d) {
+      return !('carry' in d) || d.carry == null
+        || (d.carry is map && d.carry.keys().hasOnly(['decision', 'from', 'to', 'at', 'by', 'byName', 'note'])
+          && d.carry.decision in ['continue', 'archive']
+          && d.carry.from is string && d.carry.from.size() <= 40 && d.carry.to is string && d.carry.to.size() <= 40
+          && d.carry.at is int && d.carry.by is string && d.carry.byName is string && d.carry.byName.size() <= 120
+          && (!('note' in d.carry) || (d.carry.note is string && d.carry.note.size() <= 300)));
+    }
+    // A changed decision carries the writer's own uid.
+    function carryMine(d, old) {
+      return d.get('carry', null) == old.get('carry', null) || d.get('carry', null) == null || d.carry.by == uid();
+    }
 
     // =====================================================================
     // PEOPLE — admins (Advisors), pendingMembers (invites), members, memberLog
@@ -75,14 +105,15 @@ service cloud.firestore {
     // ---------- pendingMembers (the sign-up allowlist; doc id = lower-cased email) ----------
     function pm_keys() {
       return ['name', 'email', 'role', 'studentId', 'claimedBy', 'claimedAt',
-              'invitedAt', 'invitedBy', 'invitedByName', 'source'];
+              'invitedAt', 'invitedBy', 'invitedByName', 'source', 'prog'];
     }
     function pm_valid(d, email) {
       return d.keys().hasOnly(pm_keys())
         && email == email.lower() && d.email == email
         && reqStr(d, 'name', 120) && d.role in allRoles()
         && optStr(d, 'studentId', 60)
-        && d.get('source', 'manual') in ['manual', 'sheet'];
+        && d.get('source', 'manual') in ['manual', 'sheet']
+        && mb_progOk(d);
     }
     match /pendingMembers/{email} {
       allow read: if isAdmin() || (signedIn() && emailVerified() && myEmail() == email);
@@ -106,17 +137,22 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // The member's programme (academic calendar: Diploma, UCSI…), set by an Advisor: '' or a programme key.
+    function mb_progOk(d) {
+      return !('prog' in d) || (d.prog is string && d.prog.matches('[a-z0-9-]{0,20}'));
+    }
     // ---------- members (active committee; doc id = auth uid) ----------
     function mb_invitePath() { return /databases/$(database)/documents/pendingMembers/$(myEmail()); }
     match /members/{memberId} {
-      allow read: if isAdmin() || isMember() || (signedIn() && memberId == uid());
+      allow read: if isAdmin() || isMember() || isFormer() || (signedIn() && memberId == uid());
       // Claim (3-app.js resolveAccess): copies name/role/studentId from the invite, which the same
       // batch marks as claimed by this uid.
       allow create: if signedIn() && emailVerified() && memberId == uid()
         && exists(mb_invitePath())
         && get(mb_invitePath()).data.get('claimedBy', null) == null
         && getAfter(mb_invitePath()).data.get('claimedBy', null) == uid()
-        && request.resource.data.keys().hasOnly(['name', 'role', 'email', 'studentId', 'joinedAt', 'inviteEmail'])
+        && request.resource.data.keys().hasOnly(['name', 'role', 'email', 'studentId', 'joinedAt', 'inviteEmail', 'prog'])
+        && request.resource.data.get('prog', '') == get(mb_invitePath()).data.get('prog', '')
         && request.resource.data.name == get(mb_invitePath()).data.name
         && request.resource.data.role == get(mb_invitePath()).data.role
         && request.resource.data.role in allRoles()
@@ -124,10 +160,26 @@ service cloud.firestore {
         && request.resource.data.inviteEmail == myEmail()
         && request.resource.data.get('studentId', '') == get(mb_invitePath()).data.get('studentId', '')
         && request.resource.data.joinedAt is int;
-      // Advisor changes the position (3b-actions.js role, 5-admin.js sheet import).
+      // Advisor changes the position (3b-actions.js role, 5-admin.js sheet import) or the programme (Manage Members).
       allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
-        && request.resource.data.role in allRoles();
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'prog'])
+        && request.resource.data.role in allRoles()
+        && mb_progOk(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // ---------- formers/{email} (5-admin.js): former committee members with view-only access ----------
+    // An Advisor adds them (from Manage members or the committee sheet import); they read the club's records
+    // (reader() in 00-head) and nothing else. Read by that person and the Advisors.
+    match /formers/{email} {
+      allow read: if isAdmin() || (signedIn() && emailVerified() && myEmail() == email);
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'term', 'since', 'by', 'byName', 'uid'])
+        && optStr(request.resource.data, 'uid', 128)
+        && reqStr(request.resource.data, 'name', 120) && request.resource.data.email == email && email.size() <= 200
+        && optStr(request.resource.data, 'role', 60) && optStr(request.resource.data, 'term', 40)
+        && request.resource.data.since is int && request.resource.data.by == uid()
+        && optStr(request.resource.data, 'byName', 120);
       allow delete: if isAdmin();
     }
 
@@ -137,7 +189,7 @@ service cloud.firestore {
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['action', 'memberName', 'email', 'fromRole', 'toRole',
                                                  'reason', 'byUid', 'byName', 'at'])
-        && request.resource.data.action in ['added', 'role-changed', 'removed']
+        && request.resource.data.action in ['added', 'role-changed', 'removed', 'view-only']
         && request.resource.data.byUid == uid()
         && optStr(request.resource.data, 'memberName', 120) && optStr(request.resource.data, 'email', 200)
         && optStr(request.resource.data, 'fromRole', 60) && optStr(request.resource.data, 'toRole', 60)
@@ -160,7 +212,9 @@ service cloud.firestore {
               'directorNote', 'directorApproval', 'date', 'endDate', 'startTime', 'endTime', 'venue',
               'crew', 'crewEmails', 'plan', 'publicity', 'feedback', 'media', 'posting',
               'heldAt', 'heldBy', 'closedAt', 'closedBy',
-              'createdAt', 'updatedAt', 'lastEditedBy', 'lastEditedByName'];
+              'createdAt', 'updatedAt', 'lastEditedBy', 'lastEditedByName',
+              'legacy', 'links',    // past records (k-records.js)
+              'carry'];             // new term (p-term.js), Advisors only
     }
     function act_stages() {
       return ['idea', 'recommended', 'rejected', 'approved', 'director', 'planning', 'held', 'closed', 'withdrawn'];
@@ -197,13 +251,21 @@ service cloud.firestore {
     }
 
     // ---------- step checks (d = after, old = before, ch = changed keys) ----------
-    // Proposer edits while idea, or edits a rejected idea, which resubmits it (stage → idea, decisions cleared).
+    // Proposer edits while idea; edits a recommended idea, which goes back to the President/VP for a fresh review
+    // (stage → idea, review cleared); or edits a rejected idea, which resubmits it (stage → idea, decisions cleared).
     function act_editIdea(d, old, ch) {
-      return old.stage in ['idea', 'rejected'] && old.proposer.uid == uid()
+      return old.stage in ['idea', 'recommended', 'rejected'] && old.proposer.uid == uid()
         && ((old.stage == 'idea' && ch.hasOnly(act_ideaKeys().concat(stampKeys())))
+          || (old.stage == 'recommended' && d.stage == 'idea' && d.review == null
+            && ch.hasOnly(act_ideaKeys().concat(['stage', 'review']).concat(stampKeys())))
           || (old.stage == 'rejected' && d.stage == 'idea' && d.review == null && d.decision == null
             && ch.hasOnly(act_ideaKeys().concat(['stage', 'review', 'decision']).concat(stampKeys()))))
         && act_ideaValid(d);
+    }
+    // President/VP correct an idea before the Advisor decides on it (FORMS.idea; the stage stays).
+    function act_plannerEditIdea(d, old, ch) {
+      return old.stage in ['idea', 'recommended'] && hasRole(plannerRoles())
+        && ch.hasOnly(act_ideaKeys().concat(stampKeys())) && act_ideaValid(d);
     }
     // Proposer withdraws (act-withdraw).
     function act_withdraw(d, old, ch) {
@@ -316,6 +378,18 @@ service cloud.firestore {
         && isPlannerOf(old)
         && act_planOk(d.plan, old.get('plan', {}));
     }
+    // Event Coordinator Exco (Art. 6.7.6 drafts the event-day timetable): the itinerary (brief + detailed) of an event
+    // being planned or just held. Sharing and unsharing stay with the planners, so the share fields can't change.
+    function act_itinerary(d, old, ch) {
+      return ch.hasAny(['plan']) && ch.hasOnly(['plan'].concat(stampKeys()))
+        && old.stage in act_planStages()
+        && hasRole(['Event Coordinator Exco'])
+        && act_planOk(d.plan, old.get('plan', {}))
+        && d.plan.get('status', 'draft') == old.get('plan', {}).get('status', 'draft')
+        && d.plan.get('sharedBy', null) == old.get('plan', {}).get('sharedBy', null)
+        && d.plan.get('sharedByName', null) == old.get('plan', {}).get('sharedByName', null)
+        && d.plan.get('sharedAt', null) == old.get('plan', {}).get('sharedAt', null);
+    }
     // Planners: planning → held (act-held).
     function act_held(d, old, ch) {
       return d.stage == 'held' && old.stage == 'planning'
@@ -396,12 +470,18 @@ service cloud.firestore {
         && act_mediaOk(d.media);
     }
 
+    // A past record's document links (Secretary; t-docstatus.js). Advisors edit past records as a whole.
+    function act_legacyLinks(d, old, ch) {
+      return old.get('legacy', false) == true && ch.hasOnly(['links'].concat(stampKeys()))
+        && hasRole(['Secretary']) && act_linksOk(d.links);
+    }
     function act_memberUpdate(d, old, aid) {
       let ch = d.diff(old).affectedKeys();
       return isMember() && stamped(d) && d.lastEditedByName == me().name && (
-        act_editIdea(d, old, ch) || act_withdraw(d, old, ch) || act_review(d, old, ch) || act_assign(d, old, ch)
-        || act_details(d, old, ch) || act_crew(d, old, ch) || act_plan(d, old, ch) || act_held(d, old, ch)
-        || act_feedback(d, old, ch) || act_publicity(d, old, ch) || act_posting(d, old, ch, aid) || act_media(d, old, ch));
+        act_editIdea(d, old, ch) || act_plannerEditIdea(d, old, ch) || act_withdraw(d, old, ch) || act_review(d, old, ch) || act_assign(d, old, ch)
+        || act_details(d, old, ch) || act_crew(d, old, ch) || act_plan(d, old, ch) || act_itinerary(d, old, ch) || act_held(d, old, ch)
+        || act_feedback(d, old, ch) || act_publicity(d, old, ch) || act_posting(d, old, ch, aid) || act_media(d, old, ch)
+        || act_legacyLinks(d, old, ch));
     }
 
     // ---------- task helpers ----------
@@ -410,11 +490,13 @@ service cloud.firestore {
               'order', 'createdAt', 'updatedAt'];
     }
     function tk_valid(d) {
-      return d.keys().hasOnly(tk_keys())
+      return d.keys().hasOnly(tk_keys().concat(['hours']))
         && reqStr(d, 'name', 120) && d.group in ['Preparation', 'Publicity', 'Event day', 'After the event']
         && optDate(d, 'start') && optDate(d, 'end')
         && optStr(d, 'ownerEmail', 120) && optStr(d, 'ownerName', 120)
         && d.done is bool && d.order is number && d.order >= 0
+        // estimated hours of work (club-hours count); optional
+        && (!('hours' in d) || d.hours == null || (d.hours is number && d.hours >= 0 && d.hours <= 100))
         && d.createdAt is int && d.updatedAt is int;
     }
     // The parent activity is being planned or is just over (closed activities are read-only).
@@ -434,19 +516,57 @@ service cloud.firestore {
         || (d.done == false && d.doneAt == null && d.doneBy == null && d.doneByName == null);
     }
 
+    // ---------- past records (soft landing, k-records.js) ----------
+    // An activity held before the Hub, entered by an Advisor: already held or closed, legacy == true,
+    // links to its files (https only). Members can't create one (their create needs stage 'idea' and
+    // no legacy/links keys); the Advisor edits or deletes it through the admin paths.
+    function act_link(l, k) {
+      return !(k in l) || l[k] == '' || (l[k] is string && l[k].size() <= 500 && l[k].matches('(?i)https://[^ ]+'));
+    }
+    function act_linksOk(l) {
+      return l is map && l.keys().hasOnly(['proposal', 'report', 'photos'])
+        && act_link(l, 'proposal') && act_link(l, 'report') && act_link(l, 'photos');
+    }
+    function act_legacyDirectorOk(x) {
+      return x == null
+        || (x is map && x.keys().hasOnly(['uid', 'name', 'role']) && reqStr(x, 'name', 120)
+          && ((x.uid == '' && x.role is string && x.role.size() <= 60) || act_directorOk(x)));
+    }
+    function act_legacyCreate(d) {
+      return isAdmin() && d.keys().hasOnly(act_keys())
+        && d.legacy == true && d.stage in ['held', 'closed'] && act_linksOk(d.links)
+        && reqStr(d, 'title', 120) && optStr(d, 'summary', 2000)
+        && optStr(d, 'objectives', 2000) && optStr(d, 'audience', 120)
+        && (d.get('estBudget', '') == '' || (d.estBudget is number && d.estBudget >= 0 && d.estBudget <= 10000000))
+        && isDate(d.date) && optDate(d, 'endDate') && optTime(d, 'startTime') && optTime(d, 'endTime') && optStr(d, 'venue', 120)
+        && d.proposer is map && d.proposer.keys().hasOnly(['uid', 'name', 'role'])
+        && d.proposer.uid == uid() && d.proposer.role == 'Advisor' && reqStr(d.proposer, 'name', 120)
+        && d.review == null && d.decision == null && d.directorApproval == null
+        && act_legacyDirectorOk(d.director)
+        && d.crew == [] && d.crewEmails == [] && d.feedback == {} && d.posting == null
+        && d.createdAt is int && stamped(d);
+    }
+    // Any stored activity: the past-record keys, if present, are well formed.
+    function act_legacyOk(d) {
+      return (!('legacy' in d) || d.legacy is bool) && (!('links' in d) || act_linksOk(d.links));
+    }
+
     match /activities/{activityId} {
       // Staff only. Event crew read crewViews/{id} (25-crewviews.rules), a slice without feedback,
       // decisions, the accounts posting or Drive files.
-      allow read: if staff();
-      allow create: if act_newIdea(request.resource.data) && (
+      allow read: if reader();
+      allow create: if (act_newIdea(request.resource.data)
+        && !request.resource.data.keys().hasAny(['legacy', 'links', 'carry']) && (
         (isAdmin() && request.resource.data.proposer.keys().hasOnly(['uid', 'name', 'role'])
           && request.resource.data.proposer.uid == uid() && request.resource.data.proposer.role == 'Advisor'
           && reqStr(request.resource.data.proposer, 'name', 120))
         || (isMember()
           && request.resource.data.proposer == {'uid': uid(), 'name': me().name, 'role': me().role}
-          && request.resource.data.lastEditedByName == me().name));
+          && request.resource.data.lastEditedByName == me().name)))
+        || (act_legacyCreate(request.resource.data) && !('carry' in request.resource.data));
       // Members: each step confines the change to its own keys (so the shape can't drift).
-      allow update: if isAdmin() ? act_valid(request.resource.data)
+      allow update: if isAdmin() ? (act_valid(request.resource.data) && act_legacyOk(request.resource.data)
+                                   && carryOk(request.resource.data) && carryMine(request.resource.data, resource.data))
                                  : act_memberUpdate(request.resource.data, resource.data, activityId);
       allow delete: if isAdmin()
         || (isMember() && resource.data.proposer.uid == uid() && resource.data.stage in ['idea', 'withdrawn']
@@ -454,7 +574,7 @@ service cloud.firestore {
 
       // ---------- Gantt tasks ----------
       match /tasks/{taskId} {
-        allow read: if staff()
+        allow read: if reader()
           || (isCrewOf(activity(activityId)) && activity(activityId).get('plan', {}).get('status', '') == 'shared');
         allow create: if tk_valid(request.resource.data)
           && request.resource.data.keys().hasAll(tk_keys())
@@ -497,6 +617,12 @@ service cloud.firestore {
       allow create, update: if existsAfter(/databases/$(database)/documents/activities/$(actId))
         && (isAdmin() || (isMember() && isPlannerOf(getAfter(/databases/$(database)/documents/activities/$(actId)).data)))
         && cv_ok(request.resource.data, getAfter(/databases/$(database)/documents/activities/$(actId)).data);
+      // The Event Coordinator Exco's itinerary save refreshes only the crew's copy of the plan (same share status).
+      allow update: if existsAfter(/databases/$(database)/documents/activities/$(actId))
+        && hasRole(['Event Coordinator Exco'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan', 'updatedAt', 'lastEditedBy', 'lastEditedByName'])
+        && request.resource.data.plan.get('status', '') == resource.data.plan.get('status', '')
+        && cv_ok(request.resource.data, getAfter(/databases/$(database)/documents/activities/$(actId)).data);
       allow delete: if isAdmin() || hasRole(plannerRoles());
     }
 
@@ -508,7 +634,9 @@ service cloud.firestore {
     function mt_keys() {
       return ['title', 'meetingType', 'date', 'time', 'endTime', 'venue', 'agenda', 'activityId',
               'noticeWriters', 'minuteWriters', 'status', 'initiatedBy',
-              'createdAt', 'updatedAt', 'lastEditedBy', 'lastEditedByName'];
+              'createdAt', 'updatedAt', 'lastEditedBy', 'lastEditedByName',
+              'carry',    // new term (p-term.js), Advisors only (carryOk; members' steps never change it)
+              'continues', 'closed'];   // unfinished meetings (s-meetopen.js)
     }
     function mt_editKeys() {
       return ['title', 'meetingType', 'date', 'time', 'endTime', 'venue', 'agenda', 'activityId',
@@ -524,7 +652,16 @@ service cloud.firestore {
         && d.minuteWriters is list && d.minuteWriters.size() > 0 && d.minuteWriters.size() <= 30
         && d.status in ['planned', 'held', 'cancelled']
         && d.initiatedBy is map && d.initiatedBy.keys().hasOnly(['uid', 'name', 'role'])
-        && d.createdAt is int && stamped(d);
+        && d.createdAt is int && stamped(d) && carryOk(d)
+        && (!('continues' in d) || (d.continues is string && d.continues.size() <= 128))
+        && mt_closedOk(d);
+    }
+    // Closed without (approved) minutes, with a reason: { at, by, byName, note }, or null when reopened.
+    function mt_closedOk(d) {
+      return !('closed' in d) || d.closed == null
+        || (d.closed is map && d.closed.keys().hasOnly(['at', 'by', 'byName', 'note'])
+          && d.closed.at is int && d.closed.by is string && d.closed.byName is string && d.closed.byName.size() <= 120
+          && d.closed.note is string && d.closed.note.size() > 0 && d.closed.note.size() <= 300);
     }
     // I'm the approved director of this activity and it's being planned or just held.
     function mt_directs(aid) {
@@ -548,16 +685,46 @@ service cloud.firestore {
           // change who writes (meeting-writers)
           || (old.status in ['planned', 'held'] && ch.hasOnly(['noticeWriters', 'minuteWriters'].concat(stampKeys())))
           // mark held / cancel
-          || (old.status == 'planned' && d.status in ['held', 'cancelled'] && ch.hasOnly(['status'].concat(stampKeys())))))
+          || (old.status == 'planned' && d.status in ['held', 'cancelled'] && ch.hasOnly(['status'].concat(stampKeys())))
+          // close a held meeting without minutes (with a reason, as themselves), or reopen it
+          || (old.status == 'held' && ch.hasOnly(['closed'].concat(stampKeys()))
+            && (d.closed == null || (d.closed.by == uid() && d.closed.byName == me().name)))))
         // a minute taker may only mark it as held
         || (old.status == 'planned' && d.status == 'held' && ch.hasOnly(['status'].concat(stampKeys()))
           && uid() in old.minuteWriters));
     }
 
+    // ---------- past meetings (soft landing, k-records.js) ----------
+    // Held before the Hub, recorded by an Advisor or the Secretary: status 'held', legacy == true,
+    // links to the notice and minutes kept elsewhere (https only), no writers needed. Only the
+    // Advisors and the Secretary can edit or delete one; planners' meeting rules don't apply to it.
+    function mt_link(l, k) {
+      return !(k in l) || l[k] == '' || (l[k] is string && l[k].size() <= 500 && l[k].matches('(?i)https://[^ ]+'));
+    }
+    function mt_legacyValid(d) {
+      return d.keys().hasOnly(mt_keys().concat(['legacy', 'links'])) && !('carry' in d)
+        && d.legacy == true && d.status == 'held'
+        && reqStr(d, 'title', 120) && d.meetingType in ['regular', 'first-after-agm', 'agm', 'egm']
+        && isDate(d.date) && optTime(d, 'time') && optTime(d, 'endTime') && optStr(d, 'venue', 200)
+        && d.agenda is list && d.agenda.size() <= 25
+        && d.activityId is string && d.activityId.size() <= 128
+        && d.noticeWriters is list && d.noticeWriters.size() <= 30
+        && d.minuteWriters is list && d.minuteWriters.size() <= 30
+        && d.initiatedBy is map && d.initiatedBy.keys().hasOnly(['uid', 'name', 'role'])
+        && d.links is map && d.links.keys().hasOnly(['notice', 'minutes'])
+        && mt_link(d.links, 'notice') && mt_link(d.links, 'minutes')
+        && d.createdAt is int && stamped(d);
+    }
+    function mt_recorder(d) {
+      return isAdmin() || (hasRole(['Secretary']) && d.lastEditedByName == me().name
+        && d.noticeWriters == [] && d.minuteWriters == [] && d.activityId == '');
+    }
+
     match /meetings/{meetingId} {
-      allow read: if staff();
-      allow create: if mt_valid(request.resource.data)
-        && request.resource.data.status == 'planned'
+      allow read: if reader();
+      allow create: if (mt_valid(request.resource.data)
+        && request.resource.data.status == 'planned' && !('carry' in request.resource.data) && !('closed' in request.resource.data)
+        && (!(request.resource.data.meetingType in ['agm', 'egm']) || isAdmin() || hasRole(plannerRoles()))
         && request.resource.data.initiatedBy.uid == uid()
         && ((isAdmin() && request.resource.data.initiatedBy.role == 'Advisor'
               && reqStr(request.resource.data.initiatedBy, 'name', 120))
@@ -565,12 +732,68 @@ service cloud.firestore {
               && request.resource.data.initiatedBy.name == me().name
               && ((hasRole(plannerRoles()) && request.resource.data.initiatedBy.role == me().role)
                 || (!hasRole(plannerRoles()) && request.resource.data.initiatedBy.role == 'Event Director'
-                    && mt_directs(request.resource.data.activityId)))));
-      allow update: if mt_valid(request.resource.data)
+                    && mt_directs(request.resource.data.activityId))))))
+        || (mt_legacyValid(request.resource.data) && mt_recorder(request.resource.data)
+          && request.resource.data.initiatedBy.uid == uid()
+          && reqStr(request.resource.data.initiatedBy, 'name', 120)
+          && request.resource.data.initiatedBy.role == (isAdmin() ? 'Advisor' : 'Secretary')
+          && (isAdmin() || request.resource.data.initiatedBy.name == me().name));
+      allow update: if (mt_valid(request.resource.data)
         && request.resource.data.initiatedBy == resource.data.initiatedBy
+        && (request.resource.data.meetingType == resource.data.meetingType
+          || !(request.resource.data.meetingType in ['agm', 'egm']) || isAdmin() || hasRole(plannerRoles()))
         && request.resource.data.createdAt == resource.data.createdAt
-        && (isAdmin() || mt_memberUpdate(request.resource.data, resource.data));
-      allow delete: if isAdmin() || (mt_editor(resource.data) && resource.data.status == 'planned');
+        && carryMine(request.resource.data, resource.data)
+        && (isAdmin() || mt_memberUpdate(request.resource.data, resource.data)))
+        || (resource.data.get('legacy', false) == true && mt_legacyValid(request.resource.data)
+          && request.resource.data.initiatedBy == resource.data.initiatedBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && mt_recorder(request.resource.data));
+      allow delete: if isAdmin() || (mt_editor(resource.data) && resource.data.status == 'planned')
+        || (resource.data.get('legacy', false) == true && hasRole(['Secretary']));
+    }
+
+    // ---------- AGM / EGM record (l-agm.js): meetings/{id}/agm/record ----------
+    // items: the agenda as recorded [{agenda, notes}]; a motion's `agenda` and electionAgenda say which item it was under.
+    // Registration, quorum, motions and the election, kept apart from the meeting so its own
+    // writes and rules stay the same. Committee reads; the Secretary, the meeting's minute takers,
+    // the President, the VP and the Advisors write while the meeting isn't cancelled.
+    function agm_meeting(mid) { return get(/databases/$(database)/documents/meetings/$(mid)).data; }
+    function agm_editor(mid) {
+      let m = agm_meeting(mid);
+      return m.meetingType in ['agm', 'egm'] && m.status != 'cancelled'
+        && (isAdmin() || hasRole(['Secretary'])
+          || (m.status == 'planned' && (hasRole(['President', 'Vice President'])
+            || (isMember() && uid() in m.get('minuteWriters', [])))));
+    }
+    function agm_count(d, k) { return d.get(k, null) == null || (d[k] is int && d[k] >= 0 && d[k] <= 100000); }
+    function agm_valid(d) {
+      return d.keys().hasOnly(['registered', 'attended', 'activeMembers', 'quorumNeed', 'quorumMet', 'quorumText',
+                               'attendees', 'absentees', 'items', 'motions', 'election', 'electionAgenda', 'notes', 'signer',
+                               'createdAt', 'updatedAt', 'lastEditedBy', 'lastEditedByName'])
+        && agm_count(d, 'registered') && agm_count(d, 'attended') && agm_count(d, 'activeMembers') && agm_count(d, 'quorumNeed')
+        && (d.get('quorumMet', null) == null || d.quorumMet is bool)
+        && optStr(d, 'quorumText', 300) && optStr(d, 'notes', 3000)
+        && d.attendees is list && d.attendees.size() <= 400
+        && (!('absentees' in d) || (d.absentees is list && d.absentees.size() <= 200))
+        && (!('signer' in d) || (d.signer is map && d.signer.keys().hasOnly(['uid', 'name', 'role'])
+          && reqStr(d.signer, 'name', 80) && optStr(d.signer, 'role', 60) && optStr(d.signer, 'uid', 128)))
+        && d.motions is list && d.motions.size() <= 30
+        && (!('items' in d) || (d.items is list && d.items.size() <= 25))
+        && optStr(d, 'electionAgenda', 200)
+        && d.election is list && d.election.size() <= 20
+        && d.createdAt is int && stamped(d)
+        && (isAdmin() || d.lastEditedByName == me().name);
+    }
+    match /meetings/{meetingId}/agm/{docId} {
+      allow read: if reader() && docId == 'record';
+      allow create: if docId == 'record' && agm_editor(meetingId) && agm_valid(request.resource.data);
+      allow update: if docId == 'record' && agm_editor(meetingId) && agm_valid(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      // results are history: only Advisors (or the Secretary for a past-record meeting) remove them
+      allow delete: if isAdmin()
+        || (docId == 'record' && hasRole(['Secretary'])
+          && agm_meeting(meetingId).get('legacy', false) == true);
     }
 
     // =====================================================================
@@ -588,7 +811,9 @@ service cloud.firestore {
               'preparedBy', 'preparedByName', 'preparedByRole', 'preparedAt',
               'checkedBy', 'checkedByName', 'checkedByRole', 'checkedAt',
               'approvedBy', 'approvedByName', 'approvedAt', 'approveNote',
-              'returnNote', 'returnedBy', 'returnedByName', 'returnedByRole', 'returnedAt', 'issuedAt'];
+              'returnNote', 'returnedBy', 'returnedByName', 'returnedByRole', 'returnedAt', 'issuedAt',
+              'files',    // finished copies on Drive / links (q-docshare.js)
+              'sent'];    // sent to Student Affairs from the club email (q2-docsend.js)
     }
     function doc_newKeys() {
       return ['type', 'title', 'linkId', 'status', 'body', 'finance', 'media',
@@ -607,6 +832,8 @@ service cloud.firestore {
         && (d.get('linkId', null) == null || (d.linkId is string && d.linkId.size() <= 128))
         && d.body is map && d.finance is map && d.media is map
         && d.finance.keys().hasOnly(['expenses', 'income', 'done', 'doneBy', 'doneByName', 'doneAt'])
+        && (!('files' in d) || (d.files is list && d.files.size() <= 30))
+        && (!('sent' in d) || (d.sent is list && d.sent.size() <= 20))
         && d.createdAt is int && d.updatedAt is int;
     }
     function doc_editable(s) { return s in ['draft', 'returned']; }
@@ -714,16 +941,53 @@ service cloud.firestore {
         && d.returnedAt is int
         && d.returnNote is string && d.returnNote.size() > 0 && d.returnNote.size() <= 1000;
     }
+    // A finished copy (the Hub's PDF or a signed scan saved to Drive, or a pasted link) added as the next
+    // version of an issued notice or an approved document. Earlier versions stay exactly as they were.
+    function doc_fileOk(f) {
+      return f is map && f.keys().hasOnly(['v', 'kind', 'id', 'name', 'url', 'at', 'by', 'byName', 'note', 'shared'])
+        && (!('shared' in f) || f.shared == 'anyone')
+        && f.v is int && f.v > 0 && f.kind in ['hub', 'signed', 'link']
+        && f.id is string && f.id.size() <= 200 && f.name is string && f.name.size() <= 300
+        && f.url is string && f.url.size() <= 1000 && f.url.matches('https://[^ ]+')
+        && f.at is int && f.by == uid() && f.byName == me().name
+        && (!('note' in f) || (f.note is string && f.note.size() <= 300));
+    }
+    function doc_addFile(d, old, ch) {
+      let before = old.get('files', []);
+      return ((old.type == 'notice' && old.status == 'issued') || (old.type != 'notice' && old.status == 'approved'))
+        && ch.hasOnly(['files'].concat(stampKeys()))
+        && doc_sec(old)
+        && d.files is list && d.files.size() == before.size() + 1 && d.files.size() <= 30
+        && d.files[0:before.size()] == before
+        && doc_fileOk(d.files[before.size()]);
+    }
+    // Sent to Student Affairs from the club email by the President, Vice President or Secretary: one record added
+    // (who, when, from, how many recipients, which version), earlier ones unchanged. Addresses aren't kept.
+    function doc_sentOk(e) {
+      return e is map && e.keys().hasOnly(['at', 'by', 'byName', 'byRole', 'from', 'to', 'cc', 'v', 'msgId'])
+        && e.at is int && e.by == uid() && e.byName == me().name && e.byRole == me().role
+        && e.from is string && e.from.size() <= 200 && e.to is int && e.to >= 0 && e.cc is int && e.cc >= 0
+        && e.v is int && e.msgId is string && e.msgId.size() <= 100;
+    }
+    function doc_send(d, old, ch) {
+      let before = old.get('sent', []);
+      return ((old.type == 'notice' && old.status == 'issued') || (old.type != 'notice' && old.status == 'approved'))
+        && ch.hasOnly(['sent'].concat(stampKeys()))
+        && hasRole(['President', 'Vice President', 'Secretary'])
+        && d.sent is list && d.sent.size() == before.size() + 1 && d.sent.size() <= 20
+        && d.sent[0:before.size()] == before
+        && doc_sentOk(d.sent[before.size()]);
+    }
     function doc_memberUpdate(d, old) {
       let ch = d.diff(old).affectedKeys();
       return isMember() && stamped(d) && d.lastEditedByName == me().name && (
         doc_edit(d, old, ch) || doc_media(d, old, ch) || doc_finance(d, old, ch)
         || doc_submit(d, old, ch) || doc_withdraw(d, old, ch) || doc_issue(d, old, ch) || doc_revise(d, old, ch)
-        || doc_check(d, old, ch) || doc_return(d, old, ch));
+        || doc_check(d, old, ch) || doc_return(d, old, ch) || doc_addFile(d, old, ch) || doc_send(d, old, ch));
     }
 
     match /documents/{docId} {
-      allow read: if staff();
+      allow read: if reader();
       // createDocument: Secretary or Advisor; a meeting's assigned writer for its notice / minutes.
       allow create: if doc_valid(request.resource.data)
         && request.resource.data.keys().hasOnly(doc_newKeys())
@@ -744,6 +1008,132 @@ service cloud.firestore {
           && doc_sec(resource.data));
     }
 
+    // ---------- settings/docShare (q-docshare.js, q2-docsend.js): the documents folder on Drive, who finished
+    // documents are emailed to (Student Affairs and more To; the representative and more Cc), the club email that sends
+    // them, sharing, and the club's part of the signature ----------
+    // Read: committee and Advisors. Write: Advisors and the Secretary. Folder ids and links are checked again by the app.
+    function ds_sigOk(g) {
+      return g is map && g.keys().hasOnly(['org', 'phone', 'fax', 'vitrox', 'facebook', 'linkedin', 'values', 'disclaimer', 'eco'])
+        && optStr(g, 'org', 300) && optStr(g, 'phone', 300) && optStr(g, 'fax', 300) && optStr(g, 'vitrox', 300)
+        && optStr(g, 'facebook', 300) && optStr(g, 'linkedin', 300) && optStr(g, 'values', 300)
+        && optStr(g, 'disclaimer', 800) && optStr(g, 'eco', 300);
+    }
+    match /settings/docShare {
+      allow read: if staff();
+      allow create, update: if (isAdmin() || (hasRole(['Secretary']) && request.resource.data.updatedByName == me().name))
+        && request.resource.data.keys().hasOnly(['folderId', 'folderName', 'folderUrl', 'subs', 'saEmail', 'saName', 'toMore', 'repEmail', 'ccMore', 'clubEmail', 'share', 'sig', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && optStr(request.resource.data, 'folderId', 200) && optStr(request.resource.data, 'folderName', 150)
+        && (!('folderUrl' in request.resource.data) || request.resource.data.folderUrl == ''
+          || (request.resource.data.folderUrl is string && request.resource.data.folderUrl.size() <= 500
+            && request.resource.data.folderUrl.matches('https://drive[.]google[.]com/[^ ]+')))
+        && (!('subs' in request.resource.data) || (request.resource.data.subs is map && request.resource.data.subs.size() <= 120))
+        && (!('saEmail' in request.resource.data) || request.resource.data.saEmail == ''
+          || (request.resource.data.saEmail is string && request.resource.data.saEmail.size() <= 200
+            && request.resource.data.saEmail.matches('[^@ ]+@[^@ ]+[.][^@ ]+')))
+        && optStr(request.resource.data, 'saName', 120)
+        && optStr(request.resource.data, 'repEmail', 500)
+        && optStr(request.resource.data, 'toMore', 1000) && optStr(request.resource.data, 'ccMore', 1000)
+        && (!('clubEmail' in request.resource.data) || request.resource.data.clubEmail == ''
+          || (request.resource.data.clubEmail is string && request.resource.data.clubEmail.size() <= 200
+            && request.resource.data.clubEmail.matches('[^@ ]+@[^@ ]+[.][^@ ]+')))
+        && (!('share' in request.resource.data) || request.resource.data.share in ['anyone', 'off'])
+        && (!('sig' in request.resource.data) || ds_sigOk(request.resource.data.sig))
+        && request.resource.data.updatedAt is int && request.resource.data.updatedBy == uid()
+        && optStr(request.resource.data, 'updatedByName', 120);
+      allow delete: if false;
+    }
+
+    // ---------- emailSigs/{uid} (q2-docsend.js): a sender's name in Chinese and mobile for their email signature ----------
+    // Only that person and the Advisors read it; only that person writes it.
+    match /emailSigs/{sigId} {
+      allow read: if signedIn() && (uid() == sigId || isAdmin());
+      allow create, update: if signedIn() && uid() == sigId && staff()
+        && request.resource.data.keys().hasOnly(['mobile', 'altName', 'updatedAt'])
+        && (!('altName' in request.resource.data) || (request.resource.data.altName is string && request.resource.data.altName.size() <= 40))
+        && request.resource.data.mobile is string && request.resource.data.mobile.size() <= 30
+        && request.resource.data.mobile.matches('[0-9+() #-]*')
+        && request.resource.data.updatedAt is int;
+      allow delete: if signedIn() && (uid() == sigId || isAdmin());
+    }
+
+    // =====================================================================
+    // E-SIGNATURES (q3-esign.js)
+    // signatures/{uid}: a person's saved signature (a PNG picture). Only that person reads or writes it; they or an
+    // Advisor may delete it.
+    // docSigs/{documentId}: copies of signatures on a document's lines (prepared / checked / approved), read by the
+    // committee and the Advisors like the document. A copy can only be put on a line by the person that line belongs
+    // to, while that line is signed off, it must be exactly their saved signature, and it carries the line's sign-off
+    // time (lineAt) so it no longer counts after a return, withdrawal or re-issue. Only its owner (or an Advisor)
+    // removes a copy. The document itself is unchanged by any of this.
+    // =====================================================================
+    function sig_img(v) {
+      return v is string && v.size() <= 60000 && v.matches('data:image/png;base64,[A-Za-z0-9+/]+=*');
+    }
+    match /signatures/{sigId} {
+      allow read: if signedIn() && uid() == sigId && staff();
+      allow create, update: if signedIn() && uid() == sigId && staff()
+        && request.resource.data.keys().hasOnly(['img', 'w', 'h', 'updatedAt'])
+        && sig_img(request.resource.data.img)
+        && request.resource.data.w is int && request.resource.data.w > 0 && request.resource.data.w <= 600
+        && request.resource.data.h is int && request.resource.data.h > 0 && request.resource.data.h <= 200
+        && request.resource.data.updatedAt is int;
+      allow delete: if signedIn() && (uid() == sigId || isAdmin());
+    }
+
+    // Who a line belongs to (7-docs.js docSigner: a notice's / minutes' chosen signer, fixed when issued or submitted).
+    function dsig_owner(doc, k) {
+      return k == 'checked' ? doc.get('checkedBy', '')
+        : (k == 'approved' ? doc.get('approvedBy', '')
+        : ((doc.type in ['notice', 'minutes'] && doc.body.get('signer', null) is map) ? doc.body.signer.get('uid', '')
+        : doc.get('preparedBy', '')));
+    }
+    // The line is signed off (and printed) in the document's current state.
+    function dsig_open(doc, k) {
+      return k == 'prepared' ? ((doc.type == 'notice' && doc.status == 'issued')
+          || (doc.type in ['minutes', 'report'] && doc.status in ['submitted', 'checked', 'approved']))
+        : (k == 'checked' ? (doc.type in ['minutes', 'report'] && doc.status in ['checked', 'approved'])
+        : (doc.type != 'notice' && doc.status == 'approved'));
+    }
+    function dsig_time(doc, k) {
+      return k == 'prepared' ? doc.get('preparedAt', null) : (k == 'checked' ? doc.get('checkedAt', null) : doc.get('approvedAt', null));
+    }
+    // A new copy on line k: mine, my line, signed off, this sign-off, my saved signature.
+    function dsig_new(e, k, doc) {
+      return e is map && e.keys().hasOnly(['img', 'by', 'byName', 'at', 'lineAt'])
+        && e.by == uid() && dsig_owner(doc, k) == uid() && dsig_open(doc, k)
+        && e.lineAt is int && e.lineAt == dsig_time(doc, k)
+        && e.byName is string && e.byName.size() <= 120 && e.at is int
+        && e.img == get(/databases/$(database)/documents/signatures/$(uid())).data.img;
+    }
+    // Line k unchanged, removed by its signer (or an Advisor), or a new copy.
+    function dsig_line(n, o, k, doc) {
+      return n.get(k, null) == o.get(k, null)
+        || (n.get(k, null) == null && (isAdmin() || o[k].by == uid()))
+        || dsig_new(n.get(k, null), k, doc);
+    }
+    function dsig_shape(n, docId) {
+      return n.keys().hasOnly(['prepared', 'checked', 'approved', 'updatedAt']) && n.updatedAt is int
+        && existsAfter(/databases/$(database)/documents/documents/$(docId));
+    }
+    function dsig_lines(n, o, doc) {
+      return dsig_line(n, o, 'prepared', doc) && dsig_line(n, o, 'checked', doc) && dsig_line(n, o, 'approved', doc);
+    }
+    // A first copy on a document: every line present is a new copy.
+    function dsig_linesNew(n, doc) {
+      return (!('prepared' in n) || dsig_new(n.prepared, 'prepared', doc))
+        && (!('checked' in n) || dsig_new(n.checked, 'checked', doc))
+        && (!('approved' in n) || dsig_new(n.approved, 'approved', doc));
+    }
+    match /docSigs/{docId} {
+      allow read: if reader();
+      allow create: if staff() && dsig_shape(request.resource.data, docId)
+        && dsig_linesNew(request.resource.data, getAfter(/databases/$(database)/documents/documents/$(docId)).data);
+      allow update: if staff() && dsig_shape(request.resource.data, docId)
+        && dsig_lines(request.resource.data, resource.data, getAfter(/databases/$(database)/documents/documents/$(docId)).data);
+      // With its document (an Advisor deletes documents that were signed off), or left over without one.
+      allow delete: if isAdmin() || (staff() && !exists(/databases/$(database)/documents/documents/$(docId)));
+    }
+
     // ---------- club accounts (Art. 6.4: the Treasurer keeps them; the Auditor checks them, Art. 12) ----------
     // Journal entries are never deleted. A wrong entry is voided with a reason and stays in the journal.
     function acct_editor() { return isAdmin() || hasRole(['Treasurer']); }
@@ -761,7 +1151,7 @@ service cloud.firestore {
         && d.source is map && d.source.kind in ['activity', 'manual', 'opening'];
     }
     match /journal/{entryId} {
-      allow read: if staff();
+      allow read: if reader();
       allow create: if acct_editor() && acct_validEntry(request.resource.data)
         && (isAdmin() || request.resource.data.createdByName == me().name);
       allow update: if acct_editor()
@@ -780,7 +1170,7 @@ service cloud.firestore {
 
     // Chart of accounts and the start of the financial year (Art. 11.1).
     match /settings/accounts {
-      allow read: if staff();
+      allow read: if reader();
       allow create, update: if acct_editor()
         && request.resource.data.keys().hasOnly(['accounts', 'fyStart', 'updatedAt', 'updatedBy', 'updatedByName'])
         && request.resource.data.accounts is list && request.resource.data.accounts.size() <= 80
@@ -791,17 +1181,27 @@ service cloud.firestore {
     }
 
     // ---------- evaluations (Advisor) ----------
-    // evaluations/{id}: the member-visible part. Private to the Advisors until published; then
-    // only that member may read it. The member's app queries
-    // where memberUid == <own uid> and status == 'published', which this read rule allows.
+    // evaluations/{id}: one Advisor's evaluation. Each Advisor writes their own (by = their uid) and publishes
+    // it when it's ready. Advisors only: members read their averaged results (evalSummary below), so they
+    // never see which Advisor gave which marks or wrote which comments.
+    // Older evaluations without `by` are shared: any Advisor may change them, as before.
     function ev_keys() {
       return ['memberUid', 'memberName', 'memberRole', 'memberEmail', 'studentId', 'term',
               'scores', 'items', 'overall', 'strengths', 'improvements', 'comments',
-              'evaluator', 'evalDate', 'status', 'att', 'createdAt', 'updatedAt', 'finalAt', 'publishedAt'];
+              'evaluator', 'evalDate', 'status', 'att', 'createdAt', 'updatedAt', 'finalAt', 'publishedAt', 'nameOnly',
+              'by', 'byName', 'pubOk', 'movedFrom'];   // pubOk: approvals from version 30 Oct · 4, no longer used; movedFrom: the term it was moved from
+    }
+    // A name-only record (past records, k-records.js / 8d-evaluations.js) is someone no longer on the
+    // committee: no uid, so no member can ever match it, and it can't be published.
+    function ev_member(d) {
+      return d.memberUid is string && d.memberUid.size() <= 128
+        && (d.get('nameOnly', false) == true
+              ? (d.memberUid == '' && d.status != 'published')
+              : (!('nameOnly' in d) || d.nameOnly == false) && d.memberUid.size() > 0);
     }
     function ev_valid(d) {
       return d.keys().hasOnly(ev_keys())
-        && d.memberUid is string && d.memberUid.size() > 0 && d.memberUid.size() <= 128
+        && ev_member(d)
         && d.term is string && d.term.size() >= 1 && d.term.size() <= 40
         && d.status in ['draft', 'final', 'published']
         && d.scores is map && d.scores.size() <= 60
@@ -811,19 +1211,49 @@ service cloud.firestore {
         && optStr(d, 'memberName', 80) && optStr(d, 'memberRole', 60)
         && optStr(d, 'memberEmail', 120) && optStr(d, 'studentId', 30)
         && optStr(d, 'strengths', 3000) && optStr(d, 'improvements', 3000) && optStr(d, 'comments', 3000)
-        && optStr(d, 'evaluator', 80) && optDate(d, 'evalDate');
+        && optStr(d, 'evaluator', 80) && optDate(d, 'evalDate')
+        && (!('by' in d) || (d.by is string && d.by.size() > 0 && d.by.size() <= 128)) && optStr(d, 'byName', 80)
+        && optStr(d, 'movedFrom', 40);
     }
+    // The Advisor whose evaluation it is (or anyone's, for an older shared one).
+    function ev_mine(d) { return d.get('by', '') == '' || d.by == uid(); }
     match /evaluations/{id} {
-      allow read: if isAdmin()
-        || (signedIn() && resource.data.memberUid == uid() && resource.data.status == 'published');
-      allow create, update: if isAdmin() && ev_valid(request.resource.data);
+      allow read: if isAdmin();
+      allow create: if isAdmin() && ev_valid(request.resource.data) && request.resource.data.get('by', '') == uid();
+      allow update: if isAdmin() && ev_valid(request.resource.data) && ev_mine(resource.data)
+        && request.resource.data.get('by', '') == resource.data.get('by', '');
+      allow delete: if isAdmin() && ev_mine(resource.data);
+    }
+
+    // evalSummary/{term__memberUid}: what the member reads. Written by an Advisor when an evaluation is published,
+    // unpublished or deleted: the average of the published ones per item and overall, and their comments as word
+    // counts (a word cloud). No Advisor names, no sentences. The member's app queries where memberUid == own uid.
+    function evs_words(l) { return l is list && l.size() <= 40; }
+    function evs_valid(d) {
+      return d.keys().hasOnly(['memberUid', 'memberName', 'memberRole', 'term', 'n', 'items', 'overall', 'clouds', 'publishedAt', 'updatedAt', 'sig'])
+        && d.memberUid is string && d.memberUid.size() > 0 && d.memberUid.size() <= 128
+        && reqStr(d, 'term', 40) && optStr(d, 'memberName', 80) && optStr(d, 'memberRole', 60)
+        && d.n is int && d.n >= 1 && d.n <= 6
+        && d.items is list && d.items.size() <= 60
+        && (d.overall == null || d.overall is number)
+        && d.clouds is map && d.clouds.keys().hasOnly(['strengths', 'improve', 'comments'])
+        && evs_words(d.clouds.get('strengths', [])) && evs_words(d.clouds.get('improve', [])) && evs_words(d.clouds.get('comments', []))
+        && d.publishedAt is int && d.updatedAt is int && optStr(d, 'sig', 2000);
+    }
+    match /evalSummary/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.memberUid == uid());
+      allow create, update: if isAdmin() && evs_valid(request.resource.data);
       allow delete: if isAdmin();
     }
 
     // evalPrivate/{same id as the evaluation}: the recommendation. Advisors only, never the member.
+    // Written only by the evaluation's Advisor (both Advisors read it: the term summary lists them).
     match /evalPrivate/{id} {
-      allow read, delete: if isAdmin();
+      allow read: if isAdmin();
+      allow delete: if isAdmin() && (!exists(/databases/$(database)/documents/evaluations/$(id))
+        || ev_mine(get(/databases/$(database)/documents/evaluations/$(id)).data));
       allow create, update: if isAdmin()
+        && ev_mine(getAfter(/databases/$(database)/documents/evaluations/$(id)).data)
         && request.resource.data.keys().hasOnly(['recommendation', 'recNote', 'updatedAt'])
         && request.resource.data.recommendation in ['', 'continue', 'lead', 'support', 'review']
         && optStr(request.resource.data, 'recNote', 1000);
@@ -884,9 +1314,24 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Email notices (e2-mail.js): the club's Apps Script web app that emails the people concerned when a document or an
+    // idea is decided. Read by the committee (their decisions call it), written by Advisors.
+    match /settings/mail {
+      allow read: if staff();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['url', 'on', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && request.resource.data.url is string && request.resource.data.url.size() <= 300
+        && (request.resource.data.url == ''
+          || request.resource.data.url.matches('https://script[.]google[.]com/((a/[A-Za-z0-9.-]+/)?macros|a/macros/[A-Za-z0-9.-]+)/s/[A-Za-z0-9_-]{20,}/exec'))
+        && request.resource.data.on is bool
+        && request.resource.data.updatedAt is int && request.resource.data.updatedBy == uid()
+        && optStr(request.resource.data, 'updatedByName', 120);
+      allow delete: if false;
+    }
+
     // Google Drive root folder for event photos and videos (d-drive.js).
     match /settings/drive {
-      allow read: if staff();
+      allow read: if reader();
       allow create, update: if (isAdmin() || hasRole(['Multimedia Exco', 'Publicity Exco']))
         && request.resource.data.keys().hasOnly(['rootId', 'rootName', 'rootUrl', 'updatedAt', 'updatedBy', 'updatedByName'])
         && optStr(request.resource.data, 'rootId', 200) && optStr(request.resource.data, 'rootName', 300)
@@ -914,6 +1359,616 @@ service cloud.firestore {
     }
 
     // =====================================================================
+    // ACADEMIC CALENDAR (f-calendar.js) — settings/calendar holds only the derived
+    // weeks of the college's staff calendars, one set per programme (Diploma, UCSI):
+    // progs: [{key, label, weeks: [{start, kind, n?, sem}], sems, sources}]. Never the sheets' events.
+    // (Older documents had one set at the top: weeks, sems, sourceTabs; still accepted.)
+    // Committee and Advisors read it (week chips, warnings); only Advisors write it.
+    // =====================================================================
+    function cal_prog(p) {
+      return p is map && p.keys().hasOnly(['key', 'label', 'weeks', 'sems', 'sources'])
+        && p.key is string && p.key.matches('[a-z0-9-]{1,20}')
+        && p.label is string && p.label.size() <= 40
+        && p.weeks is list && p.weeks.size() <= 160
+        && p.sems is list && p.sems.size() <= 40
+        && p.sources is list && p.sources.size() <= 12;
+    }
+    function cal_progs(l) {
+      return l is list && l.size() >= 1 && l.size() <= 4 && cal_prog(l[0])
+        && (l.size() < 2 || cal_prog(l[1])) && (l.size() < 3 || cal_prog(l[2])) && (l.size() < 4 || cal_prog(l[3]));
+    }
+    function cal_ok(d) {
+      return d.keys().hasOnly(['progs', 'weeks', 'sems', 'sourceTabs', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && (!('progs' in d) || cal_progs(d.progs))
+        && (!('weeks' in d) || (d.weeks is list && d.weeks.size() <= 160))
+        && (!('sems' in d) || (d.sems is list && d.sems.size() <= 40))
+        && (!('sourceTabs' in d) || (d.sourceTabs is list && d.sourceTabs.size() <= 6))
+        && ('progs' in d || 'weeks' in d)
+        && d.updatedAt is int && d.updatedBy == uid() && optStr(d, 'updatedByName', 120);
+    }
+    match /settings/calendar {
+      allow read: if reader();
+      allow create, update: if isAdmin() && cal_ok(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // =====================================================================
+    // TIMETABLES (g-timetable.js) — timetables/{uid} = { slots: 'd:HHMM-HHMM,…', updatedAt }.
+    // Busy blocks only (weekday 1–7, 'HH:MM' start and end), never course names.
+    // The owner (committee member or Advisor) writes their own. Committee and Advisors
+    // read them: any committee member can be an event director who calls a meeting,
+    // and rules can't tell "directs some activity" without naming the activity.
+    // Event crew have no access.
+    // =====================================================================
+    // Busy blocks are one string, "d:HHMM-HHMM" joined by commas (≤ 40 blocks), checked with one pattern so
+    // the cost stays flat (the old per-block list check went past the 1,000-expression limit at ~10 blocks).
+    // Start < end is checked by the app (ttClean); a wrong order only hides that block.
+    function tt_ok(d) {
+      return d.keys().hasOnly(['slots', 'updatedAt'])
+        && d.slots is string && d.slots.size() <= 479
+        && (d.slots == '' || d.slots.matches('[1-7]:([01][0-9]|2[0-3])[0-5][0-9]-([01][0-9]|2[0-3])[0-5][0-9](,[1-7]:([01][0-9]|2[0-3])[0-5][0-9]-([01][0-9]|2[0-3])[0-5][0-9]){0,39}'))
+        && d.updatedAt is int;
+    }
+    match /timetables/{ownerId} {
+      allow read: if staff();
+      allow create, update: if signedIn() && ownerId == uid() && staff() && tt_ok(request.resource.data);
+      allow delete: if (signedIn() && ownerId == uid() && staff()) || isAdmin();
+    }
+
+    // =====================================================================
+    // GOOGLE CALENDAR BUSY TIMES (g2-gcal.js) — calBusy/{uid} = { blocks: 'YYMMDD:HHMM-HHMM,…', from, to, n, syncedAt }.
+    // Copied by the owner's own browser from their main Google Calendar's free/busy times (never event names or
+    // details): only digits, ':', '-' and ',' can be stored. Read like timetables (committee and Advisors, for Who's
+    // free); written only by the owner; deleted by the owner or an Advisor. Event crew have no access.
+    // =====================================================================
+    function cb_ok(d) {
+      return d.keys().hasOnly(['blocks', 'from', 'to', 'n', 'syncedAt'])
+        && d.blocks is string && d.blocks.size() <= 6000 && d.blocks.matches('[0-9:,-]*')
+        && isDate(d.from) && isDate(d.to)
+        && d.n is int && d.n >= 0 && d.n <= 350
+        && d.syncedAt is int;
+    }
+    match /calBusy/{ownerId} {
+      allow read: if staff();
+      allow create, update: if signedIn() && ownerId == uid() && staff() && cb_ok(request.resource.data);
+      allow delete: if (signedIn() && ownerId == uid() && staff()) || isAdmin();
+    }
+    // =====================================================================
+    // HANDOVER NOTES (p-term.js) — handovers/{term}__{Role-With-Dashes}
+    // The outgoing holder of a position writes notes for the next holder: ongoing work, contacts by
+    // office, where things are kept, tips (never passwords: the app refuses them), and the ongoing work and
+    // contacts chosen from the Hub's records (picks, cpicks). Readable only by
+    // the author, whoever holds that position now, and the Advisors. The next holder marks it read.
+    // =====================================================================
+    function ho_keys() {
+      return ['term', 'role', 'fromUid', 'fromName', 'status', 'ongoing', 'contacts', 'where', 'tips', 'picks', 'cpicks',
+              'submittedAt', 'ackBy', 'ackByName', 'ackAt', 'ackNote',
+              'createdAt', 'updatedAt', 'lastEditedBy', 'lastEditedByName'];
+    }
+    function ho_textKeys() { return ['status', 'ongoing', 'contacts', 'where', 'tips', 'picks', 'cpicks', 'submittedAt']; }
+    // picks: the ongoing work chosen from the Hub's records, cpicks: the contacts (u-hopicks.js); lists of small maps.
+    function ho_text(d) {
+      return optStr(d, 'ongoing', 4000) && optStr(d, 'contacts', 3000) && optStr(d, 'where', 3000) && optStr(d, 'tips', 3000)
+        && (!('picks' in d) || (d.picks is list && d.picks.size() <= 60))
+        && (!('cpicks' in d) || (d.cpicks is list && d.cpicks.size() <= 20));
+    }
+    function ho_valid(d, hid) {
+      return d.keys().hasOnly(ho_keys())
+        && d.term is string && d.term.matches('[A-Za-z0-9-]{1,40}')
+        && d.role in allRoles() && hid == d.term + '__' + d.role.replace(' ', '-')
+        && d.fromUid is string && reqStr(d, 'fromName', 120)
+        && d.status in ['draft', 'submitted', 'acknowledged'] && ho_text(d)
+        && (!('submittedAt' in d) || d.submittedAt is int)
+        && d.createdAt is int && stamped(d);
+    }
+    function ho_noAck(d) { return !d.keys().hasAny(['ackBy', 'ackByName', 'ackAt', 'ackNote']); }
+    // A view-only former committee member (formers/{email}) writes the handover of the position they held, for the term
+    // they served (x-formeredit.js, since 3.0): the formers document's role, and its term as the app keys it
+    // (termKey: runs of other characters become '-', '-' trimmed at the ends). Nothing else is writable for them.
+    function ho_fm() { return get(/databases/$(database)/documents/formers/$(myEmail())).data; }
+    function ho_fmTermOk(t) { return ho_fm().get('term', '').replace('[^A-Za-z0-9-]+', '-').matches('-*' + t + '-*'); }
+    function ho_fmNew(d) {
+      return isFormer() && d.role == ho_fm().get('role', '') && ho_fmTermOk(d.term)
+        && d.fromName == ho_fm().name && d.lastEditedByName == ho_fm().name;
+    }
+    match /handovers/{hid} {
+      // Queries: Advisors read all; members ask for role == their position, or fromUid == themselves.
+      allow read: if isAdmin() || (isMember() && (resource.data.fromUid == uid() || resource.data.role == me().role))
+        || (isFormer() && resource.data.fromUid == uid());   // a view-only former member: their own notes
+      allow create: if ho_valid(request.resource.data, hid) && ho_noAck(request.resource.data)
+        && request.resource.data.status in ['draft', 'submitted']
+        && request.resource.data.fromUid == uid()
+        && (isAdmin()
+          || (isMember() && request.resource.data.role == me().role
+            && request.resource.data.fromName == me().name && request.resource.data.lastEditedByName == me().name)
+          || ho_fmNew(request.resource.data));
+      allow update: if ho_valid(request.resource.data, hid)
+        && request.resource.data.term == resource.data.term && request.resource.data.role == resource.data.role
+        && request.resource.data.fromUid == resource.data.fromUid && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          // the author (still on the committee) or an Advisor edits the notes until they've been read
+          (resource.data.status != 'acknowledged' && request.resource.data.status in ['draft', 'submitted']
+            && ((isFormer() && !isMember() && resource.data.fromUid == uid() && request.resource.data.lastEditedByName == ho_fm().name
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(ho_textKeys().concat(stampKeys())))
+              || (isMember() && resource.data.fromUid == uid() && request.resource.data.lastEditedByName == me().name
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(ho_textKeys().concat(stampKeys())))
+              || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(ho_textKeys().concat(['fromName']).concat(stampKeys())))))
+          // the next holder of the position marks it read
+          || (isMember() && resource.data.role == me().role && resource.data.status == 'submitted'
+            && request.resource.data.status == 'acknowledged'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ackBy', 'ackByName', 'ackAt', 'ackNote'].concat(stampKeys()))
+            && request.resource.data.ackBy == uid() && request.resource.data.ackByName == me().name
+            && request.resource.data.ackAt is int && optStr(request.resource.data, 'ackNote', 1000)
+            && request.resource.data.lastEditedByName == me().name));
+      allow delete: if isAdmin() || ((isMember() || isFormer()) && resource.data.fromUid == uid() && resource.data.status == 'draft');
+    }
+
+    // =====================================================================
+    // CLUB MEMBERS (v-clubmembers.js) — clubMembers/{id}: the club's list of members.
+    // The number of active members is what quorum at an AGM or EGM is worked out from (Art. 8.1.1, 8.2),
+    // and the registration list is printed from it (Art. 4.2, 9.1.1).
+    // Read: the committee and the Advisors: staff(), not reader(), so neither event crew nor a view-only former
+    // committee member (formers/{email}) reads members' student IDs and emails.
+    // Write: the Secretary and the Advisors. The Treasurer may change only `fee` (the registration fee recorded
+    // for a term). Someone who leaves is marked status 'left' with leftAt; deleting is for mistaken entries.
+    // =====================================================================
+    function clm_keys() {
+      return ['name', 'studentId', 'email', 'prog', 'interest', 'joined', 'status', 'leftAt', 'note', 'fee', 'source',
+              'createdAt', 'createdBy', 'createdByName', 'updatedAt', 'lastEditedBy', 'lastEditedByName'];
+    }
+    function clm_feeOk(d) {
+      return !('fee' in d) || d.fee == null
+        || (d.fee is map && d.fee.keys().hasOnly(['term', 'at', 'by', 'byName'])
+          && d.fee.term is string && d.fee.term.size() > 0 && d.fee.term.size() <= 40
+          && d.fee.at is int && d.fee.by is string && d.fee.by.size() <= 128
+          && d.fee.byName is string && d.fee.byName.size() <= 120);
+    }
+    function clm_valid(d) {
+      return d.keys().hasOnly(clm_keys())
+        && reqStr(d, 'name', 80)
+        && optStr(d, 'studentId', 30) && optStr(d, 'email', 120) && optStr(d, 'interest', 80) && optStr(d, 'note', 300)
+        && d.get('email', '') == d.get('email', '').lower()
+        && (!('prog' in d) || (d.prog is string && d.prog.matches('[a-z0-9-]{0,20}')))
+        && optDate(d, 'joined') && optDate(d, 'leftAt')
+        && d.status in ['active', 'left']
+        && (d.status == 'left' ? isDate(d.get('leftAt', '')) : d.get('leftAt', '') == '')
+        && d.get('source', 'hand') in ['hand', 'import', 'committee', 'signup']
+        && clm_feeOk(d)
+        && d.createdAt is int && d.createdBy is string && d.createdBy.size() <= 128
+        && optStr(d, 'createdByName', 120) && optStr(d, 'lastEditedByName', 120)
+        && stamped(d);
+    }
+    function clm_keeper() { return isAdmin() || hasRole(['Secretary']); }
+    // A fee record that changes carries the uid of whoever recorded it (or is taken off).
+    function clm_feeMine(d, old) {
+      return d.get('fee', null) == old.get('fee', null) || d.get('fee', null) == null || d.fee.by == uid();
+    }
+    match /clubMembers/{memberId} {
+      allow read: if staff() || (isClubMember() && memberId == mAccess().memberId);   // a club member: their own entry
+      // v-clubmembers.js: Add a member, Import a list, Add the committee
+      allow create: if clm_keeper() && clm_valid(request.resource.data)
+        && request.resource.data.createdBy == uid()
+        && (request.resource.data.get('fee', null) == null || request.resource.data.fee.by == uid());
+      allow update: if clm_valid(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.get('source', 'hand') == resource.data.get('source', 'hand')
+        && clm_feeMine(request.resource.data, resource.data)
+        && (clm_keeper()
+          // the Treasurer: the fee record only
+          || (hasRole(['Treasurer'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fee'].concat(stampKeys()))));
+      allow delete: if clm_keeper();
+    }
+
+    // =====================================================================
+    // CLUB QR (w-clubqr.js, since 3.0) — check-in at the door, sign-up by QR. Two writes come from people who are not
+    // signed in (a QR's public page): a check-in entry and a sign-up. Each needs the code the QR carried, may only be
+    // created (never read, changed or deleted by them), and is checked field by field.
+    // =====================================================================
+    function clq_host() { return isAdmin() || hasRole(['President', 'Vice President', 'Secretary']); }
+    function clq_keeper() { return isAdmin() || hasRole(['Secretary']); }
+    function clq_code(v) { return v is string && v.matches('[A-Za-z0-9]{8,40}'); }
+    // checkins/{cid}: cid = 'm_' + meetingId or 'a_' + activityId. The host's browser changes `code` every minute
+    // (the previous one is kept in `prev`, so someone mid-way through the form isn't refused).
+    function clq_sessOk(d, cid) {
+      return d.keys().hasOnly(['kind', 'refId', 'title', 'date', 'open', 'rotate', 'code', 'prev', 'rotatedAt', 'openedAt', 'closedAt',
+                               'createdAt', 'createdBy', 'createdByName', 'updatedAt', 'lastEditedBy', 'lastEditedByName'])
+        && d.kind in ['meeting', 'activity'] && d.refId is string && d.refId.size() > 0 && d.refId.size() <= 128
+        && cid == (d.kind == 'meeting' ? 'm_' : 'a_') + d.refId
+        && reqStr(d, 'title', 120) && isDate(d.date) && d.open is bool && d.rotate is bool
+        && clq_code(d.code) && (d.prev == '' || clq_code(d.prev))
+        && d.rotatedAt is int && d.openedAt is int && (!('closedAt' in d) || d.closedAt is int)
+        && d.createdAt is int && d.createdBy is string && optStr(d, 'createdByName', 120) && optStr(d, 'lastEditedByName', 120)
+        && stamped(d);
+    }
+    function clq_sess(cid) { return get(/databases/$(database)/documents/checkins/$(cid)).data; }
+    match /checkins/{cid} {
+      allow read: if staff();
+      allow create: if clq_host() && clq_sessOk(request.resource.data, cid) && request.resource.data.createdBy == uid();
+      allow update: if clq_host() && clq_sessOk(request.resource.data, cid)
+        && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.kind == resource.data.kind && request.resource.data.refId == resource.data.refId;
+      allow delete: if isAdmin();
+
+      match /entries/{eid} {
+        allow read: if staff();
+        // On their own phone, not signed in: the id is their student ID (capitals, letters and digits), once per check-in,
+        // with the code on the screen now or the one just before it, while check-in is open.
+        allow create: if !exists(/databases/$(database)/documents/checkins/$(cid)/entries/$(eid))
+          && ((request.resource.data.get('via', '') == 'self'
+              && request.resource.data.keys().hasOnly(['key', 'sid', 'name', 'code', 'at', 'via'])
+              && eid == request.resource.data.key && eid.matches('[A-Z0-9]{3,30}')
+              && reqStr(request.resource.data, 'sid', 30) && request.resource.data.name is string
+              && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80
+              && request.resource.data.at is int
+              && clq_sess(cid).open == true
+              && (request.resource.data.code == clq_sess(cid).code
+                || (clq_sess(cid).prev != '' && request.resource.data.code == clq_sess(cid).prev)))
+            // At the desk (ticked, or the member's own QR scanned): any committee member, as themselves.
+            || (staff() && request.resource.data.get('via', '') in ['desk', 'scan']
+              && request.resource.data.keys().hasOnly(['memberId', 'name', 'sid', 'at', 'via', 'by', 'byName'])
+              && eid == 'm_' + request.resource.data.memberId && request.resource.data.memberId.size() <= 128
+              && reqStr(request.resource.data, 'name', 80) && optStr(request.resource.data, 'sid', 30)
+              && request.resource.data.at is int && request.resource.data.by == uid() && optStr(request.resource.data, 'byName', 120)
+              && clq_sess(cid).open == true));
+        allow update: if false;
+        allow delete: if staff();
+      }
+    }
+
+    // settings/join: sign-up by QR is open, and its code. The committee reads it; the Secretary and Advisors write it.
+    match /settings/join {
+      allow read: if staff();
+      allow create, update: if clq_keeper()
+        && request.resource.data.keys().hasOnly(['open', 'code', 'updatedAt', 'lastEditedBy', 'lastEditedByName'])
+        && request.resource.data.open is bool && clq_code(request.resource.data.code) && stamped(request.resource.data)
+        && optStr(request.resource.data, 'lastEditedByName', 120);
+      allow delete: if false;
+    }
+
+    // signups/{student ID in capitals}: sent from the sign-up page, not signed in. Read and removed by the Secretary and
+    // the Advisors, who add the person to clubMembers.
+    match /signups/{sid} {
+      allow read, delete: if clq_keeper();
+      allow create: if !exists(/databases/$(database)/documents/signups/$(sid))
+        && request.resource.data.keys().hasOnly(['key', 'name', 'studentId', 'email', 'prog', 'interest', 'agree', 'code', 'at'])
+        && sid == request.resource.data.key && sid.matches('[A-Z0-9]{3,30}')
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80
+        && reqStr(request.resource.data, 'studentId', 30)
+        && request.resource.data.email is string && request.resource.data.email.size() <= 120
+        && request.resource.data.email.matches('[^@ ]+@[^@ ]+[.][^@ ]+') && request.resource.data.email == request.resource.data.email.lower()
+        && request.resource.data.prog is string && request.resource.data.prog.matches('[a-z0-9-]{0,20}')
+        && optStr(request.resource.data, 'interest', 80)
+        && request.resource.data.agree == true && request.resource.data.at is int
+        && get(/databases/$(database)/documents/settings/join).data.open == true
+        && request.resource.data.code == get(/databases/$(database)/documents/settings/join).data.code;
+      allow update: if false;
+    }
+
+    // =====================================================================
+    // MEMBERS' PAGES (y-memberportal.js, since 4.0) — club members sign in and see what the committee shares.
+    // =====================================================================
+    // memberAccess/{email}: who may sign in as a club member. Only the Secretary and the Advisors write it (their Hub keeps
+    // it in step with clubMembers); the person reads their own.
+    match /memberAccess/{email} {
+      allow read: if clm_keeper() || (signedIn() && emailVerified() && myEmail() == email);
+      allow create, update: if clm_keeper()
+        && request.resource.data.keys().hasOnly(['memberId', 'key', 'name', 'active', 'updatedAt', 'by'])
+        && email == email.lower() && email.size() <= 120
+        && request.resource.data.memberId is string && request.resource.data.memberId.size() > 0 && request.resource.data.memberId.size() <= 128
+        && request.resource.data.key is string && request.resource.data.key.matches('[A-Z0-9]{0,30}')
+        && reqStr(request.resource.data, 'name', 80) && request.resource.data.active is bool
+        && request.resource.data.updatedAt is int && request.resource.data.by == uid();
+      allow delete: if clm_keeper();
+    }
+
+    // memberPosts/{kind_refId}: what members see. Who shares which kind.
+    function mp_writer(k) {
+      return isAdmin()
+        || (k == 'event' && hasRole(['President', 'Vice President', 'Secretary', 'Publicity Exco']))
+        || (k in ['notice', 'minutes'] && hasRole(['President', 'Vice President', 'Secretary']))
+        || (k == 'accounts' && hasRole(['Treasurer']));
+    }
+    function mp_valid(d, pid) {
+      return d.keys().hasOnly(['kind', 'refId', 'title', 'date', 'time', 'endTime', 'venue', 'body', 'agenda', 'link', 'rsvp',
+                               'publishedAt', 'publishedBy', 'publishedByName', 'updatedAt', 'lastEditedBy', 'lastEditedByName'])
+        && d.kind in ['event', 'notice', 'minutes', 'accounts']
+        && d.refId is string && d.refId.matches('[A-Za-z0-9_-]{1,128}') && pid == d.kind + '_' + d.refId
+        && reqStr(d, 'title', 120) && optDate(d, 'date') && optTime(d, 'time') && optTime(d, 'endTime')
+        && optStr(d, 'venue', 200) && optStr(d, 'body', 2000)
+        && d.agenda is list && d.agenda.size() <= 25
+        && (d.link == '' || (d.link is string && d.link.size() <= 500 && d.link.matches('(?i)https://[^ ]+')))
+        && d.rsvp is bool && (d.rsvp == false || d.kind == 'event')
+        && d.publishedAt is int && d.publishedBy is string && optStr(d, 'publishedByName', 120) && optStr(d, 'lastEditedByName', 120)
+        && stamped(d);
+    }
+    match /memberPosts/{pid} {
+      allow read: if staff() || isClubMember();
+      allow create: if mp_writer(request.resource.data.kind) && mp_valid(request.resource.data, pid)
+        && request.resource.data.publishedBy == uid();
+      allow update: if mp_writer(request.resource.data.kind) && mp_valid(request.resource.data, pid)
+        && request.resource.data.kind == resource.data.kind
+        && request.resource.data.publishedAt == resource.data.publishedAt && request.resource.data.publishedBy == resource.data.publishedBy;
+      allow delete: if mp_writer(resource.data.kind);
+
+      // "I'm going": a club member writes and removes only their own, while the event takes names. The committee reads
+      // them all (and removes them with the post).
+      match /rsvps/{mid} {
+        allow read: if staff() || (isClubMember() && mid == mAccess().memberId);
+        allow create: if isClubMember() && mid == mAccess().memberId
+          && request.resource.data.keys().hasOnly(['name', 'at'])
+          && request.resource.data.name == mAccess().name && request.resource.data.at is int
+          && get(/databases/$(database)/documents/memberPosts/$(pid)).data.kind == 'event'
+          && get(/databases/$(database)/documents/memberPosts/$(pid)).data.rsvp == true;
+        allow update: if false;
+        allow delete: if staff() || (isClubMember() && mid == mAccess().memberId);
+      }
+    }
+
+    // A club member's own check-ins (My membership): read one by one by their id, never the session (it holds the code).
+    // A get of an entry that doesn't exist reveals nothing, so it is allowed.
+    match /checkins/{cid}/entries/{eid} {
+      allow get: if isClubMember()
+        && (resource == null || resource.data.get('memberId', '') == mAccess().memberId
+          || (mAccess().get('key', '') != '' && resource.data.get('key', '') == mAccess().get('key', '')));
+    }
+
+    // =====================================================================
+    // CHECKLISTS (i-checklists.js) — the club's good-practice checklists.
+    // settings/checklists: the template (Advisors write it, the committee reads it).
+    // activities/{id}/checks/{itemId} and meetings/{id}/checks/{itemId}: who ticked what, when.
+    // Trade-off: the rules can't cheaply look up an item's PIC (person in charge) in the template,
+    // so any committee member may tick an item, or write its note, while the activity is being
+    // planned or just held. The app only offers the tick to the PIC role holders, the event
+    // director, President/VP and Advisors, and the stamp (doneBy, doneByName, lastEditedBy,
+    // lastEditedByName) must be the signed-in person, so every tick is honestly attributed.
+    // Due dates (milestones) and the activity's own extra items: its planners and Advisors only.
+    // =====================================================================
+    function chk_picOk(p) {
+      return p is list && p.size() > 0 && p.size() <= 8 && p.hasOnly(allRoles().concat(['All']));
+    }
+    function chk_listOk(p, k) { return !(k in p) || (p[k] is list && p[k].size() <= 40); }
+    function chk_tplPart(p) {
+      return p is map && p.keys().hasOnly(['before', 'during', 'after'])
+        && chk_listOk(p, 'before') && chk_listOk(p, 'during') && chk_listOk(p, 'after');
+    }
+    // Item shapes inside the lists are checked by the app when it reads them (rules have no loops).
+    match /settings/checklists {
+      allow read: if reader();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['activity', 'meeting', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && chk_tplPart(request.resource.data.activity) && chk_tplPart(request.resource.data.meeting)
+        && request.resource.data.updatedAt is int && request.resource.data.updatedBy == uid()
+        && optStr(request.resource.data, 'updatedByName', 120);
+      allow delete: if false;
+    }
+
+    // The stamp is the signed-in person (members: with their committee name).
+    function chk_stamped(d) {
+      return stamped(d) && d.lastEditedByName is string && d.lastEditedByName.size() <= 120
+        && (isAdmin() || d.lastEditedByName == me().name);
+    }
+    // Done fields: unchanged, ticked by me just now, or cleared.
+    // Done fields unchanged; or ticked by me (only if not done yet, so nobody overwrites another's tick);
+    // or cleared by whoever ticked it or a boss (the activity's planners / Advisors).
+    function chk_doneOk(d, o, boss) {
+      return (d.done == o.get('done', false) && d.get('doneBy', null) == o.get('doneBy', null)
+            && d.get('doneByName', null) == o.get('doneByName', null) && d.get('doneAt', null) == o.get('doneAt', null))
+        || (d.done == true && o.get('done', false) == false && d.get('doneBy', null) == uid() && d.get('doneAt', null) is int
+            && d.get('doneByName', null) is string && d.doneByName.size() <= 120
+            && (isAdmin() || d.doneByName == me().name))
+        || (d.done == false && d.get('doneBy', null) == null && d.get('doneByName', null) == null
+            && d.get('doneAt', null) == null && (boss || o.get('doneBy', null) == uid()));
+    }
+    function chk_key(k) { return k.matches('[a-z0-9-]{1,40}'); }
+    function chk_customOk(c) {
+      return c == null || (c is map && c.keys().hasOnly(['text', 'pic', 'phase'])
+        && reqStr(c, 'text', 160) && chk_picOk(c.pic) && c.phase in ['before', 'during', 'after']);
+    }
+    function chk_actValid(d) {
+      return d.keys().hasOnly(['done', 'doneBy', 'doneByName', 'doneAt', 'due', 'note', 'custom',
+                               'updatedAt', 'lastEditedBy', 'lastEditedByName'])
+        && d.done is bool && optDate(d, 'due') && optStr(d, 'note', 200)
+        && chk_customOk(d.get('custom', null)) && chk_stamped(d);
+    }
+    // The activity is being planned or was just held (closed activities are read-only).
+    function chk_open(aid) { return activity(aid).stage in ['planning', 'held']; }
+    function chk_planner(aid) { return isAdmin() || (isMember() && isPlannerOf(activity(aid))); }
+    function chk_tickKeys() {
+      return ['done', 'doneBy', 'doneByName', 'doneAt', 'note', 'updatedAt', 'lastEditedBy', 'lastEditedByName'];
+    }
+    match /activities/{aid}/checks/{key} {
+      allow read: if reader();
+      allow create: if chk_key(key) && chk_actValid(request.resource.data) && chk_open(aid)
+        && chk_doneOk(request.resource.data, {}, chk_planner(aid))
+        && (chk_planner(aid)
+          || (isMember() && request.resource.data.get('due', '') == ''
+            && request.resource.data.get('custom', null) == null));
+      allow update: if chk_actValid(request.resource.data) && chk_open(aid)
+        && chk_doneOk(request.resource.data, resource.data, chk_planner(aid))
+        && (chk_planner(aid)
+          || (isMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(chk_tickKeys())));
+      // Planners remove the activity's own items (the app offers it for custom items only).
+      // planners remove the activity's own (custom) items; Advisors anything (clean-up when deleting)
+      allow delete: if isAdmin() || (chk_open(aid) && chk_planner(aid) && resource.data.get('custom', null) != null);
+    }
+
+    // Meetings: the meeting's editors (President, VP, whoever called it), its notice and minute
+    // writers, the Secretary and Advisors tick. Not for cancelled meetings. No notes or due dates.
+    function chk_meeting(mid) { return get(/databases/$(database)/documents/meetings/$(mid)).data; }
+    // AGM / EGM preparation (r-agm.js): any committee member may tick (e.g. the Treasurer's audited accounts);
+    // the app offers each item to its person in charge, and the stamp is always the signed-in person.
+    function chk_meetTicker(m) {
+      return isAdmin() || (isMember() && (hasRole(['President', 'Vice President', 'Secretary'])
+        || m.initiatedBy.uid == uid() || uid() in m.noticeWriters || uid() in m.minuteWriters
+        || m.meetingType in ['agm', 'egm']));
+    }
+    function chk_meetValid(d) {
+      return d.keys().hasOnly(['done', 'doneBy', 'doneByName', 'doneAt', 'updatedAt', 'lastEditedBy', 'lastEditedByName'])
+        && d.done is bool && chk_stamped(d);
+    }
+    match /meetings/{mid}/checks/{key} {
+      allow read: if reader();
+      allow create: if chk_key(key) && chk_meetValid(request.resource.data)
+        && chk_meeting(mid).status != 'cancelled' && chk_meetTicker(chk_meeting(mid))
+        && chk_doneOk(request.resource.data, {}, isAdmin());
+      allow update: if chk_meetValid(request.resource.data)
+        && chk_meeting(mid).status != 'cancelled' && chk_meetTicker(chk_meeting(mid))
+        && chk_doneOk(request.resource.data, resource.data, isAdmin());
+      // with the meeting (meeting-delete): Advisors, or whoever may tick while it's still planned
+      allow delete: if isAdmin() || (chk_meeting(mid).status == 'planned' && chk_meetTicker(chk_meeting(mid)));
+    }
+
+    // =====================================================================
+    // POSTERS (j-poster.js) — the saved poster design of an activity: size, template, colours,
+    // text overrides, the QR switch and the list of copies saved to Drive (`files`, ≤ 20; each entry's
+    // shape is checked by the app, rules can't loop). No photo: it stays on the designer's device.
+    // Written by Advisors, the Publicity / Multimedia Exco and the activity's planners while it is
+    // being planned or was just held; read by the committee.
+    // =====================================================================
+    function pst_fieldsOk(f) {
+      return f is map && f.keys().hasOnly(['headline', 'tagline', 'when', 'venue', 'body', 'cta', 'link'])
+        && optStr(f, 'headline', 80) && optStr(f, 'tagline', 120) && optStr(f, 'when', 120)
+        && optStr(f, 'venue', 120) && optStr(f, 'body', 600) && optStr(f, 'cta', 120) && optStr(f, 'link', 300);
+    }
+    function pst_valid(d) {
+      return d.keys().hasOnly(['size', 'template', 'theme', 'color', 'fields', 'qr', 'files',
+                               'updatedAt', 'lastEditedBy', 'lastEditedByName'])
+        && (!('files' in d) || (d.files is list && d.files.size() <= 20))
+        && d.size in ['a4', 'square', 'story']
+        && d.template in ['gradient', 'phototop', 'minimal', 'retro']
+        && d.theme in ['purple', 'sunset', 'ocean', 'forest', 'midnight', 'custom']
+        && (!('color' in d) || (d.color is string && d.color.matches('#[0-9a-fA-F]{6}')))
+        && (d.theme != 'custom' || 'color' in d)
+        && pst_fieldsOk(d.fields) && d.qr is bool
+        && stamped(d) && d.lastEditedByName is string && d.lastEditedByName.size() <= 120;
+    }
+    match /posters/{aid} {
+      allow read: if reader();
+      allow create, update: if pst_valid(request.resource.data)
+        && activity(aid).stage in ['planning', 'held']
+        && (isAdmin()
+          || (isMember() && request.resource.data.lastEditedByName == me().name
+            && (hasRole(['Publicity Exco', 'Multimedia Exco']) || isPlannerOf(activity(aid)))));
+      allow delete: if isAdmin();
+    }
+
+    // The club's posters folder on Google Drive (j-poster.js): chosen once, kept apart from the events'
+    // photo folders (settings/drive). Same writers as settings/drive; read by the committee and Advisors.
+    match /settings/posterDrive {
+      allow read: if reader();
+      allow create, update: if (isAdmin() || hasRole(['Multimedia Exco', 'Publicity Exco']))
+        && request.resource.data.keys().hasOnly(['folderId', 'folderName', 'folderUrl', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && optStr(request.resource.data, 'folderId', 200) && optStr(request.resource.data, 'folderName', 300)
+        && set_link(request.resource.data, 'folderUrl')
+        && request.resource.data.updatedAt is int && request.resource.data.updatedBy == uid()
+        && optStr(request.resource.data, 'updatedByName', 120)
+        && (isAdmin() || request.resource.data.get('updatedByName', '') == me().name);
+      allow delete: if false;
+    }
+
+    // =====================================================================
+    // VENUES & MAPS (n-venues.js) — the Advisor's venue list with map pins and the campus
+    // location, and the old Google Maps key (no longer used). Committee members read both
+    // (venue picker, map cards); event crew and everyone else read neither. Only Advisors write.
+    // =====================================================================
+    // settings/venues = { venues: [{ id, name, kind, place, address, lat?, lng?, tips, capacity?, cm?, cx?, cy? }],
+    //                     campus?: { lat, lng, label }, updatedAt, updatedBy, updatedByName }
+    // Rules can't loop over a list, so each venue's fields are checked by the app; here the
+    // list itself is capped (150) and the document's keys, types and stamp are fixed.
+    // campus: where the college is (routes to campus rooms end there).
+    function ven_campusOk(d) {
+      return !('campus' in d)
+        || (d.campus is map && d.campus.keys().hasOnly(['lat', 'lng', 'label'])
+          && d.campus.lat is number && d.campus.lat >= -90 && d.campus.lat <= 90
+          && d.campus.lng is number && d.campus.lng >= -180 && d.campus.lng <= 180
+          && optStr(d.campus, 'label', 120));
+    }
+    function ven_listOk(d) {
+      return d.keys().hasOnly(['venues', 'campus', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && d.venues is list && d.venues.size() <= 150 && ven_campusOk(d)
+        && d.updatedAt is int && d.updatedBy == uid()
+        && optStr(d, 'updatedByName', 120);
+    }
+    match /settings/venues {
+      allow read: if reader();
+      allow create, update: if isAdmin() && ven_listOk(request.resource.data);
+      allow delete: if false;
+    }
+
+    // settings/maps = { key, updatedAt, updatedBy, updatedByName }: the Google Maps key of earlier versions,
+    // no longer used (the maps are OpenStreetMap now). Kept so an Advisor can remove it ('').
+    function ven_mapsOk(d) {
+      return d.keys().hasOnly(['key', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && d['key'] is string && (d['key'] == '' || d['key'].matches('AIza[0-9A-Za-z_-]{35}'))
+        && d.updatedAt is int && d.updatedBy == uid()
+        && optStr(d, 'updatedByName', 120);
+    }
+    match /settings/maps {
+      allow read: if reader();
+      allow create, update: if isAdmin() && ven_mapsOk(request.resource.data);
+      allow delete: if false;
+    }
+
+    // =====================================================================
+    // CAMPUS MAPS (n3-campusmap.js) — pictures of the campus map or floor plans that campus
+    // venues are pinned on. Committee members and Advisors read them; only Advisors write.
+    // The picture is in its own document so pages that don't show it never download it.
+    // =====================================================================
+    // campusMaps/{id} = { name, w, h, order, ver, type, bytes, updatedAt, updatedBy, updatedByName }
+    function cmap_type(t) { return t in ['image/jpeg', 'image/png', 'image/webp']; }
+    function cmap_ok(d) {
+      return d.keys().hasOnly(['name', 'w', 'h', 'order', 'ver', 'type', 'bytes', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && reqStr(d, 'name', 40)
+        && d.w is int && d.w >= 16 && d.w <= 4096 && d.h is int && d.h >= 16 && d.h <= 4096
+        && d.order is int && d.order >= 0 && d.order <= 99
+        && d.ver is int && cmap_type(d.type)
+        && d.bytes is int && d.bytes >= 0 && d.bytes <= 950000
+        && d.updatedAt is int && d.updatedBy == uid() && optStr(d, 'updatedByName', 120);
+    }
+    match /campusMaps/{id} {
+      allow read: if reader();
+      allow create, update: if isAdmin() && id.size() <= 40 && cmap_ok(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    // campusMapImages/{id} = { type, data (base64 without the "data:" prefix), ver, updatedAt, updatedBy }
+    // 950,000 characters keeps the document under Firestore's 1 MiB; the Hub makes pictures smaller to fit.
+    function cmap_imgOk(d) {
+      return d.keys().hasOnly(['type', 'data', 'ver', 'updatedAt', 'updatedBy'])
+        && cmap_type(d.type)
+        && d.data is string && d.data.size() >= 64 && d.data.size() <= 950000
+        && d.ver is int && d.updatedAt is int && d.updatedBy == uid();
+    }
+    match /campusMapImages/{id} {
+      allow read: if reader();
+      allow create, update: if isAdmin() && id.size() <= 40 && cmap_imgOk(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    // campusWalks/{mapId} = { p: [x0, y0, x1, y1, …] (0–1), e: [a0, b0, a1, b1, …] (point numbers), g: [{ n, x, y }]
+    //                         (start points), scale?: { ax, ay, bx, by, m }, updatedAt, updatedBy, updatedByName }
+    // The walkways an Advisor draws on a campus map, for walking routes (n4-campuswalk.js). List items aren't
+    // checked one by one (rules can't loop); the lists are capped and the app checks every entry when it reads them.
+    function cwalk_scaleOk(s) {
+      return s is map && s.keys().hasOnly(['ax', 'ay', 'bx', 'by', 'm'])
+        && s.ax is number && s.ay is number && s.bx is number && s.by is number
+        && s.m is number && s.m > 0 && s.m <= 100000;
+    }
+    function cwalk_ok(d) {
+      return d.keys().hasOnly(['p', 'e', 'g', 'scale', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && d.p is list && d.p.size() <= 1600
+        && d.e is list && d.e.size() <= 3200
+        && d.g is list && d.g.size() <= 12
+        && (!('scale' in d) || cwalk_scaleOk(d.scale))
+        && d.updatedAt is int && d.updatedBy == uid() && optStr(d, 'updatedByName', 120);
+    }
+    match /campusWalks/{id} {
+      allow read: if reader();
+      allow create, update: if isAdmin() && id.size() <= 40 && cwalk_ok(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // =====================================================================
     // NOTIFICATIONS — in-app inbox (e-notify.js noteOps). Written by staff in the same
     // batch as the change they report. `to` is a uid, or 'admins' (shared by the Advisors,
     // who each mark it read by adding their uid to readBy).
@@ -922,7 +1977,8 @@ service cloud.firestore {
       return d.keys().hasOnly(['to', 'title', 'body', 'view', 'refId', 'at', 'read', 'readBy', 'from'])
         && d.to is string && d.to.size() > 0 && d.to.size() <= 128
         && reqStr(d, 'title', 140) && optStr(d, 'body', 600)
-        && d.view in ['', 'activity', 'meeting', 'doc', 'accounts', 'myevals', 'dashboard'] && optStr(d, 'refId', 128)
+        // every page a notification opens (e-notify.js note-open): 'handover' (p-term.js ho-ack), 'register' (v-clubmembers.js)
+        && d.view in ['', 'activity', 'meeting', 'doc', 'accounts', 'myevals', 'dashboard', 'handover', 'register'] && optStr(d, 'refId', 128)
         && d.at is int && d.read == false && d.readBy == []
         && d.from is map && d.from.keys().hasOnly(['uid', 'name'])
         && d.from.uid == uid() && d.from.name is string && d.from.name.size() <= 120;
