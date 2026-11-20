@@ -1581,7 +1581,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '4.0 · 19 Nov 2026';
+const HUB_VERSION = '4.1 · 19 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -2015,7 +2015,7 @@ const Backend = (() => {
     || (k === 'batch' && Array.isArray(a[0]) && a[0].length > 0 && a[0].every(o => o && o.col === 'handovers'));
   const guard = (fn, k) => function (...a) {
     if (typeof S !== 'undefined' && S.viewAs) { const e = new Error('preview'); e.code = 'preview'; return Promise.reject(e); }
-    if (typeof S !== 'undefined' && S.me && S.me.type === 'former' && k !== 'changePassword' && !handoverOnly(k, a)) { const e = new Error('viewonly'); e.code = 'viewonly'; return Promise.reject(e); }
+    if (typeof S !== 'undefined' && S.me && S.me.type === 'former' && k !== 'changePassword' && !handoverOnly(k, a) && !rsvpOnly(k, a)) { const e = new Error('viewonly'); e.code = 'viewonly'; return Promise.reject(e); }
     if (typeof S !== 'undefined' && S.me && S.me.type === 'clubmember' && k !== 'changePassword' && !rsvpOnly(k, a)) { const e = new Error('viewonly'); e.code = 'viewonly'; return Promise.reject(e); }
     return fn.apply(this, a);
   };
@@ -2156,7 +2156,14 @@ async function resolveAccess() {
     let former = null;
     try { former = await Backend.getDoc('formers', u.email); } catch (_) { former = null; }
     if (stale()) return;
-    if (former) return enterApp({ type: 'former', uid: u.uid, name: str(former.name) || u.email.split('@')[0], email: u.email, role: '', formerRole: str(former.role), formerTerm: str(former.term) });
+    if (former) {
+      // Also on the Club members list? Then the members' pages are theirs too (y-memberportal.js, since 4.1).
+      let acc = null;
+      try { acc = await Backend.getDoc('memberAccess', u.email); } catch (_) { acc = null; }
+      if (stale()) return;
+      const club = !!(acc && acc.active === true && acc.memberId);
+      return enterApp({ type: 'former', uid: u.uid, name: str(former.name) || u.email.split('@')[0], email: u.email, role: '', formerRole: str(former.role), formerTerm: str(former.term), clubId: club ? str(acc.memberId) : '', clubKey: club ? str(acc.key) : '' });
+    }
 
     // Not on the committee: are they on an event committee?
     let crewOf = [];
@@ -2265,7 +2272,8 @@ function startViewAs(role, email) {
     const list = typeof formerList === 'function' ? formerList() : [];
     const f = list.find(x => x.id === str(email).toLowerCase()) || list[0];
     if (!f) return toast('There is no former committee member to preview.', true);
-    me = { type: 'former', uid: str(f.uid) || 'preview-former', name: str(f.name), email: f.id, role: '', formerRole: str(f.role), formerTerm: str(f.term) };
+    const acc = arr(S.data.memberAccess).find(a => a.id === f.id && a.active === true);   // also on the Club members list?
+    me = { type: 'former', uid: str(f.uid) || 'preview-former', name: str(f.name), email: f.id, role: '', formerRole: str(f.role), formerTerm: str(f.term), clubId: acc ? str(acc.memberId) : '', clubKey: acc ? str(acc.key) : '' };
     email = f.id;
   } else if (role === 'Event crew') {
     const a = S.data.activities.find(x => arr(x.crew).length);
@@ -2472,7 +2480,7 @@ function navItems() {
       { v: 'dashboard', icon: 'home' }, { v: 'activities', icon: 'flag' }, { v: 'meetings', icon: 'chat' }, { v: 'calendar', icon: 'calendar' },
       { v: 'documents', icon: 'docs' }, { v: 'accounts', icon: 'book' }, { v: 'team', icon: 'users' }, { v: 'inbox', icon: 'bell', badge: unread },
       ...(myEvals().length ? [{ v: 'myevals', icon: 'star' }] : []),
-    ], 'former');
+    ], 'former').concat(typeof mpFormerNav === 'function' ? mpFormerNav() : []);   // the members' pages (y-memberportal.js)
   }
   return withHookNav([
     { label: 'Your role' },
@@ -20154,7 +20162,10 @@ const mpYmd = (v) => /^\d{4}-\d{2}-\d{2}$/.test(str(v));
 const mpUpcoming = (p) => !mpYmd(p.date) || p.date >= todayStr();
 const mpByDate = (a, b) => str(a.date || '9999').localeCompare(str(b.date || '9999')) || num(a.publishedAt) - num(b.publishedAt);
 // The club member signed in (or previewed): their entry on the list.
-const mpMine = () => (isClubMember() ? (S.data.mpMe && S.data.mpMe.id ? S.data.mpMe : arr(S.data.clubMembers).find(m => m.id === S.me.clubId) || null) : null);
+// Who sees the members' pages: club members, and former committee members (since 4.1; their own entry only if they're on the list).
+const mpViewer = () => isClubMember() || isFormer();
+const mpMine = () => (mpViewer() && S.me.clubId ? (S.data.mpMe && S.data.mpMe.id === S.me.clubId ? S.data.mpMe : arr(S.data.clubMembers).find(m => m.id === S.me.clubId) || null) : null);
+const mpFormerNav = () => (isFormer() ? [{ label: 'Club member' }, { v: 'mevents', icon: 'calendar' }, { v: 'mrecords', icon: 'docs' }, ...(S.me.clubId ? [{ v: 'mcard', icon: 'clq-qr' }] : [])] : []);
 const mpWhen = (p) => [mpYmd(p.date) ? fmtDate(p.date, { year: true }) : '', p.time ? timeRange(p.time, p.endTime) : '', str(p.venue)].filter(Boolean).join(' · ');
 
 /* ---------------- data ---------------- */
@@ -20171,12 +20182,18 @@ function mpRsvpSync(list) {
   Object.keys(MP_RSVP_W).forEach(k => { if (!want.has(k)) { try { MP_RSVP_W[k](); } catch (_) {} delete MP_RSVP_W[k]; } });
   want.forEach(pid => {
     if (MP_RSVP_W[pid] || !S.me) return;
-    if (S.me.type === 'clubmember') MP_RSVP_W[pid] = Backend.watchDoc(`memberPosts/${pid}/rsvps`, S.me.clubId, (d) => { S.data.mpMyRsvp[pid] = d || null; scheduleRender(); }, () => {});
+    if (S.me.type !== 'admin' && S.me.type !== 'member') { if (S.me.clubId) MP_RSVP_W[pid] = Backend.watchDoc(`memberPosts/${pid}/rsvps`, S.me.clubId, (d) => { S.data.mpMyRsvp[pid] = d || null; scheduleRender(); }, () => {}); }
     else MP_RSVP_W[pid] = Backend.watchCol(`memberPosts/${pid}/rsvps`, (l) => { S.data.mpRsvps[pid] = l; scheduleRender(); }, null, () => { S.data.mpRsvps[pid] = []; scheduleRender(); });
   });
 }
-HOOKS.watch.push(({ w, me }) => {   // the committee and the Advisors
+HOOKS.watch.push(({ w, wd, me }) => {   // the committee, the Advisors and former committee members
   S.mpCi = null; S.mpSyncErr = '';
+  if (me.type === 'former') {   // view only: the members' pages too, and their own entry if they're on the list
+    watchers.push(mpRsvpStop);
+    w('memberPosts', 'memberPosts', null, { quiet: true, after: mpRsvpSync });
+    if (me.clubId) wd('mpMe', 'clubMembers', me.clubId, { quiet: true });
+    return;
+  }
   if (me.type !== 'admin' && me.type !== 'member') return;
   watchers.push(mpRsvpStop);
   w('memberPosts', 'memberPosts', null, { quiet: true, after: mpRsvpSync });
@@ -20255,12 +20272,12 @@ const mpDateTile = (p) => {
   return `<div class="mp-date"><b>${d.getDate()}</b><span>${MON3[d.getMonth()]}</span></div>`;
 };
 function mpGoing(pid) {
-  if (!isClubMember()) return false;
+  if (!mpMine()) return false;
   if (S.viewAs) return arr(S.data.mpRsvps[pid]).some(r => r.id === S.me.clubId);
   return !!S.data.mpMyRsvp[pid];
 }
 function mpRsvpCtl(p) {
-  if (p.kind !== 'event' || !p.rsvp || !mpUpcoming(p) || !isClubMember()) return '';
+  if (p.kind !== 'event' || !p.rsvp || !mpUpcoming(p) || !mpMine()) return '';
   return mpGoing(p.id)
     ? `<div class="mp-rsvp"><span class="chip chip-approved plain">${ic('check', 12)} You’re going</span><button class="link-btn small" data-act="mp-rsvp" data-id="${esc(p.id)}" data-on="0">Can’t go any more</button></div>`
     : `<div class="mp-rsvp"><button class="btn btn-primary btn-sm" data-act="mp-rsvp" data-id="${esc(p.id)}" data-on="1">${ic('check', 14)} I’m going</button><span class="small muted">So the committee knows how many to expect</span></div>`;
@@ -20298,18 +20315,18 @@ function mpHome() {
     </div>`;
 }
 function mpEvents() {
-  if (!isClubMember()) return '';
-  if (!mpMine()) return pageHead('Events', '') + mpNoAccess();
+  if (!mpViewer()) return '';
+  if (!mpMine() && !isFormer()) return pageHead('Events', '') + mpNoAccess();
   const all = mpPosts().filter(p => p.kind === 'event' || p.kind === 'notice');
   const up = all.filter(mpUpcoming).sort(mpByDate), past = all.filter(p => !mpUpcoming(p)).sort((a, b) => mpByDate(b, a));
   mpLoadCi();
-  return pageHead('Events', 'What’s coming up, and the general meetings you’re called to. Press <b>I’m going</b> so the committee knows how many to expect.')
+  return pageHead('Events', mpMine() ? 'What’s coming up, and the general meetings you’re called to. Press <b>I’m going</b> so the committee knows how many to expect.' : 'What the committee shares with club members. You’re not on the list of club members, so I’m going isn’t available to you.')
     + `<div class="card"><div class="card-head"><div><h3>Coming up</h3></div></div><div class="mp-list" data-mp-upcoming>${up.length ? up.map(p => mpPostCard(p)).join('') : emptyState('calendar', 'Nothing planned yet', 'Events the committee shares with members appear here.')}</div></div>`
     + (past.length ? `<div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Earlier</h3></div></div><div class="mp-list" data-mp-past>${past.slice(0, 20).map(p => mpPostCard(p, { compact: true, noRsvp: true, ci: true })).join('')}</div></div>` : '');
 }
 function mpRecords() {
-  if (!isClubMember()) return '';
-  if (!mpMine()) return pageHead('Club records', '') + mpNoAccess();
+  if (!mpViewer()) return '';
+  if (!mpMine() && !isFormer()) return pageHead('Club records', '') + mpNoAccess();
   const by = (k) => mpPosts().filter(p => p.kind === k).sort((a, b) => str(b.date).localeCompare(str(a.date)) || num(b.publishedAt) - num(a.publishedAt));
   const sec = (k, title, sub, none) => `<div class="card" style="margin-bottom:16px" data-mp-sec="${k}"><div class="card-head"><div><h3>${title}</h3><div class="sub">${sub}</div></div></div>
     <div class="mp-list">${by(k).length ? by(k).map(p => mpPostCard(p, { noRsvp: true })).join('') : emptyState('docs', none, '')}</div></div>`;
@@ -20320,7 +20337,7 @@ function mpRecords() {
 }
 // Which shared events and general meetings this member checked in to (their own check-in entries, read one by one).
 async function mpLoadCi() {
-  if (!isClubMember() || (S.mpCi && (S.mpCi.busy || S.mpCi.done && S.mpCi.n === mpPosts().length))) return;
+  if (!mpMine() || (S.mpCi && (S.mpCi.busy || S.mpCi.done && S.mpCi.n === mpPosts().length))) return;
   const me = mpMine(); if (!me) return;
   const past = mpPosts().filter(p => (p.kind === 'event' || p.kind === 'notice') && mpYmd(p.date) && p.date <= todayStr()).slice(0, 30);
   S.mpCi = { busy: true, done: false, here: {}, n: mpPosts().length };
@@ -20335,7 +20352,7 @@ async function mpLoadCi() {
   S.mpCi.busy = false; S.mpCi.done = true; scheduleRender();
 }
 function mpCard() {
-  if (!isClubMember()) return '';
+  if (!mpViewer()) return '';
   const me = mpMine(); if (!me) return pageHead('My membership', '') + mpNoAccess();
   mpLoadCi();
   const url = typeof window.QRCode === 'function' ? clqQrUrl(CLQ_MEMBER_TAG + me.id, 480) : '';
@@ -20361,12 +20378,12 @@ HOOKS.views.mrecords = { title: 'Club records', render: mpRecords, crew: false, 
 HOOKS.views.mcard = { title: 'My membership', render: mpCard, crew: false, club: true };
 Object.assign(ACTS, {
   async 'mp-rsvp'(d, el) {
-    if (!isClubMember()) return;
+    const mine = mpMine(); if (!mine) return;
     if (S.viewAs) return toast(friendlyError({ code: 'preview' }), true);
     const p = mpPosts().find(x => x.id === d.id); if (!p || !p.rsvp) return toast('This event isn’t taking names any more.', true);
     await withBusy(el, async () => {
       try {
-        if (d.on === '1') { await Backend.setDoc(`memberPosts/${p.id}/rsvps`, S.me.clubId, { name: str(S.me.name).slice(0, 80), at: now() }); toast('You’re on the list'); }
+        if (d.on === '1') { await Backend.setDoc(`memberPosts/${p.id}/rsvps`, S.me.clubId, { name: str(mine.name).slice(0, 80), at: now() }); toast('You’re on the list'); }   // the name on the list (the rules check it)
         else { await Backend.deleteDoc(`memberPosts/${p.id}/rsvps`, S.me.clubId); toast('Taken off the list'); }
       } catch (e) { toast(friendlyError(e), true); }
     });
