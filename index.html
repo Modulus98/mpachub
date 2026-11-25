@@ -1511,6 +1511,10 @@ a.btn.disabled{opacity:.45;pointer-events:none}
 .mp-member-name{font-size:20px;font-weight:800;overflow-wrap:anywhere}
 .mp-member-id{font-family:var(--mono, ui-monospace, monospace);color:var(--ink-2);margin-top:2px}
 @media (max-width:640px){.mp-hero{padding:18px}.mp-hello{font-size:21px}.mp-member-body{justify-content:center;text-align:center}.mp-qr{width:220px;height:220px}}
+/* ---------- proposal ESG suggestions (q4-docesg.js) ---------- */
+.esg-tips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 6px}
+.esg-tip{cursor:pointer;border:1px dashed var(--line);background:transparent;font-size:12px;padding:4px 10px;max-width:100%;white-space:normal;text-align:left;line-height:1.35}
+.esg-tip:hover{border-style:solid;border-color:var(--accent);color:var(--accent)}
 
 </style>
 </head>
@@ -1581,7 +1585,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '4.1 · 19 Nov 2026';
+const HUB_VERSION = '4.2 · 25 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -3775,11 +3779,11 @@ function newDocBody(type, link) {
   if (type === 'proposal') {
     const dir = link && link.director ? S.data.members.find(m => m.id === link.director.uid) : null;
     const li = dir || (S.me.type === 'member' ? S.data.members.find(m => m.id === S.me.uid) : null);
-    return { ...base, purpose: link ? str(link.objectives || link.summary) : '', outcome: '', audience: link ? str(link.audience) : '', estimate: '', guests: [],
+    return { ...base, collab: '', esg: { env: '', soc: '', gov: '' }, purpose: link ? str(link.objectives || link.summary) : '', outcome: '', audience: link ? str(link.audience) : '', estimate: '', guests: [],
       liaison: li ? { name: li.name, studentId: str(li.studentId), email: str(li.email), contact: '', position: dir ? `Event Director (${li.role})` : li.role } : { name: '', studentId: '', email: '', contact: '', position: '' } };
   }
   const prop = link ? docsFor(link.id, 'proposal')[0] : null;
-  return { ...base, objective: prop ? str((prop.body || {}).purpose) : link ? str(link.objectives) : '', overview: link ? str(link.summary) : '', highlights: '', challenge: '', solution: '', comments: '', reflection: { plan: 0, goals: 0, teamwork: 0, results: 0 }, skills: '', lessons: '' };
+  return { ...base, collab: prop ? str((prop.body || {}).collab) : '', objective: prop ? str((prop.body || {}).purpose) : link ? str(link.objectives) : '', overview: link ? str(link.summary) : '', highlights: '', challenge: '', solution: '', comments: '', reflection: { plan: 0, goals: 0, teamwork: 0, results: 0 }, skills: '', lessons: '' };
 }
 // A past activity's photos are a link kept with the record (k-records.js); an activity planned in the Hub has its Drive folder.
 const newDocMedia = (type, link) => type === 'report' ? { participants: '', guests: '', elaboration: '', photosLink: link ? str((link.media || {}).folderUrl || (link.legacy === true && link.links ? link.links.photos : '')) : '' } : {};
@@ -4053,6 +4057,7 @@ function editProposal(d) {
   return `
   ${secCard('Part A: Overview', 'Secretary', ed, `<div class="form-grid">
     <div class="field full"><span class="label">Club & Society</span><div class="ro-val">${esc(CLUB_FULL)}</div></div>
+    ${typeof docCollabField === 'function' ? docCollabField(b, ed) : ''}
     ${fIn('body.activityName', 'Activity name', b.activityName, { ro: !ed, req: true })}
     ${fIn('body.dateTime', 'Date & time', b.dateTime, { ro: !ed, half: true, ph: 'e.g. Monday, 5 October 2026, 7:30 pm – 10:00 pm' })}
     ${fIn('body.venue', 'Venue', b.venue, { ro: !ed, half: true })}
@@ -4061,6 +4066,7 @@ function editProposal(d) {
     ${fIn('body.audience', 'Target participants / audience', b.audience, { ro: !ed, half: true })}
     ${fIn('body.estimate', 'Estimated no. of persons involved', b.estimate, { ro: !ed, half: true, max: 40 })}
   </div>`)}
+  ${typeof docEsgCard === 'function' ? docEsgCard(d, b, ed) : ''}
   ${secCard('Additional guests/visitors (external parties)', 'Secretary', ed, `
     ${g.map((x, i) => ed ? `<div class="mini-row three"><input class="input" id="${fid(`body.guests.${i}.name`)}" data-bind="body.guests.${i}.name" value="${esc(str(x.name))}" placeholder="Name" maxlength="80"><input class="input" id="${fid(`body.guests.${i}.org`)}" data-bind="body.guests.${i}.org" value="${esc(str(x.org))}" placeholder="Organization" maxlength="120"><input class="input" id="${fid(`body.guests.${i}.position`)}" data-bind="body.guests.${i}.position" value="${esc(str(x.position))}" placeholder="Position" maxlength="80">${rowBtns('body.guests', i, g.length)}</div>`
       : `<div class="small">${i + 1}. ${esc(str(x.name))} · ${esc(str(x.org))} · ${esc(str(x.position))}</div>`).join('') || '<p class="small muted">None. Leave empty if there are no external guests.</p>'}
@@ -4097,6 +4103,7 @@ function editReport(d) {
   return `
   ${secCard('Part A: Overview', 'Secretary', ed, `<div class="form-grid">
     <div class="field full"><span class="label">Club & Society</span><div class="ro-val">${esc(CLUB_FULL)}</div></div>
+    ${typeof docCollabField === 'function' ? docCollabField(b, ed) : ''}
     ${fIn('body.activityName', 'Activity name', b.activityName, { ro: !ed, req: true })}
     ${fIn('body.dateTime', 'Date & time', b.dateTime, { ro: !ed, half: true })}
     ${fIn('body.venue', 'Venue', b.venue, { ro: !ed, half: true })}
@@ -4319,7 +4326,8 @@ table.f .c { text-align: center; } table.f .r { text-align: right; }
 table.f .i { font-style: italic; }
 table.f .sm { font-size: 9pt; }
 table.f .big { font-size: 11.5pt; font-weight: 700; }
-td.tall { height: 42mm; } td.mid { height: 30mm; } td.box { height: 50mm; } td.h26 { height: 25mm; } td.h30 { height: 30mm; } td.h20 { height: 20mm; }
+td.tall { height: 42mm; } td.mid { height: 30mm; }
+td.esg { height: 15mm; } td.box { height: 50mm; } td.h26 { height: 25mm; } td.h30 { height: 30mm; } td.h20 { height: 20mm; }
 td.row { height: 9mm; }
 .pre { white-space: pre-wrap; }
 .circ { display: inline-block; min-width: 20pt; padding: 1pt 5pt; border: 1.4pt solid #000; border-radius: 50%; font-weight: 700; }
@@ -4492,7 +4500,7 @@ function printProposal(d) {
     <h1 class="t">STUDENT ACTIVITY PROPOSAL</h1>
     <h2 class="part">Part A: Overview</h2>
     <table class="f">
-      <tr><td style="width:23%">Club &amp; Society</td><td>${P(CLUB_FULL)}</td></tr>
+      <tr><td style="width:23%">Club &amp; Society</td><td>${typeof docClubCell === 'function' ? docClubCell(b) : P(CLUB_FULL)}</td></tr>
       <tr><td>Activity Name</td><td>${P(b.activityName)}</td></tr>
       <tr><td>Date &amp; Time</td><td>${P(b.dateTime)}</td></tr>
       <tr><td>Venue</td><td>${P(b.venue)}</td></tr>
@@ -4501,6 +4509,7 @@ function printProposal(d) {
       <tr><td class="tall">Expected Outcome</td><td class="pre">${P(b.outcome)}</td></tr>
       <tr><td>Target participants/ audience</td><td class="pre">${P(b.audience)}</td></tr>
       <tr><td>Estimate no. of person involved</td><td>${P(b.estimate)}</td></tr>
+      ${typeof docEsgPrint === 'function' ? docEsgPrint(b) : ''}
     </table>
     <table class="f">
       <tr><td colspan="4">Additional guests/visitors (external parties)<br><span class="i sm">Leave empty if you don't have any additional guests or visitors.</span></td></tr>
@@ -4549,7 +4558,7 @@ function printReport(d) {
     <h1 class="t">STUDENT ACTIVITY REPORT</h1>
     <h2 class="part">Part A: Overview</h2>
     <table class="f">
-      <tr><td style="width:23%">Club &amp; Society</td><td>${P(CLUB_FULL)}</td></tr>
+      <tr><td style="width:23%">Club &amp; Society</td><td>${typeof docClubCell === 'function' ? docClubCell(b) : P(CLUB_FULL)}</td></tr>
       <tr><td>Activity Name</td><td>${P(b.activityName)}</td></tr>
       <tr><td>Date &amp; Time</td><td>${P(b.dateTime)}</td></tr>
       <tr><td>Venue</td><td>${P(b.venue)}</td></tr>
@@ -17884,6 +17893,48 @@ HOOKS.seed.push((ctx) => {
   const data = { prepared: line(d.preparedBy, d.preparedAt), checked: line(d.checkedBy, d.checkedAt), approved: line(d.approvedBy, d.approvedAt), updatedAt: d.approvedAt };
   ESIG_KEYS.forEach(k => { if (!data[k]) delete data[k]; });
   ctx.put('docSigs', 'doc-m1', data);
+});
+
+/* =====================================================================
+   PROPOSAL: ESG, AND CLUBS WE WORK WITH (since 4.2)
+   - body.collab (proposal and report): other clubs and societies the activity is run with. Prints after the club's name in
+     "Club & Society" ("… in collaboration with …"); the report starts with the proposal's.
+   - body.esg = { env, soc, gov } (proposal): how the activity looks after the environment, people, and good governance.
+     Prints in Part A under its own heading. Suggestions add a common line with one tap.
+   Documents keep any body keys, so no rules change.
+   ===================================================================== */
+const DOC_ESG = [
+  { k: 'env', label: 'Environmental', hint: 'Less waste, energy and printing', tips: ['E-posters and digital forms instead of printing', 'No single-use plastic: participants bring their own bottles', 'Reuse props, banners and decorations from earlier events', 'Lights, sound and air-conditioning switched off when not in use', 'Recycling bins at the venue, sorted after the event'] },
+  { k: 'soc', label: 'Social', hint: 'People: inclusion, wellbeing, community', tips: ['Open to all students, whatever their programme or background', 'Venue and seating accessible to people with disabilities', 'Safety briefing, first aid and emergency contacts on the day', 'Members gain stage, teamwork and leadership experience', 'Collaboration with a community group or charity'] },
+  { k: 'gov', label: 'Governance', hint: 'Doing it properly: approval, money, accountability', tips: ['Approved by the Advisor and Student Affairs before it starts', 'Every payment receipted and recorded in the club accounts', 'Clear roles and a named person in charge for each task', 'Follows college rules on venues, guests and safety', 'A report with income and expenses after the event'] },
+];
+const docCollab = (b) => str((b || {}).collab).replace(/\s+/g, ' ').trim();
+// "ViTrox College Music & Performing Arts Club in collaboration with …" (print, escaped with P).
+const docClubCell = (b) => `${P(CLUB_FULL)}${docCollab(b) ? `<br><span class="i">in collaboration with</span> ${P(docCollab(b))}` : ''}`;
+function docCollabField(b, ed) {
+  return fIn('body.collab', 'In collaboration with', b.collab, { ro: !ed, max: 300, ph: 'Other clubs and societies, if any', help: 'Leave empty if the club runs it alone. Prints after the club’s name, e.g. “… in collaboration with the Dance Society”.' });
+}
+function docEsgCard(d, b, ed) {
+  const e = b.esg || {};
+  return secCard('ESG (Environmental, Social and Governance)', 'Secretary', ed, `<div class="form-grid" data-doc-esg>
+    <p class="small muted full" style="margin:0">How this activity looks after the environment, people and good governance. Prints in Part A.${ed ? ' Tap a suggestion to add it, then change the wording to fit.' : ''}</p>
+    ${DOC_ESG.map(x => `${fArea('body.esg.' + x.k, x.label, e[x.k], { ro: !ed, rows: 3, max: 1200, hint: x.hint })}
+      ${ed ? `<div class="full esg-tips" data-esg-tips="${x.k}">${x.tips.map(t => `<button type="button" class="chip esg-tip" data-act="doc-esg-add" data-k="${x.k}" data-text="${esc(t)}">+ ${esc(t)}</button>`).join('')}</div>` : ''}`).join('')}
+  </div>`);
+}
+function docEsgPrint(b) {
+  const e = b.esg || {};
+  return `<tr><td colspan="2" class="b">ESG (Environmental, Social and Governance)</td></tr>
+      ${DOC_ESG.map(x => `<tr><td class="esg">${x.label}</td><td class="pre esg">${P(e[x.k])}</td></tr>`).join('')}`;
+}
+Object.assign(ACTS, {
+  'doc-esg-add': (d) => {
+    if (!S.doc || S.view !== 'doc' || !DOC_ESG.some(x => x.k === d.k)) return;
+    const path = 'body.esg.' + d.k, cur = str(getPath(S.doc.draft, path));
+    if (cur.split('\n').some(l => l.replace(/^[-•]\s*/, '').trim() === d.text)) return toast('Already there');
+    setPath(S.doc.draft, path, ((cur.replace(/\s+$/, '') ? cur.replace(/\s+$/, '') + '\n' : '') + '- ' + d.text).slice(0, 1200));
+    markDirty(path); render();
+  },
 });
 
 /* =====================================================================
