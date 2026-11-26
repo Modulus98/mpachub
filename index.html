@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17151F">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MPAC Hub">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>MPAC Hub</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235B3FD9'/%3E%3Cpath d='M12 23V10l11-2v12' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='9.5' cy='23' r='2.6' fill='white'/%3E%3Ccircle cx='20.5' cy='20.5' r='2.6' fill='white'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1515,6 +1521,10 @@ a.btn.disabled{opacity:.45;pointer-events:none}
 .esg-tips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 6px}
 .esg-tip{cursor:pointer;border:1px dashed var(--line);background:transparent;font-size:12px;padding:4px 10px;max-width:100%;white-space:normal;text-align:left;line-height:1.35}
 .esg-tip:hover{border-style:solid;border-color:var(--accent);color:var(--accent)}
+/* ---------- phone app and notifications (y5-phoneapp.js) ---------- */
+.pa-sec{display:flex;flex-direction:column;gap:6px}
+.pa-sec + .pa-sec{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.pa-steps{margin:0 0 6px 18px;padding:0;font-size:14px;line-height:1.6}
 
 </style>
 </head>
@@ -1583,9 +1593,9 @@ const RENAMED_ROLES = { 'Public Relation Exco': 'Event Coordinator Exco', 'Publi
 const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts the event-day timetable (itinerary)
 // Shown on the sign-in screen and in the sidebar, so anyone can tell which build the website is serving.
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
-// 4.0 = members' pages) and
+// 4.0 = members' pages, 5.0 = phone app and notifications) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '4.2 · 25 Nov 2026';
+const HUB_VERSION = '5.0 · 26 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -20560,6 +20570,215 @@ HOOKS.seed.push((ctx) => {
     put('checkins', 'm_' + last.id, { kind: 'meeting', refId: last.id, title: str(last.title), date: str(last.date), open: false, rotate: true, code: 'DemoClosedCode1', prev: '', rotatedAt: t - 300 * D, openedAt: t - 300 * D, closedAt: t - 300 * D, createdAt: t - 300 * D, createdBy: sec.uid, createdByName: sec.name, updatedAt: t - 300 * D, lastEditedBy: sec.uid, lastEditedByName: sec.name });
     put('checkins/m_' + last.id + '/entries', 'm_clm-1', { memberId: 'clm-1', name: 'Lim Jun Hao', sid: 'VC250011', at: t - 300 * D, via: 'desk', by: sec.uid, byName: sec.name });
   }
+});
+
+/* =====================================================================
+   PHONE APP AND NOTIFICATIONS (module "pa", since 5.0)
+   INSTALL: /manifest.webmanifest + /sw.js (src/static) make the Hub installable: Android (Chrome: Install app) and iPhone
+     (Safari: Share → Add to Home Screen). It then opens full screen with its own icon.
+   NOTIFICATIONS: everything that lands in someone's in-app inbox (notifications/{id}) also goes to their phones.
+     · A phone signs up on the Account page (Turn on notifications): Firebase Cloud Messaging gives it a token, saved as
+       pushTokens/{sha1(token)} = { uid, token, platform, at, ua } (only its owner reads or writes it).
+     · Whenever the Hub writes notifications (noteOps, in a batch or one by one) it asks /api/push (Vercel function,
+       api/push.js) to send them, with the writer's Firebase ID token; the sender checks each one (exists, theirs, recent,
+       not sent before) and sends it to the recipients' phones.
+     · settings/push = { vapidKey, on } (Club settings, Advisors): the web push key from Firebase, and the switch.
+   iPhone: only after Add to Home Screen (iOS 16.4 or later). Demo mode: the switch is simulated, nothing is sent.
+   ===================================================================== */
+const PA_TOKEN_KEY = 'mpac-push';
+const PA = { reg: null, deferred: null, msgReady: false, busy: false };
+const paUa = () => navigator.userAgent || '';
+const paIos = () => /iPhone|iPad|iPod/.test(paUa()) || (/Macintosh/.test(paUa()) && navigator.maxTouchPoints > 1);
+const paAndroid = () => /Android/.test(paUa());
+const paPlatform = () => (paIos() ? 'ios' : paAndroid() ? 'android' : 'desktop');
+const paStandalone = () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (_) { return false; } };
+const paSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const paCfg = () => (S.data.pushCfg && typeof S.data.pushCfg === 'object' ? S.data.pushCfg : null);
+const paOn = () => !!(paCfg() && paCfg().on && /^[A-Za-z0-9_-]{80,100}$/.test(str(paCfg().vapidKey)));
+const paMine = () => { try { return JSON.parse(localStorage.getItem(PA_TOKEN_KEY) || 'null'); } catch (_) { return null; } };
+const paCanUse = () => !!S.me && (S.me.type === 'admin' || S.me.type === 'member');   // who has an inbox
+async function paHash(s) {
+  const b = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+/* ---------------- install: the service worker, and Android's install prompt ---------------- */
+async function paRegister() {
+  // The real Hub only: the demo (?demo) contacts nothing outside the page.
+  if (!('serviceWorker' in navigator) || !/^https:$/.test(location.protocol) || Backend.mode !== 'firebase') return null;
+  try {
+    const q = new URLSearchParams({ sdk: FIREBASE_SDK_VERSION });
+    if (IS_CONFIGURED) q.set('cfg', JSON.stringify({ apiKey: FB_CONFIG.apiKey, projectId: FB_CONFIG.projectId, messagingSenderId: FB_CONFIG.messagingSenderId, appId: FB_CONFIG.appId }));
+    PA.reg = await navigator.serviceWorker.register('/sw.js?' + q.toString(), { scope: '/' });
+  } catch (_) { PA.reg = null; }
+  return PA.reg;
+}
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); PA.deferred = e; if (typeof scheduleRender === 'function') scheduleRender(); });
+window.addEventListener('appinstalled', () => { PA.deferred = null; if (typeof toast === 'function') toast('MPAC Hub is installed. Open it from your home screen.'); });
+if (document.readyState === 'complete') paRegister(); else window.addEventListener('load', () => { paRegister(); });
+
+/* ---------------- data ---------------- */
+HOOKS.data.pushCfg = null;
+HOOKS.watch.push(({ wd, me }) => {
+  if (me.type !== 'admin' && me.type !== 'member') return;
+  wd('pushCfg', 'settings', 'push', { quiet: true });
+  if (Backend.mode === 'firebase' && paMine() && typeof Notification !== 'undefined' && Notification.permission === 'granted') paForeground();
+});
+// Opened from a notification (/?note=<id>): go to what it is about once the inbox has loaded.
+const PA_NOTE = PARAMS.get('note');
+let paNoteDone = false;
+HOOKS.banners.push(() => {
+  if (PA_NOTE && !paNoteDone && S.boot === 'app' && S.loaded.notifications) {
+    paNoteDone = true;
+    setTimeout(() => { try { history.replaceState(null, '', location.pathname + location.hash); } catch (_) {} if (ACTS['note-open']) ACTS['note-open']({ id: PA_NOTE }); }, 0);
+  }
+  return paBanner();
+});
+
+/* ---------------- notifications on this phone ---------------- */
+async function paMessaging() {
+  if (typeof firebase === 'undefined' || !firebase.apps || !firebase.apps.length) throw new Error('Firebase isn’t loaded.');
+  if (!firebase.messaging) await loadScript(`https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}/firebase-messaging-compat.js`);
+  return firebase.messaging();
+}
+// While the Hub is open, a notification shows as a toast (the inbox updates by itself).
+async function paForeground() {
+  if (PA.msgReady) return;
+  try { const m = await paMessaging(); m.onMessage((p) => { const n = (p && p.notification) || {}; toast(str(n.title) + (n.body ? ': ' + str(n.body).slice(0, 80) : '')); }); PA.msgReady = true; } catch (_) {}
+}
+// 'on' | 'off' | 'blocked' | 'install' (iPhone not from the Home Screen) | 'unsupported' | 'notset' (Advisor hasn't turned it on)
+function paStatus() {
+  if (Backend.mode === 'demo') return paMine() ? 'on' : 'off';
+  if (paIos() && !paStandalone()) return 'install';
+  if (!paSupported()) return 'unsupported';
+  if (!paOn()) return 'notset';
+  if (Notification.permission === 'denied') return 'blocked';
+  return paMine() && Notification.permission === 'granted' ? 'on' : 'off';
+}
+async function paEnable(btn) {
+  if (!paCanUse()) return;
+  if (S.viewAs) return toast(friendlyError({ code: 'preview' }), true);
+  await withBusy(btn, async () => {
+    try {
+      if (Backend.mode === 'demo') {   // simulated: nothing is sent in the demo
+        const token = 'demo-' + Math.random().toString(36).slice(2) + '-' + Date.now().toString(36) + '-phone-token';
+        const id = await paHash(token);
+        await Backend.setDoc('pushTokens', id, { uid: S.me.uid, token, platform: paPlatform(), at: now(), ua: paUa().slice(0, 200) });
+        localStorage.setItem(PA_TOKEN_KEY, JSON.stringify({ id, token, uid: S.me.uid })); render();
+        return toast('Notifications are on for this device (demo: nothing is sent)');
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { render(); return toast(perm === 'denied' ? 'Notifications are blocked for the Hub. Allow them in the phone’s settings.' : 'Notifications weren’t allowed.', true); }
+      const reg = PA.reg || await paRegister() || await navigator.serviceWorker.ready;
+      const m = await paMessaging();
+      const token = await m.getToken({ vapidKey: str(paCfg().vapidKey), serviceWorkerRegistration: reg });
+      if (!token) throw new Error('No token');
+      const id = await paHash(token);
+      await Backend.setDoc('pushTokens', id, { uid: S.me.uid, token, platform: paPlatform(), at: now(), ua: paUa().slice(0, 200) });
+      localStorage.setItem(PA_TOKEN_KEY, JSON.stringify({ id, token, uid: S.me.uid }));
+      paForeground(); render();
+      toast('Notifications are on for this device');
+    } catch (e) { toast(e && e.code ? friendlyError(e) : 'Couldn’t turn notifications on. Check your internet and try again.', true); }
+  });
+}
+async function paDisable(btn) {
+  const mine = paMine(); if (!mine) return;
+  if (S.viewAs) return toast(friendlyError({ code: 'preview' }), true);
+  await withBusy(btn, async () => {
+    try { await Backend.deleteDoc('pushTokens', mine.id); } catch (_) { /* already gone */ }
+    if (Backend.mode === 'firebase') { try { (await paMessaging()).deleteToken(); } catch (_) {} }
+    localStorage.removeItem(PA_TOKEN_KEY); render();
+    toast('Notifications are off for this device');
+  });
+}
+// Signing out: this phone stops getting the person's notifications.
+const paSignOut = ACTS.signout;
+if (typeof paSignOut === 'function') ACTS.signout = async function (...a) {
+  const mine = paMine();
+  if (mine && !S.viewAs) { try { await Backend.deleteDoc('pushTokens', mine.id); } catch (_) {} localStorage.removeItem(PA_TOKEN_KEY); }
+  return paSignOut.apply(this, a);
+};
+
+/* ---------------- sending: after the Hub writes notifications ---------------- */
+const paIds = (ops) => arr(ops).filter(o => o && o.op === 'set' && o.col === 'notifications' && o.id).map(o => o.id);
+async function paSend(body) {
+  try {
+    const tok = await Backend.idToken();
+    if (!tok) return false;
+    const r = await fetch('/api/push', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(body) });
+    return r.ok ? await r.json().catch(() => ({ ok: true })) : false;
+  } catch (_) { return false; }
+}
+const paAfter = (ids) => { if (ids.length && Backend.mode === 'firebase' && paOn()) for (let i = 0; i < ids.length; i += 50) paSend({ ids: ids.slice(i, i + 50) }); };
+(() => {
+  const batch = Backend.batch, setDoc = Backend.setDoc;
+  Backend.batch = async function (ops, ...rest) { const r = await batch.call(this, ops, ...rest); paAfter(paIds(ops)); return r; };
+  Backend.setDoc = async function (col, id, data, ...rest) { const r = await setDoc.call(this, col, id, data, ...rest); if (col === 'notifications') paAfter([id]); return r; };
+})();
+
+/* ---------------- Account: the app and notifications ---------------- */
+function paInstallHelp() {
+  if (paStandalone()) return `<p class="small" style="margin:0 0 10px">${ic('check', 13)} You’re using the installed app.</p>`;
+  if (paIos()) return `<ol class="pa-steps"><li>In <b>Safari</b>, tap <b>Share</b> ${ic('upload', 13)} at the bottom.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>MPAC Hub</b> from the new icon, come back here and turn on notifications.</li></ol>`;
+  if (PA.deferred) return `<p class="small" style="margin:0 0 10px">Install the Hub on this ${paAndroid() ? 'phone' : 'computer'}: it opens like an app, with its own icon.</p><button class="btn btn-primary btn-sm" data-act="pa-install">${ic('clq-dl', 14)} Install the app</button>`;
+  if (paAndroid()) return `<ol class="pa-steps"><li>In <b>Chrome</b>, tap the menu <b>⋮</b>.</li><li>Tap <b>Install app</b> (or <b>Add to Home screen</b>).</li><li>Open <b>MPAC Hub</b> from the new icon.</li></ol>`;
+  return `<p class="small muted" style="margin:0 0 10px">On a phone: open the Hub in Chrome (Android) or Safari (iPhone) and add it to the home screen. On a computer, Chrome and Edge show an install button in the address bar.</p>`;
+}
+function paAccountCard() {
+  if (!S.me || isCrew() || isFormer()) return '';
+  const st = paStatus(), can = paCanUse();
+  const notif = !can ? '<p class="small muted" style="margin:0">Phone notifications are for the committee and the Advisors.</p>'
+    : st === 'on' ? `<p class="small" style="margin:0 0 10px"><span class="chip chip-approved plain" style="margin-left:0">${ic('check', 11)} On for this device</span> Everything in your Hub inbox also comes to this ${paAndroid() || paIos() ? 'phone' : 'device'}.</p><div class="row row-wrap"><button class="btn btn-ghost btn-sm" data-act="pa-off">Turn off on this device</button>${Backend.mode === 'firebase' ? '<button class="btn btn-subtle btn-sm" data-act="pa-test">Send me a test</button>' : ''}</div>`
+    : st === 'off' ? `<p class="small" style="margin:0 0 10px">Get a notification on this ${paAndroid() || paIos() ? 'phone' : 'device'} for everything in your Hub inbox: approvals, returns, decisions and more.</p><button class="btn btn-primary btn-sm" data-act="pa-on">${ic('bell', 14)} Turn on notifications</button>`
+    : st === 'install' ? '<p class="small" style="margin:0">On an iPhone, notifications work only in the installed app: add the Hub to your Home Screen first (above), then open it from there.</p>'
+    : st === 'blocked' ? '<p class="small" style="margin:0">Notifications are blocked for the Hub on this device. Allow them in the phone’s settings (Settings → Notifications, or the site’s settings in the browser), then come back.</p>'
+    : st === 'notset' ? `<p class="small muted" style="margin:0">Phone notifications aren’t turned on for the club yet.${isAdmin() ? ' Turn them on in Club settings → Phone notifications.' : ' An Advisor turns them on.'}</p>`
+    : '<p class="small muted" style="margin:0">This browser can’t receive notifications. Use Chrome on Android, or the installed app on an iPhone.</p>';
+  return `<div class="card" data-pa-card><div class="card-head"><div><h3>Phone app and notifications</h3><div class="sub">Install the Hub like an app, and get its notifications</div></div></div>
+    <div class="card-body"><div class="pa-sec"><b>The app</b>${paInstallHelp()}</div><div class="pa-sec" data-pa-status="${st}"><b>Notifications</b>${notif}</div></div></div>`;
+}
+HOOKS.accountCards.push(paAccountCard);
+// A nudge on phones that haven't installed the Hub (once dismissed, gone on this device).
+function paBanner() {
+  if (!S.me || !paCanUse() || S.viewAs || paStandalone() || !(paIos() || paAndroid()) || S.view === 'account') return '';
+  try { if (localStorage.getItem('mpac-pa-nudge') === 'no') return ''; } catch (_) {}
+  return `<div class="notice info" style="margin-bottom:16px" data-pa-nudge>${ic('bell', 17)}<div style="flex:1"><b>Install the MPAC Hub app</b> on this phone to get its notifications. <button class="link-btn" data-act="nav" data-view="account">How</button></div><button class="btn btn-icon btn-sm" data-act="pa-nudge-off" aria-label="Don’t show again">${ic('x', 15)}</button></div>`;
+}
+Object.assign(ACTS, {
+  'pa-on': (d, el) => paEnable(el),
+  'pa-off': (d, el) => paDisable(el),
+  async 'pa-test'(d, el) {
+    await withBusy(el, async () => { const r = await paSend({ test: true }); toast(r && r.ok ? (r.sent ? 'Test sent: it should arrive in a few seconds' : 'Sent, but no phone of yours is signed up') : 'The sender didn’t answer. An Advisor should check the Vercel setup (README: Phone app).', !(r && r.ok)); });
+  },
+  async 'pa-install'() { if (!PA.deferred) return; PA.deferred.prompt(); try { await PA.deferred.userChoice; } catch (_) {} PA.deferred = null; render(); },
+  'pa-nudge-off': () => { try { localStorage.setItem('mpac-pa-nudge', 'no'); } catch (_) {} render(); },
+});
+
+/* ---------------- Club settings (Advisors): the web push key and the switch ---------------- */
+function paSettingsCard() {
+  if (!isAdmin()) return '';
+  const c = paCfg() || {};
+  return `<div class="card" data-pa-settings><div class="card-head"><div><h3>Phone notifications</h3><div class="sub">Everything in someone’s Hub inbox also goes to their phone, once they turn it on (Account page)</div></div><span class="chip ${paOn() ? 'chip-approved' : 'chip-draft'} plain">${paOn() ? 'On' : 'Off'}</span></div>
+    <form class="card-body" data-form="pa-settings" novalidate><div class="form-grid">
+      <div class="field full"><label for="pa-vapid">Web push key</label><input class="input mono" id="pa-vapid" name="vapidKey" maxlength="100" value="${esc(str(c.vapidKey))}" placeholder="Firebase → Project settings → Cloud Messaging → Web Push certificates → Key pair" autocomplete="off"><span class="help">The public key pair from Firebase (about 88 letters). Not a secret.</span></div>
+      <label class="check full"><input type="checkbox" name="on" ${c.on ? 'checked' : ''}> <span>Send phone notifications</span></label>
+      <p class="small muted full" style="margin:0">Also needed once, outside the Hub: the Firebase service account key in Vercel (FIREBASE_SERVICE_ACCOUNT), and deploying from GitHub. See the README, “Phone app and notifications”.</p>
+      <div class="form-error full" data-err hidden></div>
+      <div class="full row row-wrap"><button class="btn btn-primary btn-sm" type="submit">Save</button></div>
+    </div></form></div>`;
+}
+HOOKS.settingsCards.push(paSettingsCard);
+Object.assign(FORMS, {
+  async 'pa-settings'(form, fd, btn) {
+    if (!isAdmin()) return formErr(form, 'Only an Advisor can change this.');
+    const vapidKey = val(fd, 'vapidKey').replace(/\s+/g, ''), on = !!fd.get('on');
+    if (vapidKey && !/^[A-Za-z0-9_-]{80,100}$/.test(vapidKey)) return formErr(form, 'That doesn’t look like a web push key: copy the whole Key pair from Firebase (about 88 letters and numbers).');
+    if (on && !vapidKey) return formErr(form, 'Paste the web push key first.');
+    await withBusy(btn, async () => {
+      try { await Backend.setDoc('settings', 'push', { vapidKey, on, updatedAt: now(), updatedBy: S.me.uid, updatedByName: str(S.me.name).slice(0, 120) }); toast(on ? 'Phone notifications are on' : 'Saved'); }
+      catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
 });
 
 /* Start the app last, after every module has registered its actions. */
