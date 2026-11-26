@@ -1536,6 +1536,10 @@ a.btn.disabled{opacity:.45;pointer-events:none}
 .pa-guide li{display:flex;gap:12px;align-items:flex-start;line-height:1.5}
 .pa-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
 .pa-ic{display:inline-flex;vertical-align:-4px;color:var(--accent)}
+.pa-prefs{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
+[data-pa-result] .good{color:var(--ok, #15803d);font-weight:600}[data-pa-result] .bad{color:var(--bad, #b91c1c);font-weight:600}
+/* ---------- poster: Edit in Canva (since 5.3) ---------- */
+.pst-canva-dl{display:flex;flex-wrap:wrap;gap:8px}
 
 </style>
 </head>
@@ -1606,7 +1610,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '5.1 · 26 Nov 2026';
+const HUB_VERSION = '5.4 · 26 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -2035,7 +2039,8 @@ const Backend = (() => {
   const real = (IS_CONFIGURED && !PARAMS.has('demo')) ? FirebaseBackend : DemoBackend;
   // A view-only former committee member may still write their handover notes (x-formeredit.js; the rules check the rest).
   // A club member (y-memberportal.js) writes only their own "I'm going" (the rules check it is theirs).
-  const rsvpOnly = (k, a) => ['setDoc', 'deleteDoc'].includes(k) && /^memberPosts\/[^/]+\/rsvps$/.test(String(a[0]));
+  const rsvpOnly = (k, a) => (['setDoc', 'deleteDoc'].includes(k) && /^memberPosts\/[^/]+\/rsvps$/.test(String(a[0])))
+    || (['setDoc', 'updateDoc', 'deleteDoc'].includes(k) && (a[0] === 'pushDevices' || a[0] === 'pushTokens'));   // and their own phone (y5-phoneapp.js, since 5.2)
   const handoverOnly = (k, a) => (['setDoc', 'updateDoc', 'deleteDoc'].includes(k) && a[0] === 'handovers')
     || (k === 'batch' && Array.isArray(a[0]) && a[0].length > 0 && a[0].every(o => o && o.col === 'handovers'));
   const guard = (fn, k) => function (...a) {
@@ -3542,7 +3547,7 @@ function renderAccount() {
       ${Backend.mode === 'firebase' ? `<div><b>Password</b><p class="small muted" style="margin:3px 0 10px">We’ll email you a link to set a new password.</p><button class="btn btn-ghost btn-sm" data-act="reset-own">${ic('mail', 14)} Send reset link</button></div>` : `<p class="small muted">Password tools are available once the Hub is connected to Firebase.</p>`}
       ${hookHtml(HOOKS.securityItems)}
       ${S.viewAs ? '' : `<div><b>Sign out</b><p class="small muted" style="margin:3px 0 10px">Sign out of MPAC Hub on this device.</p><button class="btn btn-ghost btn-sm" data-act="signout">${ic('logout', 14)} ${Backend.mode === 'demo' ? 'Switch person' : 'Sign out'}</button></div>`}
-    </div></div></div>${HOOKS.accountCards.length && !isFormer() ? `<div class="stack" style="margin-top:16px">${hookHtml(HOOKS.accountCards)}</div>` : ''}`;
+    </div></div></div>${HOOKS.accountCards.length && !isFormer() ? `<div class="stack" style="margin-top:16px">${hookHtml(HOOKS.accountCards)}</div>` : isFormer() && typeof paAccountCard === 'function' && paAccountCard() ? `<div class="stack" style="margin-top:16px">${paAccountCard()}</div>` : ''}`;
 }
 
 /* ---------------- wiring ---------------- */
@@ -4186,7 +4191,7 @@ function renderDocPage() {
   <div class="page-head" style="margin-bottom:14px"><div>
     <div class="row row-wrap" style="gap:8px;margin-bottom:6px"><span class="kind-tag">${esc(T.label)}</span>${docChip(d)}${d.type === 'notice' && d.status === 'issued' && isShortNotice(d) ? '<span class="chip chip-rejected plain">Short notice</span>' : ''}</div>
     <h1>${esc(docTitleFrom(d.type, secSrc(d, 'body')))}</h1>
-    <p>${link ? `For the ${T.link} <button class="link-btn" data-act="${T.link === 'meeting' ? 'open-meeting' : 'open-activity'}" data-id="${esc(link.id)}">${esc(link.title)}</button>${(link.date || link.proposedDate) ? ' on ' + esc(fmtDate(link.date || link.proposedDate, { long: true })) : ''}` : 'Not linked to a ' + T.link}${d.createdByName ? ` · started by ${esc(d.createdByName)}` : ''}</p>
+    <p>${link ? `For the ${T.link} <button class="link-btn" data-act="${T.link === 'meeting' ? 'open-meeting' : 'open-activity'}" data-id="${esc(link.id)}">${esc(link.title)}</button>${(link.date || link.proposedDate) ? ' on ' + esc(fmtDate(link.date || link.proposedDate, { long: true })) : ''}` : 'Not linked to ' + (T.link === 'activity' ? 'an activity' : 'a meeting')}${typeof dlCan === 'function' && dlCan(d) ? ` <button class="link-btn small" data-act="doc-link" data-id="${esc(d.id)}" data-doc-relink>${ic('link', 12)} ${link ? 'Change' : 'Link to ' + (T.link === 'activity' ? 'an activity' : 'a meeting')}</button>` : ''}${d.createdByName ? ` · started by ${esc(d.createdByName)}` : ''}</p>
   </div><div class="page-actions">${acts.join('')}</div></div>
   <div class="stepper">${steps.map((s, i) => `<div class="step ${s.done ? 'done' : ''} ${s.parallel ? 'par' : ''}"><span class="dot">${s.done ? ic('check', 12) : i + 1}</span><div><b>${esc(s.label)}</b><div class="small muted">${s.done ? esc(s.done.who || '') + (s.done.role && s.done.role !== 'President' ? ' (' + esc(s.done.role) + ')' : '') + ' · ' + esc(fmtStamp(s.done.when)) : 'Not yet'}</div></div></div>`).join('')}</div>
   ${d.status === 'returned' ? `<div class="review-note rejected" style="margin:0 0 14px">${ic('undo', 14)} <b style="display:inline">Returned by ${esc(d.returnedByName || '')}${d.returnedByRole ? ' (' + esc(d.returnedByRole) + ')' : ''} · ${esc(fmtStamp(d.returnedAt))}</b><div style="margin-top:4px">${esc(d.returnNote || '')}</div></div>` : ''}
@@ -6185,7 +6190,7 @@ function openNewDocModal(presetType) {
   const T = DOC_TYPES[type];
   const all = T.link === 'meeting'
     ? S.data.meetings.filter(m => m.status !== 'cancelled').slice().sort((a, b) => byDateTime(b, a))
-    : S.data.activities.filter(a => planStage(a)).slice().sort((a, b) => actDate(b).localeCompare(actDate(a)));
+    : S.data.activities.filter(a => a.legacy || ['approved', 'director', 'planning', 'held', 'closed'].includes(a.stage)).slice().sort((a, b) => actDate(b).localeCompare(actDate(a)));   // every approved activity (5.4)
   // Only those still without this document: none in the Hub, and (past records) no link to one either.
   const has = (x) => docsFor(x.id, type).length > 0 || (x.legacy && /^https:\/\//i.test(str((x.links || {})[type])));
   const items = all.filter(x => !has(x)), left = all.length - items.length;
@@ -11957,9 +11962,11 @@ const PST_SIZES = {
   a4: { w: 1240, h: 1754, label: 'A4 portrait' },
   square: { w: 1080, h: 1080, label: 'Square' },
   story: { w: 1080, h: 1920, label: 'Story' },
+  post: { w: 1080, h: 1350, label: 'Instagram post' },   // 4:5, since 5.3
 };
-const PST_TEMPLATES = { gradient: 'Gradient bold', phototop: 'Photo top', minimal: 'Minimal light', retro: 'Retro stripes' };
+const PST_TEMPLATES = { gradient: 'Gradient bold', phototop: 'Photo top', minimal: 'Minimal light', retro: 'Retro stripes', spotlight: 'Stage spotlight' };
 const PST_THEMES = {
+  mpac: { label: 'MPAC Hub', main: '#7A2BD3', accent: '#FF6FB5' },   // the app's purple and pink (since 5.3)
   purple: { label: 'Club purple', main: '#5B3FD9', accent: '#FFB547' },
   sunset: { label: 'Sunset', main: '#D9483B', accent: '#FFD166' },
   ocean: { label: 'Ocean', main: '#0E7490', accent: '#7EE0D2' },
@@ -12205,14 +12212,27 @@ function pstFlow(blocks, area, o = {}) {
   else if (o.align === 'center') y += extra / 2;
   blocks.forEach((b, i) => { b.draw(area.x, y, area.w, hs[i]); y += hs[i] + (b.gap || 0) + between; });
 }
+// The club's mark: two beamed notes, like the Hub's icon, s tall, top-left at x, y.
+function pstNote(ctx, x, y, s, color) {
+  const st = s * 0.12, r = s * 0.19, x0 = x + r * 1.1, x1 = x + s * 0.92 - st;
+  ctx.save(); ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(x0, y + s * 0.1); ctx.lineTo(x1 + st, y); ctx.lineTo(x1 + st, y + s * 0.17); ctx.lineTo(x0, y + s * 0.27); ctx.closePath(); ctx.fill();
+  ctx.fillRect(x0, y + s * 0.1, st, s * 0.72); ctx.fillRect(x1, y, st, s * 0.66);
+  ctx.beginPath(); ctx.ellipse(x0 - r * 0.62 + st * 0.5, y + s * 0.84, r, r * 0.76, -0.4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x1 - r * 0.62 + st * 0.5, y + s * 0.76, r, r * 0.76, -0.4, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
 function pstClub(P, x, y, w, o) {
   const { ctx, u } = P, s = o.size || 2.4 * u;
   ctx.font = pstFI(700)(s);
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(s * 0.12)}px`;
-  const tw = ctx.measureText(PST_CLUB).width;
-  let tx = o.align === 'center' ? x + w / 2 : x;
-  if (o.pill) { const pw = tw + 2.6 * s, ph = s * 2.1, px = o.align === 'center' ? x + (w - pw) / 2 : x; ctx.fillStyle = o.pill; pstRR(ctx, px, y, pw, ph, ph / 2); ctx.fill(); tx = o.align === 'center' ? x + w / 2 : x + 1.3 * s; y += (ph - s) / 2; }
-  ctx.fillStyle = o.color; ctx.textAlign = o.align === 'center' ? 'center' : 'left'; ctx.textBaseline = 'alphabetic';
+  // Since 5.3 the club's mark (the Hub's music note) comes before its name.
+  const tw = ctx.measureText(PST_CLUB).width, mk = s * 1.2, gap = s * 0.55, total = mk + gap + tw;
+  let bx = o.align === 'center' ? x + (w - total) / 2 : x;
+  if (o.pill) { const pw = total + 2.6 * s, ph = s * 2.1, px = o.align === 'center' ? x + (w - pw) / 2 : x; ctx.fillStyle = o.pill; pstRR(ctx, px, y, pw, ph, ph / 2); ctx.fill(); bx = px + 1.3 * s; y += (ph - s) / 2; }
+  pstNote(ctx, bx, y - s * 0.14, mk, o.color);
+  const tx = bx + mk + gap;
+  ctx.fillStyle = o.color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillText(PST_CLUB, tx, y + s * 0.82);
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
 }
@@ -12265,6 +12285,28 @@ function pstArt(P, x, y, w, h) {
 
 /* ---------------- templates ---------------- */
 const PST_DRAW = {
+  spotlight(P) {   // since 5.3: a dark stage, two spotlights meeting in the middle, everything centred
+    const { ctx, W, H, u, m, C, f } = P;
+    ctx.fillStyle = pstMix(C.dark, '#000000', 0.6); ctx.fillRect(0, 0, W, H);
+    [[W * 0.16, C.accent], [W * 0.84, pstMix(C.main, '#FFFFFF', 0.4)]].forEach(([x0, col]) => {
+      const g = ctx.createLinearGradient(x0, 0, W / 2, H * 0.8); g.addColorStop(0, pstA(col, 0.5)); g.addColorStop(1, pstA(col, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0 - 2.5 * u, 0); ctx.lineTo(x0 + 2.5 * u, 0); ctx.lineTo(W * 0.82, H * 0.82); ctx.lineTo(W * 0.18, H * 0.82); ctx.closePath(); ctx.fill();
+    });
+    const rg = ctx.createRadialGradient(W / 2, H * 0.84, 0, W / 2, H * 0.84, W * 0.6); rg.addColorStop(0, pstA(C.accent, 0.3)); rg.addColorStop(1, pstA(C.accent, 0));
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    const ink = '#FFFFFF', soft = pstA('#FFFFFF', 0.82);
+    pstClub(P, m, m, W - 2 * m, { color: soft, align: 'center' });
+    const top = m + 7 * u, bottom = H - m - pstFooterH(P) - 4 * u, A = bottom - top;
+    pstFlow([
+      pstTextB(P, f.headline, { font: pstFD(800), max: (P.story ? 15 : P.square ? 11 : 14) * u, min: 5 * u, lh: 0.98, lines: 4, maxH: A * 0.38 }, { color: ink, align: 'center', shadow: C.main, sd: 0.6 * u }, 2.6 * u),
+      pstTextB(P, f.tagline, { font: pstFI(600), max: 4.4 * u, min: 2.6 * u, lh: 1.2, lines: 2, maxH: A * 0.13 }, { color: pstLum(C.accent) > 0.2 ? C.accent : soft, align: 'center' }, 4 * u),
+      P.photo ? pstPhotoB(P, { base: A * 0.2, growMax: A * (P.square ? 0.34 : 0.44), r: 3 * u, border: { color: pstA(C.accent, 0.9), w: 0.7 * u } }, 4 * u)
+        : pstEqB(P, { base: 5 * u, growMax: 14 * u, color: pstA(C.accent, 0.9) }, 4 * u),
+      pstInfoB(P, { color: ink, color2: soft, align: 'center', size: 3.8, size2: 3.3, maxH: A * 0.18 }, 3.2 * u),
+      pstTextB(P, f.body, { font: pstFI(400), max: 3.2 * u, min: 2.2 * u, lh: 1.35, lines: 5, maxH: A * 0.18 }, { color: soft, align: 'center' }, 0),
+    ], { x: m, y: top, w: W - 2 * m, h: A }, { align: 'spread', maxGap: 5 * u });
+    pstFooter(P, { pillBg: C.accent, pillInk: pstOn(C.accent), link: soft, align: 'center', qrBorder: '#FFFFFF' });
+  },
   gradient(P) {
     const { ctx, W, H, u, m, C, f } = P;
     const g = ctx.createLinearGradient(0, 0, W * 0.6, H); g.addColorStop(0, pstMix(C.main, '#FFFFFF', 0.1)); g.addColorStop(0.55, C.main); g.addColorStop(1, C.dark);
@@ -12558,7 +12600,8 @@ function renderPosterMaker() {
     <div class="pst-left"><div class="card pst-preview">
       <div class="pst-stage" data-pst-stage></div>
       <div class="pst-actions">
-        <button class="btn btn-primary" data-act="pst-download">${ic('download', 16)} Download PNG</button>
+        <button class="btn btn-primary" data-act="pst-download">${ic('clq-dl', 16)} Download PNG</button>
+        <button class="btn btn-ghost" data-act="pst-canva" data-pst-canva>${ic('external', 16)} Edit in Canva</button>
         ${driveBtn ? `<button class="btn btn-ghost" data-act="pst-drive">${ic('upload', 16)} Save to Drive</button>` : ''}
         ${can ? `<button class="btn ${PST.dirty ? 'btn-primary' : 'btn-ghost'}" data-act="pst-save" data-pstsave>${ic('check', 16)} ${PST.dirty ? 'Save design' : saved ? 'Design saved' : 'Save design'}</button>` : ''}
       </div>
@@ -12702,6 +12745,63 @@ HOOKS.seed.push((ctx) => {
   if (!om || !pub) return;
   ctx.put('posters', 'act-openmic', { size: 'a4', template: 'gradient', theme: 'purple', fields: { ...pstEmptyFields(), tagline: 'Your stage. Your song. Every month.' }, qr: true,
     updatedAt: ctx.t - 1 * ctx.D, lastEditedBy: pub.uid, lastEditedByName: pub.name });
+});
+
+/* =====================================================================
+   EDIT IN CANVA (since 5.3) — no Canva account link or API: the poster, its background without words, its QR code and its
+   words, ready to finish in Canva (free or Pro) at the same size.
+   ===================================================================== */
+async function pstCanvaBlob(kind) {
+  const a = actById(PST.actId); if (!a || !PST.design) throw new Error('Open the poster maker first.');
+  const d = PST.design, f = pstFields(a, d), sz = PST_SIZES[d.size];
+  await pstFonts();
+  if (kind === 'qr') {
+    await pstQrLib();
+    const q = pstQrCanvas(f.link); if (!q) throw new Error('There is no QR code: add the registration link first.');
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, 1024, 1024); x.imageSmoothingEnabled = false; x.drawImage(q, 64, 64, 896, 896);
+    return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('Couldn’t make the picture.'))), 'image/png'));
+  }
+  if (kind === 'poster') return pstExport(a);
+  // the background: the same design with no words and no QR code, to add your own text in Canva
+  const c = document.createElement('canvas'); c.width = sz.w; c.height = sz.h;
+  pstPaint(c.getContext('2d'), sz.w, sz.h, { ...d, qr: false }, { ...pstEmptyFields(), when: '', venue: '' }, { photo: PST.photo && PST.photo.actId === a.id ? PST.photo.img : null, qr: null });
+  return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('Couldn’t make the picture.'))), 'image/png'));
+}
+function pstCanvaText(a) {
+  const f = pstFields(a, PST.design);
+  return [f.headline, f.tagline, f.when, f.venue, f.body, f.cta, pstShortLink(f.link)].map(x => str(x).trim()).filter(Boolean).join('\n');
+}
+function pstCanvaModal() {
+  const a = actById(PST.actId); if (!a || !PST.design) return;
+  const sz = PST_SIZES[PST.design.size], f = pstFields(a, PST.design);
+  openModal(`${modalHead('Edit in Canva')}<div class="modal-body" data-pst-canva-modal>
+    <p style="margin:0 0 12px;color:var(--ink-2)">Finish the poster in Canva, free or Pro. Canva can’t change the words inside a picture, so either change them here first, or use the background and type them in Canva.</p>
+    <div class="pst-canva-dl">
+      <button class="btn btn-primary btn-sm" data-act="pst-canva-dl" data-k="poster">${ic('clq-dl', 14)} The poster</button>
+      <button class="btn btn-ghost btn-sm" data-act="pst-canva-dl" data-k="bg">${ic('clq-dl', 14)} Background only (no words)</button>
+      ${PST.design.qr && f.link ? `<button class="btn btn-ghost btn-sm" data-act="pst-canva-dl" data-k="qr">${ic('clq-dl', 14)} The QR code</button>` : ''}
+      <button class="btn btn-subtle btn-sm" data-act="pst-canva-copy">${ic('copy', 14)} Copy the words</button>
+    </div>
+    <ol class="pa-guide" style="margin-top:16px">
+      <li><span class="pa-n">1</span><div>In Canva, <b>Create a design</b> → <b>Custom size</b> → <b>${sz.w} × ${sz.h} px</b> → <b>Create new design</b>.</div></li>
+      <li><span class="pa-n">2</span><div><b>Uploads</b> → upload what you downloaded, then drag it onto the page so it fills it.</div></li>
+      <li><span class="pa-n">3</span><div>Add text (paste the words), stickers or photos on top, then <b>Share → Download</b> as PNG or PDF.</div></li>
+    </ol>
+  </div><div class="modal-foot"><a class="btn btn-primary" href="https://www.canva.com/" target="_blank" rel="noopener noreferrer">${ic('external', 15)} Open Canva</a></div>`);
+}
+Object.assign(ACTS, {
+  'pst-canva': () => pstCanvaModal(),
+  async 'pst-canva-dl'(d, el) {
+    const a = actById(PST.actId); if (!a) return;
+    const names = { poster: pstFileName(a), bg: pstFileName(a).replace(/\.png$/, '-background.png'), qr: `${slug(a.title || 'activity')}-qr-code.png` };
+    await withBusy(el, async () => { try { pstSaveBlob(await pstCanvaBlob(d.k), names[d.k] || names.poster); toast('Downloaded'); } catch (e) { toast(e.message || 'Couldn’t make the picture.', true); } });
+  },
+  async 'pst-canva-copy'() {
+    const a = actById(PST.actId); if (!a) return;
+    try { await navigator.clipboard.writeText(pstCanvaText(a)); toast('The words are copied: paste them in Canva'); }
+    catch (_) { toast('Couldn’t copy here. Select the words in the poster maker and copy them by hand.', true); }
+  },
 });
 
 /* =====================================================================
@@ -18442,7 +18542,8 @@ function dstBtn(a, type, c) {
   const prep = dstIsPrep() && !S.viewAs;
   if (c.st === 'ready') return `<a class="btn btn-ghost btn-sm" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${ic('external', 13)} Open</a>`;
   if (c.legacy) return prep ? `<button class="btn btn-subtle btn-sm" data-act="dst-links" data-id="${esc(a.id)}">${ic('link', 13)} Add link</button>` : '';
-  if (c.st === 'missing') return prep && canCreateDoc(type, a.id) ? `<button class="btn btn-primary btn-sm" data-act="create-doc" data-type="${type}" data-link="${esc(a.id)}">${ic('plus', 13)} Start</button>` : '';
+  if (c.st === 'missing') return (prep && canCreateDoc(type, a.id) ? `<button class="btn btn-primary btn-sm" data-act="create-doc" data-type="${type}" data-link="${esc(a.id)}">${ic('plus', 13)} Start</button>` : '')
+    + (typeof dlUnlinked === 'function' && dlUnlinked(type).some(dlCan) ? `<button class="btn btn-ghost btn-sm" data-act="dl-pick" data-type="${type}" data-to="${esc(a.id)}">${ic('link', 13)} Link one</button>` : '');
   if (c.d) return `<button class="btn ${c.st === 'save' && prep ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="open-doc" data-id="${esc(c.d.id)}">${c.st === 'save' && prep ? ic('upload', 13) + ' Save or link' : 'Open'}</button>`;
   return '';
 }
@@ -18531,6 +18632,111 @@ Object.assign(FORMS, {
     catch (e) { formErr(form, friendlyError(e)); }
   },
 });
+
+/* =====================================================================
+   LINKING DOCUMENTS TO THEIR ACTIVITY OR MEETING (since 5.4)
+   A document shows on its activity (or meeting) only when it is linked to it (documents.linkId). Until 5.4 the New document
+   dialog listed only activities being planned or after, so a proposal for an activity that was "Approved · needs a director"
+   had to be created "Not linked", and the committee never saw it on the activity. Now:
+   - New document lists every approved activity (and past records).
+   - A document's page says what it is for, with Link (or Change) for the Secretary while it can be edited, and for Advisors.
+   - An activity with no proposal (or report) yet offers "Link one" when there are documents of that type not linked anywhere.
+   - The Documents page lists the documents that aren't linked, with Link.
+   Rules: unchanged (the Secretary may change linkId while a document is a draft or returned; Advisors any time).
+   ===================================================================== */
+const DL_ACT_STAGES = ['approved', 'director', 'planning', 'held', 'closed'];
+const dlTargetsAll = (type) => (DOC_TYPES[type].link === 'meeting'
+  ? S.data.meetings.filter(m => m.status !== 'cancelled').slice().sort((a, b) => byDateTime(b, a))
+  : S.data.activities.filter(a => a.legacy || DL_ACT_STAGES.includes(a.stage)).slice().sort((a, b) => actDate(b).localeCompare(actDate(a))));
+// Activities or meetings this document could be linked to: none of the same type there yet (other than this one).
+const dlTargets = (d) => dlTargetsAll(d.type).filter(x => x.id === d.linkId || !docsFor(x.id, d.type).some(o => o.id !== d.id));
+const dlCan = (d) => !!d && !!S.me && !S.viewAs && (isAdmin() || (myRole() === 'Secretary' && ['draft', 'returned'].includes(d.status)));
+const dlUnlinked = (type) => S.data.documents.filter(d => !d.linkId && (!type || d.type === type));
+const dlKind = (d) => DOC_TYPES[d.type].link;   // 'activity' | 'meeting'
+const dlA = (w) => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
+// The likeliest match: the same date as the document, or a title that appears in it.
+function dlGuess(d, list) {
+  const b = d.body || {}, date = str(b.date), name = nameKey(str(b.activityName || d.title));
+  return list.find(x => date && (x.date === date || x.proposedDate === date))
+    || list.find(x => { const t = nameKey(x.title); return t.length > 2 && name && (name.includes(t) || t.includes(name)); }) || null;
+}
+const dlLabel = (x) => `${fmtDate(x.date || x.proposedDate || todayStr())} · ${x.title}${x.legacy ? ' (past record)' : ''}${x.stage && !x.legacy && ACT_STAGES[x.stage] ? ' · ' + ACT_STAGES[x.stage].label : ''}`;
+
+function dlModal(docId) {
+  const d = S.data.documents.find(x => x.id === docId); if (!d || !dlCan(d)) return;
+  const k = dlKind(d), list = dlTargets(d), guess = d.linkId ? null : dlGuess(d, list);
+  const sel = d.linkId || (guess ? guess.id : '');
+  openModal(`${modalHead(`Link to ${dlA(k)}`)}
+    <form data-form="doc-link" data-id="${esc(d.id)}" novalidate><div class="modal-body"><div class="form-grid">
+      <p class="full" style="margin:0;color:var(--ink-2)"><b>${esc(docTitleFrom(d.type, d.body || {}))}</b> shows on the ${k} it is linked to, for everyone on the committee.</p>
+      <div class="field full"><label for="dl-to">For which ${k}</label><select class="input" id="dl-to" name="to">
+        <option value="">Not linked</option>${list.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(dlLabel(x))}</option>`).join('')}</select>
+        <span class="help">${guess ? `Suggested: the same ${str((d.body || {}).date) && (guess.date === d.body.date || guess.proposedDate === d.body.date) ? 'date' : 'name'}. ` : ''}Only ${k === 'meeting' ? 'meetings' : 'approved activities'} without ${dlA(DOC_TYPES[d.type].label.toLowerCase())} yet are listed.</span></div>
+      <div class="form-error full" data-err hidden></div>
+    </div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></form>`);
+}
+async function dlSave(d, to) {
+  if (S.doc && S.doc.id === d.id && S.doc.dirty) throw new Error('Save your changes to the document first, then link it.');
+  await Backend.updateDoc('documents', d.id, { linkId: to || null, ...docStamp() });
+  if (S.doc && S.doc.id === d.id && S.doc.draft) S.doc.draft.linkId = to || null;
+}
+Object.assign(FORMS, {
+  async 'doc-link'(form, fd, btn) {
+    const d = S.data.documents.find(x => x.id === form.dataset.id);
+    if (!d || !dlCan(d)) return formErr(form, 'Only the Secretary (while it’s a draft or returned) or an Advisor can change this.');
+    const to = val(fd, 'to');
+    if (to && !dlTargets(d).some(x => x.id === to)) return formErr(form, `That ${dlKind(d)} already has ${dlA(DOC_TYPES[d.type].label.toLowerCase())}.`);
+    await withBusy(btn, async () => {
+      try { await dlSave(d, to); closeModal(); const x = dlTargetsAll(d.type).find(y => y.id === to); toast(x ? `Linked to ${x.title}` : 'Not linked any more'); }
+      catch (e) { formErr(form, e && e.message && !e.code ? e.message : friendlyError(e)); }
+    });
+  },
+  async 'dl-pick'(form, fd, btn) {   // from an activity or meeting: link one of the unlinked documents to it
+    const d = S.data.documents.find(x => x.id === val(fd, 'doc')), to = form.dataset.to;
+    if (!d) return formErr(form, 'Choose a document.');
+    if (!dlCan(d)) return formErr(form, 'Only the Secretary (while it’s a draft or returned) or an Advisor can link this one.');
+    await withBusy(btn, async () => {
+      try { await dlSave(d, to); closeModal(); toast('Linked: it shows on the ' + dlKind(d) + ' now'); }
+      catch (e) { formErr(form, e && e.message && !e.code ? e.message : friendlyError(e)); }
+    });
+  },
+});
+Object.assign(ACTS, {
+  'doc-link': (d) => dlModal(d.id),
+  'dl-pick': (d) => {
+    const type = d.type, x = dlTargetsAll(type).find(y => y.id === d.to); if (!x) return;
+    const list = dlUnlinked(type).filter(dlCan);
+    if (!list.length) return toast(`There’s no ${DOC_TYPES[type].label.toLowerCase()} without a link that you can link.`, true);
+    const guess = list.find(o => { const b = o.body || {}; return str(b.date) && (str(b.date) === x.date || str(b.date) === x.proposedDate); }) || list[0];
+    openModal(`${modalHead(`Link ${dlA(DOC_TYPES[type].label.toLowerCase())} to ${esc(x.title)}`)}
+      <form data-form="dl-pick" data-to="${esc(x.id)}" novalidate><div class="modal-body"><div class="form-grid">
+        <div class="field full"><label for="dl-doc">Which ${esc(DOC_TYPES[type].label.toLowerCase())}</label><select class="input" id="dl-doc" name="doc">${list.map(o => `<option value="${esc(o.id)}" ${o.id === guess.id ? 'selected' : ''}>${esc(docTitleFrom(o.type, o.body || {}))} · ${esc(docStatusLabel(o))}</option>`).join('')}</select>
+          <span class="help">${list.length === 1 ? 'The only one' : list.length + ' documents'} not linked to anything yet.</span></div>
+        <div class="form-error full" data-err hidden></div>
+      </div></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Link</button></div></form>`);
+  },
+});
+// The Documents page: documents that aren't linked, for those who can link them.
+function dlUnlinkedCard() {
+  if (!S.me || isCrew() || isFormer() || isClubMember()) return '';
+  const list = dlUnlinked().filter(d => DOC_TYPES[d.type] && dlTargetsAll(d.type).length).sort((a, b) => num(b.updatedAt) - num(a.updatedAt));
+  if (!list.length) return '';
+  const can = list.some(dlCan);
+  return `<div class="card" style="margin-bottom:16px" data-dl-unlinked><div class="card-head"><div><h3>${clmPlural(list.length, 'document isn’t', 'documents aren’t')} linked</h3>
+      <div class="sub">${can ? 'Link each one to its activity or meeting, so the committee sees it there.' : 'They don’t show on any activity or meeting until the Secretary links them.'}</div></div></div>
+    <div class="list">${list.slice(0, 8).map(d => `<div class="li" data-dl-doc="${esc(d.id)}"><div class="li-main"><div class="li-title" style="white-space:normal"><button class="link-btn" data-act="open-doc" data-id="${esc(d.id)}">${esc(DOC_TYPES[d.type].label)}: ${esc(docTitleFrom(d.type, d.body || {}))}</button></div>
+        <div class="li-sub">${esc(docStatusLabel(d))} · not linked to ${dlA(dlKind(d))}</div></div>
+      <div class="li-side">${dlCan(d) ? `<button class="btn btn-primary btn-sm" data-act="doc-link" data-id="${esc(d.id)}">${ic('link', 13)} Link</button>` : ''}</div></div>`).join('')}</div></div>`;
+}
+const _dlRenderDocuments = renderDocuments;
+renderDocuments = function () {
+  const html = _dlRenderDocuments.apply(this, arguments), card = dlUnlinkedCard();
+  if (!card) return html;
+  const j = html.indexOf('<div class="card', html.indexOf('page-head'));   // before the first card under the heading
+  return j > 0 ? html.slice(0, j) + card + html.slice(j) : html + card;
+};
 
 /* =====================================================================
    HANDOVER FROM THE RECORDS (module "hopicks")
@@ -20379,6 +20585,7 @@ function mpHome() {
   return `<div class="mp-hero" data-mp-hero><div><div class="mp-hello">Hi, ${esc(callName(me.name))}</div>
       <div class="mp-sub">Active member of ${esc(CLUB_FULL)}${esc(since)}</div></div>
       <button class="btn mp-hero-btn" data-act="nav" data-view="mcard">${ic('clq-qr', 16)} My QR</button></div>
+    ${typeof paMemberNudge === 'function' ? paMemberNudge() : ''}
     <div class="grid g-main" style="align-items:start"><div class="stack">
       <div class="card"><div class="card-head"><div><h3>Coming up</h3><div class="sub">Events and general meetings</div></div><button class="btn btn-subtle btn-sm" data-act="nav" data-view="mevents">All events</button></div>
         <div class="mp-list">${up.length ? up.slice(0, 3).map(p => mpPostCard(p)).join('') : emptyState('calendar', 'Nothing planned yet', 'Events the committee shares with members appear here.')}</div></div></div>
@@ -20495,6 +20702,7 @@ function mpShareForm(kind, refId) {
       <div class="field full"><label for="mp-body">${kind === 'event' ? 'About the event' : 'Note for members'}</label><textarea class="input" id="mp-body" name="body" rows="${kind === 'event' ? 4 : 2}" maxlength="2000">${esc(v.body)}</textarea></div>
       <div class="field full"><label for="mp-link">${needLink ? 'Link to the file' : 'Link (optional)'}${needLink ? '<span class="req">*</span>' : ''}</label><input class="input" id="mp-link" name="link" type="url" maxlength="500" value="${esc(v.link)}" placeholder="https://drive.google.com/…"><span class="help">${needLink ? 'The approved copy on Google Drive, shared so members can open it.' : 'A poster, a form or the notice on Google Drive.'}</span></div>
       ${kind === 'event' ? `<label class="check full"><input type="checkbox" name="rsvp" ${v.rsvp ? 'checked' : ''}> <span>Members can press <b>I’m going</b></span></label>` : ''}
+      <label class="check full" data-mp-notify><input type="checkbox" name="notify" ${old ? '' : 'checked'}> <span>Send a phone notification to club members${old ? ' (about this change)' : ''}</span></label>
       <div class="form-error full" data-err hidden></div>
     </div></div>
     <div class="modal-foot">${old ? `<div class="left"><button type="button" class="btn btn-danger" data-act="mp-unshare" data-kind="${kind}" data-ref="${esc(refId)}">Stop sharing</button></div>` : ''}<button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">${old ? 'Save' : 'Share with members'}</button></div></form>`);
@@ -20515,7 +20723,10 @@ Object.assign(FORMS, {
     const data = { kind, refId, title, date: date || '', time: /^\d{2}:\d{2}$/.test(time) ? time : '', endTime: /^\d{2}:\d{2}$/.test(endTime) ? endTime : '', venue, body, agenda: kind === 'notice' ? agenda : [], link, rsvp: kind === 'event' && !!fd.get('rsvp'),
       publishedAt: old ? num(old.publishedAt) : t, publishedBy: old ? str(old.publishedBy) : S.me.uid, publishedByName: old ? str(old.publishedByName) : str(S.me.name).slice(0, 120), updatedAt: t, lastEditedBy: S.me.uid, lastEditedByName: str(S.me.name).slice(0, 120) };
     await withBusy(btn, async () => {
-      try { await Backend.setDoc('memberPosts', kind + '_' + refId, data); closeModal(); toast(old ? 'Updated for members' : 'Shared with members'); }
+      try {
+        await Backend.setDoc('memberPosts', kind + '_' + refId, data); closeModal(); toast(old ? 'Updated for members' : 'Shared with members');
+        if (fd.get('notify') && typeof paNotifyMembers === 'function') paNotifyMembers(kind + '_' + refId);   // phones (since 5.2)
+      }
       catch (e) { formErr(form, friendlyError(e)); }
     });
   },
@@ -20589,7 +20800,9 @@ HOOKS.seed.push((ctx) => {
      (Safari: Share → Add to Home Screen). It then opens full screen with its own icon.
    NOTIFICATIONS: everything that lands in someone's in-app inbox (notifications/{id}) also goes to their phones.
      · A phone signs up on the Account page (Turn on notifications): Firebase Cloud Messaging gives it a token, saved as
-       pushTokens/{sha1(token)} = { uid, token, platform, at, ua } (only its owner reads or writes it).
+       pushDevices/{sha1(token)} = { uid, email, token, role, platform, prefs, at, ua } (only its owner reads or writes it;
+       since 5.2, the same layout as the lecturer's Student Hub: api/_lib.js, api/push.js, api/daily.js, data-only messages
+       that sw.js shows, per-phone switches).
      · Whenever the Hub writes notifications (noteOps, in a batch or one by one) it asks /api/push (Vercel function,
        api/push.js) to send them, with the writer's Firebase ID token; the sender checks each one (exists, theirs, recent,
        not sent before) and sends it to the recipients' phones.
@@ -20607,7 +20820,10 @@ const paSupported = () => 'serviceWorker' in navigator && 'PushManager' in windo
 const paCfg = () => (S.data.pushCfg && typeof S.data.pushCfg === 'object' ? S.data.pushCfg : null);
 const paOn = () => !!(paCfg() && paCfg().on && /^[A-Za-z0-9_-]{80,100}$/.test(str(paCfg().vapidKey)));
 const paMine = () => { try { return JSON.parse(localStorage.getItem(PA_TOKEN_KEY) || 'null'); } catch (_) { return null; } };
-const paCanUse = () => !!S.me && (S.me.type === 'admin' || S.me.type === 'member');   // who has an inbox
+const paCanUse = () => !!S.me && (S.me.type === 'admin' || S.me.type === 'member' || paClub());
+// A club member (members' pages), or a former committee member who is on the Club members list (since 5.2): phone
+// notifications when the club shares a new event, AGM notice, minutes or accounts.
+const paClub = () => !!S.me && (S.me.type === 'clubmember' || (S.me.type === 'former' && !!S.me.clubId));
 async function paHash(s) {
   const b = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -20615,11 +20831,11 @@ async function paHash(s) {
 
 /* ---------------- install: the service worker, and Android's install prompt ---------------- */
 async function paRegister() {
-  // The real Hub only: the demo (?demo) contacts nothing outside the page.
-  if (!('serviceWorker' in navigator) || !/^https:$/.test(location.protocol) || Backend.mode !== 'firebase') return null;
+  // On any https copy of the Hub (installing needs it); the Firebase part only on the real Hub, so the demo contacts nothing.
+  if (!('serviceWorker' in navigator) || !/^https:$/.test(location.protocol)) return null;
   try {
     const q = new URLSearchParams({ sdk: FIREBASE_SDK_VERSION });
-    if (IS_CONFIGURED) q.set('cfg', JSON.stringify({ apiKey: FB_CONFIG.apiKey, projectId: FB_CONFIG.projectId, messagingSenderId: FB_CONFIG.messagingSenderId, appId: FB_CONFIG.appId }));
+    if (IS_CONFIGURED && Backend.mode === 'firebase') q.set('cfg', JSON.stringify({ apiKey: FB_CONFIG.apiKey, projectId: FB_CONFIG.projectId, messagingSenderId: FB_CONFIG.messagingSenderId, appId: FB_CONFIG.appId }));
     PA.reg = await navigator.serviceWorker.register('/sw.js?' + q.toString(), { scope: '/' });
   } catch (_) { PA.reg = null; }
   return PA.reg;
@@ -20655,7 +20871,7 @@ async function paMessaging() {
 // While the Hub is open, a notification shows as a toast (the inbox updates by itself).
 async function paForeground() {
   if (PA.msgReady) return;
-  try { const m = await paMessaging(); m.onMessage((p) => { const n = (p && p.notification) || {}; toast(str(n.title) + (n.body ? ': ' + str(n.body).slice(0, 80) : '')); }); PA.msgReady = true; } catch (_) {}
+  try { const m = await paMessaging(); m.onMessage((p) => { const n = (p && (p.data || p.notification)) || {}; if (n.title) toast(str(n.title) + (n.body ? ': ' + str(n.body).slice(0, 80) : '')); }); PA.msgReady = true; } catch (_) {}
 }
 // 'on' | 'off' | 'blocked' | 'install' (iPhone not from the Home Screen) | 'unsupported' | 'notset' (Advisor hasn't turned it on)
 function paStatus() {
@@ -20674,8 +20890,8 @@ async function paEnable(btn) {
       if (Backend.mode === 'demo') {   // simulated: nothing is sent in the demo
         const token = 'demo-' + Math.random().toString(36).slice(2) + '-' + Date.now().toString(36) + '-phone-token';
         const id = await paHash(token);
-        await Backend.setDoc('pushTokens', id, { uid: S.me.uid, token, platform: paPlatform(), at: now(), ua: paUa().slice(0, 200) });
-        localStorage.setItem(PA_TOKEN_KEY, JSON.stringify({ id, token, uid: S.me.uid })); render();
+        await Backend.setDoc('pushDevices', id, paDeviceDoc(token));
+        localStorage.setItem(PA_TOKEN_KEY, JSON.stringify({ id, token, uid: S.me.uid, v: 2, prefs: paPrefsDefault() })); render();
         return toast('Notifications are on for this device (demo: nothing is sent)');
       }
       const perm = await Notification.requestPermission();
@@ -20685,8 +20901,8 @@ async function paEnable(btn) {
       const token = await m.getToken({ vapidKey: str(paCfg().vapidKey), serviceWorkerRegistration: reg });
       if (!token) throw new Error('No token');
       const id = await paHash(token);
-      await Backend.setDoc('pushTokens', id, { uid: S.me.uid, token, platform: paPlatform(), at: now(), ua: paUa().slice(0, 200) });
-      localStorage.setItem(PA_TOKEN_KEY, JSON.stringify({ id, token, uid: S.me.uid }));
+      await Backend.setDoc('pushDevices', id, paDeviceDoc(token));
+      localStorage.setItem(PA_TOKEN_KEY, JSON.stringify({ id, token, uid: S.me.uid, v: 2, prefs: paPrefsDefault() }));
       paForeground(); render();
       toast('Notifications are on for this device');
     } catch (e) { toast(e && e.code ? friendlyError(e) : 'Couldn’t turn notifications on. Check your internet and try again.', true); }
@@ -20696,7 +20912,7 @@ async function paDisable(btn) {
   const mine = paMine(); if (!mine) return;
   if (S.viewAs) return toast(friendlyError({ code: 'preview' }), true);
   await withBusy(btn, async () => {
-    try { await Backend.deleteDoc('pushTokens', mine.id); } catch (_) { /* already gone */ }
+    try { await Backend.deleteDoc(mine.v === 2 ? 'pushDevices' : 'pushTokens', mine.id); } catch (_) { /* already gone */ }
     if (Backend.mode === 'firebase') { try { (await paMessaging()).deleteToken(); } catch (_) {} }
     localStorage.removeItem(PA_TOKEN_KEY); render();
     toast('Notifications are off for this device');
@@ -20706,7 +20922,7 @@ async function paDisable(btn) {
 const paSignOut = ACTS.signout;
 if (typeof paSignOut === 'function') ACTS.signout = async function (...a) {
   const mine = paMine();
-  if (mine && !S.viewAs) { try { await Backend.deleteDoc('pushTokens', mine.id); } catch (_) {} localStorage.removeItem(PA_TOKEN_KEY); }
+  if (mine && !S.viewAs) { try { await Backend.deleteDoc(mine.v === 2 ? 'pushDevices' : 'pushTokens', mine.id); } catch (_) {} localStorage.removeItem(PA_TOKEN_KEY); }
   return paSignOut.apply(this, a);
 };
 
@@ -20720,7 +20936,7 @@ async function paSend(body) {
     return r.ok ? await r.json().catch(() => ({ ok: true })) : false;
   } catch (_) { return false; }
 }
-const paAfter = (ids) => { if (ids.length && Backend.mode === 'firebase' && paOn()) for (let i = 0; i < ids.length; i += 50) paSend({ ids: ids.slice(i, i + 50) }); };
+const paAfter = (ids) => { if (ids.length && Backend.mode === 'firebase' && paOn()) for (let i = 0; i < ids.length; i += 50) paSend({ type: 'inbox', ids: ids.slice(i, i + 50) }); };
 (() => {
   const batch = Backend.batch, setDoc = Backend.setDoc;
   Backend.batch = async function (ops, ...rest) { const r = await batch.call(this, ops, ...rest); paAfter(paIds(ops)); return r; };
@@ -20734,11 +20950,11 @@ function paInstallHelp() {
   return `<p class="small muted" style="margin:0 0 10px">On a phone: open the Hub in Chrome (Android) or Safari (iPhone) and press Install. On a computer, Chrome and Edge show an install button in the address bar.</p>`;
 }
 function paAccountCard() {
-  if (!S.me || isCrew() || isFormer()) return '';
-  const st = paStatus(), can = paCanUse();
-  const notif = !can ? '<p class="small muted" style="margin:0">Phone notifications are for the committee and the Advisors.</p>'
-    : st === 'on' ? `<p class="small" style="margin:0 0 10px"><span class="chip chip-approved plain" style="margin-left:0">${ic('check', 11)} On for this device</span> Everything in your Hub inbox also comes to this ${paAndroid() || paIos() ? 'phone' : 'device'}.</p><div class="row row-wrap"><button class="btn btn-ghost btn-sm" data-act="pa-off">Turn off on this device</button>${Backend.mode === 'firebase' ? '<button class="btn btn-subtle btn-sm" data-act="pa-test">Send me a test</button>' : ''}</div>`
-    : st === 'off' ? `<p class="small" style="margin:0 0 10px">Get a notification on this ${paAndroid() || paIos() ? 'phone' : 'device'} for everything in your Hub inbox: approvals, returns, decisions and more.</p><button class="btn btn-primary btn-sm" data-act="pa-on">${ic('bell', 14)} Turn on notifications</button>`
+  if (!S.me || isCrew() || (isFormer() && !paClub())) return '';
+  const st = paStatus(), can = paCanUse(), what = paClub() ? 'new events, AGM notices, minutes and accounts the club shares' : 'everything in your Hub inbox';
+  const notif = !can ? '<p class="small muted" style="margin:0">Phone notifications are for the committee, the Advisors and club members.</p>'
+    : st === 'on' ? `<p class="small" style="margin:0 0 10px"><span class="chip chip-approved plain" style="margin-left:0">${ic('check', 11)} On for this device</span> You’ll get ${what} on this ${paAndroid() || paIos() ? 'phone' : 'device'}.</p>${paPrefsHtml()}<div class="row row-wrap"><button class="btn btn-ghost btn-sm" data-act="pa-off">Turn off on this device</button>${Backend.mode === 'firebase' ? '<button class="btn btn-subtle btn-sm" data-act="pa-test">Send me a test</button>' : ''}</div>`
+    : st === 'off' ? `<p class="small" style="margin:0 0 10px">Get a notification on this ${paAndroid() || paIos() ? 'phone' : 'device'} for ${paClub() ? what : 'everything in your Hub inbox: approvals, returns, decisions and more'}.</p><button class="btn btn-primary btn-sm" data-act="pa-on">${ic('bell', 14)} Turn on notifications</button>`
     : st === 'install' ? '<p class="small" style="margin:0">On an iPhone, notifications work only in the installed app: add the Hub to your Home Screen first (above), then open it from there.</p>'
     : st === 'blocked' ? '<p class="small" style="margin:0">Notifications are blocked for the Hub on this device. Allow them in the phone’s settings (Settings → Notifications, or the site’s settings in the browser), then come back.</p>'
     : st === 'notset' ? `<p class="small muted" style="margin:0">Phone notifications aren’t turned on for the club yet.${isAdmin() ? ' Turn them on in Club settings → Phone notifications.' : ' An Advisor turns them on.'}</p>`
@@ -20765,6 +20981,30 @@ function paBanner() {
 // Shown until the Hub is installed: on Android and computers with Chrome or Edge the browser's own Install dialog
 // opens; on an iPhone (where no website can open it) a short guide shows the two taps.
 const paShowInstall = () => !paStandalone() && (!!PA.deferred || paIos() || paAndroid());
+// Opened inside WhatsApp, Instagram, Facebook, TikTok…: those browsers can't install apps ("This app cannot be installed").
+const paInApp = () => /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|TikTok|musical_ly|Snapchat|Twitter|; wv\)/i.test(paUa());
+// The app files beside index.html (5.0): without them no browser can install the Hub. Checked once on the real site.
+const PA_FILES = { checked: false, missing: [] };
+async function paCheckFiles(fetcher = fetch) {
+  const need = [['manifest.webmanifest', '/manifest.webmanifest'], ['sw.js', '/sw.js'], ['icons/icon-192.png', '/icons/icon-192.png'], ['icons/icon-512.png', '/icons/icon-512.png']];
+  const missing = [];
+  await Promise.all(need.map(async ([name, url]) => {
+    try { const r = await fetcher(url, { cache: 'no-store' }); if (!r.ok || (name.endsWith('.webmanifest') && !(await r.clone().json().catch(() => null)))) missing.push(name); }
+    catch (_) { missing.push(name); }
+  }));
+  PA_FILES.checked = true; PA_FILES.missing = missing.sort();
+  if (typeof scheduleRender === 'function') scheduleRender();
+  return PA_FILES.missing;
+}
+if (/^https:$/.test(location.protocol)) { if (document.readyState === 'complete') paCheckFiles(); else window.addEventListener('load', () => paCheckFiles()); }
+function paCantInstall() {
+  const files = PA_FILES.missing;
+  openModal(`${modalHead('This copy of the Hub can’t be installed yet')}<div class="modal-body" data-pa-broken>
+    <p style="margin:0 0 10px">The website is missing the app’s files, so no phone or browser can install it (they say “This app cannot be installed”).</p>
+    ${isAdmin() ? `<p class="small" style="margin:0 0 8px"><b>Missing:</b> <span class="mono">${files.map(esc).join(', ')}</span></p><p class="small" style="margin:0">Deploy all of version 5 from GitHub, not just <span class="mono">index.html</span>: <span class="mono">public/manifest.webmanifest</span>, <span class="mono">public/sw.js</span> and <span class="mono">public/icons/</span> must be on the site (README: Phone app and notifications).</p>`
+      : '<p class="small muted" style="margin:0">Let an Advisor know: the club needs to put the app’s files on the website.</p>'}
+  </div><div class="modal-foot"><button class="btn btn-primary" data-act="close-modal">OK</button></div>`);
+}
 const paTopBtn = () => (paShowInstall() ? `<button class="btn btn-sm pa-top" data-act="pa-install" aria-label="Install the MPAC Hub app">${ic('clq-dl', 15)}<span>Install</span></button>` : '');
 const paSideBtn = () => (paShowInstall() ? `<button class="nav-item pa-side" data-act="pa-install">${ic('clq-dl', 18)}<span>Install the app</span></button>` : '');
 const paAuthBtn = () => (paShowInstall() ? `<div class="pa-auth"><button class="btn btn-ghost pa-auth-btn" data-act="pa-install">${ic('clq-dl', 16)} Install the MPAC Hub app</button><div class="small muted">Opens like an app, with notifications</div></div>` : '');
@@ -20772,20 +21012,22 @@ function paGuide() {
   const step = (n, html) => `<li><span class="pa-n">${n}</span><div>${html}</div></li>`;
   const share = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
   const plus = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
-  const body = paIos()
+  const inApp = paInApp() ? `<div class="notice" style="margin-bottom:14px" data-pa-inapp>${ic('alert', 17)}<div><b>Open the Hub in ${paIos() ? 'Safari' : 'Chrome'} first.</b> It’s open inside another app (like WhatsApp or Instagram), which can’t install apps: tap the menu (⋯ or ⋮) and choose <b>Open in ${paIos() ? 'Safari' : 'Chrome'}</b> (or open in browser).</div></div>` : '';
+  const body = inApp + (paIos()
     ? `<ol class="pa-guide">${step(1, `Tap <b>Share</b> <span class="pa-ic">${share}</span> in Safari’s toolbar.`)}${step(2, `Tap <b>Add to Home Screen</b> <span class="pa-ic">${plus}</span> (scroll down if you don’t see it).`)}${step(3, 'Tap <b>Add</b>. Then open <b>MPAC Hub</b> from your Home Screen and sign in.')}</ol>
        <p class="small muted" style="margin:12px 0 0">iPhones let websites be installed only this way. Use Safari (iOS 16.4 or later).</p>`
     : `<ol class="pa-guide">${step(1, 'Tap the menu <b>⋮</b> at the top right of Chrome.')}${step(2, 'Tap <b>Install app</b> (or <b>Add to Home screen</b>).')}${step(3, 'Tap <b>Install</b>. Then open <b>MPAC Hub</b> from your home screen.')}</ol>
-       <p class="small muted" style="margin:12px 0 0">If you don’t see it, open the Hub in Chrome.</p>`;
+       <p class="small muted" style="margin:12px 0 0">If it says “This app cannot be installed”, open the Hub’s own address in Chrome (not a link inside another app), then try again.</p>`);
   openModal(`${modalHead('Install the MPAC Hub app')}<div class="modal-body" data-pa-guide>${body}</div><div class="modal-foot"><button class="btn btn-primary" data-act="close-modal">Got it</button></div>`);
 }
 Object.assign(ACTS, {
   'pa-on': (d, el) => paEnable(el),
   'pa-off': (d, el) => paDisable(el),
   async 'pa-test'(d, el) {
-    await withBusy(el, async () => { const r = await paSend({ test: true }); toast(r && r.ok ? (r.sent ? 'Test sent: it should arrive in a few seconds' : 'Sent, but no phone of yours is signed up') : 'The sender didn’t answer. An Advisor should check the Vercel setup (README: Phone app).', !(r && r.ok)); });
+    await withBusy(el, async () => { const r = await paSend({ type: 'test' }); toast(r && r.ok ? (r.sent ? 'Test sent: it should arrive in a few seconds' : 'Sent, but no phone of yours is signed up') : 'The sender didn’t answer. An Advisor should check the Vercel setup (README: Phone app).', !(r && r.ok)); });
   },
   async 'pa-install'() {
+    if (PA_FILES.checked && PA_FILES.missing.length) return paCantInstall();   // the site lacks the app files
     if (!PA.deferred) return paGuide();   // iPhone, or Chrome hasn't offered it: the steps
     const ev = PA.deferred; PA.deferred = null;
     try { ev.prompt(); const c = await ev.userChoice; if (c && c.outcome === 'dismissed') PA.deferred = null; } catch (_) { paGuide(); }
@@ -20802,9 +21044,10 @@ function paSettingsCard() {
     <form class="card-body" data-form="pa-settings" novalidate><div class="form-grid">
       <div class="field full"><label for="pa-vapid">Web push key</label><input class="input mono" id="pa-vapid" name="vapidKey" maxlength="100" value="${esc(str(c.vapidKey))}" placeholder="Firebase → Project settings → Cloud Messaging → Web Push certificates → Key pair" autocomplete="off"><span class="help">The public key pair from Firebase (about 88 letters). Not a secret.</span></div>
       <label class="check full"><input type="checkbox" name="on" ${c.on ? 'checked' : ''}> <span>Send phone notifications</span></label>
-      <p class="small muted full" style="margin:0">Also needed once, outside the Hub: the Firebase service account key in Vercel (FIREBASE_SERVICE_ACCOUNT), and deploying from GitHub. See the README, “Phone app and notifications”.</p>
+      <p class="small muted full" style="margin:0">Also needed once, outside the Hub: in Vercel, FIREBASE_SERVICE_ACCOUNT (the service account key, as JSON or base64) and CRON_SECRET (any long random text), and deploying from GitHub. See the README, “Phone app and notifications”.</p>
       <div class="form-error full" data-err hidden></div>
-      <div class="full row row-wrap"><button class="btn btn-primary btn-sm" type="submit">Save</button></div>
+      <div class="full row row-wrap"><button class="btn btn-primary btn-sm" type="submit">Save</button><button type="button" class="btn btn-ghost btn-sm" data-act="pa-check">Check the setup</button><button type="button" class="btn btn-ghost btn-sm" data-act="pa-daily" data-dry="1">Daily reminder: who would get it</button><button type="button" class="btn btn-subtle btn-sm" data-act="pa-daily">Send it now</button></div>
+      <p class="small muted full" style="margin:0">The daily reminder runs by itself every morning at 9:00 (Vercel Cron; needs CRON_SECRET in Vercel): the committee get how many unread items they have, club members get tomorrow’s events.</p>
     </div></form></div>`;
 }
 HOOKS.settingsCards.push(paSettingsCard);
@@ -20817,6 +21060,107 @@ Object.assign(FORMS, {
     await withBusy(btn, async () => {
       try { await Backend.setDoc('settings', 'push', { vapidKey, on, updatedAt: now(), updatedBy: S.me.uid, updatedByName: str(S.me.name).slice(0, 120) }); toast(on ? 'Phone notifications are on' : 'Saved'); }
       catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
+});
+
+/* =====================================================================
+   MEMBERS' NOTIFICATIONS (since 5.2): when the committee shares something with club members (y-memberportal.js) and
+   leaves "Send a phone notification to club members" ticked, /api/push sends it to every club member's phone that has
+   notifications on (pushTokens with club: true). Tapping it opens the members' page it is on.
+   ===================================================================== */
+const paNotifyMembers = (postId) => { if (Backend.mode === 'firebase' && paOn() && postId) return paSend({ type: 'post', post: postId }); return Promise.resolve(false); };
+// Opened from a members' notification (/?post=<id>): their Events or Club records page (the committee: the activity or meeting).
+const PA_POST = PARAMS.get('post') || (PARAMS.get('view') === 'inbox' ? 'inbox' : '');
+if (PA_POST) {
+  let tries = 0;
+  const t = setInterval(() => {
+    if (++tries > 80) return clearInterval(t);
+    if (S.boot !== 'app' || !S.me) return;
+    clearInterval(t);
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (_) {}
+    if (PA_POST === 'inbox') { if (!isClubMember() && !isFormer() && !isCrew()) { S.view = 'inbox'; render(); } return; }
+    const kind = PA_POST.split('_')[0], ref = PA_POST.slice(kind.length + 1);
+    if (typeof isClubMember === 'function' && (isClubMember() || isFormer())) { S.view = kind === 'event' || kind === 'notice' ? 'mevents' : 'mrecords'; render(); }
+    else if (kind === 'event' && typeof openActivity === 'function') openActivity(ref);
+    else if (typeof openMeeting === 'function') openMeeting(ref);
+  }, 250);
+}
+// Members' Home: install the app, then one tap to turn notifications on.
+function paMemberNudge() {
+  if (!paClub() || S.viewAs) return '';
+  let off = ''; try { off = localStorage.getItem('mpac-pa-nudge') || ''; } catch (_) {}
+  if (off === 'all') return '';
+  if (paShowInstall() && (paIos() || paAndroid()) && off !== 'no')
+    return `<div class="notice info pa-nudge" style="margin-bottom:16px" data-pa-nudge>${ic('bell', 17)}<div style="flex:1"><b>Get the MPAC Hub app</b> and hear about new events and AGM notices.</div><button class="btn btn-primary btn-sm" data-act="pa-install">${ic('clq-dl', 14)} Install</button><button class="btn btn-icon btn-sm" data-act="pa-nudge-off" aria-label="Don’t show again">${ic('x', 15)}</button></div>`;
+  if (paStatus() === 'off' && (paStandalone() || !(paIos() || paAndroid())))
+    return `<div class="notice info pa-nudge" style="margin-bottom:16px" data-pa-nudge="on">${ic('bell', 17)}<div style="flex:1"><b>Turn on notifications</b> to hear when the club shares a new event, AGM notice, minutes or accounts.</div><button class="btn btn-primary btn-sm" data-act="pa-on">${ic('bell', 14)} Turn on</button><button class="btn btn-icon btn-sm" data-act="pa-nudge-off" data-all="1" aria-label="Don’t show again">${ic('x', 15)}</button></div>`;
+  return '';
+}
+
+/* ---------------- 5.2: the device record, its switches, and moving 5.0–5.1 phones over ---------------- */
+const paRole = () => (S.me.type === 'admin' ? 'admin' : S.me.type === 'member' ? 'committee' : 'member');
+const PA_PREFS = { committee: [['inbox', 'Everything in your Hub inbox'], ['daily', 'A morning reminder when something is unread']], member: [['events', 'New events, AGM notices, minutes and accounts'], ['eventday', 'A reminder the day before an event']] };
+const paPrefList = () => PA_PREFS[paRole() === 'member' ? 'member' : 'committee'];
+const paPrefsDefault = () => Object.fromEntries(paPrefList().map(([k]) => [k, true]));
+const paDeviceDoc = (token) => ({ uid: S.me.uid, email: str(S.me.email).toLowerCase(), token, role: paRole(), platform: paPlatform(), prefs: paPrefsDefault(), at: now(), ua: paUa().slice(0, 200) });
+function paPrefsHtml() {
+  const mine = paMine(); if (!mine || mine.v !== 2) return '';
+  const p = mine.prefs || {};
+  return `<div class="pa-prefs" data-pa-prefs>${paPrefList().map(([k, label]) => `<label class="check"><input type="checkbox" data-change="pa-pref" data-k="${k}" ${p[k] !== false ? 'checked' : ''}> <span>${esc(label)}</span></label>`).join('')}</div>`;
+}
+Object.assign(CHANGES, {
+  async 'pa-pref'(el) {
+    const mine = paMine(); if (!mine || mine.v !== 2 || !paPrefList().some(([k]) => k === el.dataset.k)) return;
+    const prefs = { ...paPrefsDefault(), ...(mine.prefs || {}), [el.dataset.k]: !!el.checked };
+    try { await Backend.updateDoc('pushDevices', mine.id, { prefs }); localStorage.setItem(PA_TOKEN_KEY, JSON.stringify({ ...mine, prefs })); toast('Saved for this device'); }
+    catch (e) { el.checked = !el.checked; toast(friendlyError(e), true); }
+  },
+});
+// A phone that turned notifications on in 5.0–5.1 (pushTokens) moves to pushDevices by itself.
+HOOKS.watch.push(({ me }) => {
+  const mine = paMine();
+  if (!mine || mine.v === 2 || mine.uid !== me.uid || !(me.type === 'admin' || me.type === 'member' || me.type === 'clubmember' || (me.type === 'former' && me.clubId))) return;
+  setTimeout(async () => {
+    try {
+      await Backend.setDoc('pushDevices', mine.id, paDeviceDoc(mine.token));
+      try { await Backend.deleteDoc('pushTokens', mine.id); } catch (_) {}
+      localStorage.setItem(PA_TOKEN_KEY, JSON.stringify({ ...mine, v: 2, prefs: paPrefsDefault() }));
+    } catch (_) { /* tried again next time */ }
+  }, 1500);
+});
+/* ---------------- 5.2: Advisors check the setup and run the daily reminder ---------------- */
+async function paApi(path, method, body) {
+  try {
+    const tok = await Backend.idToken(); if (!tok) return { error: 'sign-in-required' };
+    const r = await fetch(path, { method, headers: { Authorization: 'Bearer ' + tok, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    return await r.json().catch(() => ({ error: 'no-answer' }));
+  } catch (_) { return { error: 'no-answer' }; }
+}
+function paShowResult(title, rows) {
+  openModal(`${modalHead(esc(title))}<div class="modal-body" data-pa-result><dl class="kv" style="margin:0">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl></div><div class="modal-foot"><button class="btn btn-primary" data-act="close-modal">OK</button></div>`);
+}
+const paYes = (b, yes = 'Yes', no = 'No: see the README') => (b ? `<span class="good">${ic('check', 12)} ${esc(yes)}</span>` : `<span class="bad">${esc(no)}</span>`);
+const paErr = (r) => (r && r.error === 'not-configured' ? 'The sender has no service account key: add FIREBASE_SERVICE_ACCOUNT in Vercel and redeploy.' : r && r.error === 'no-answer' ? 'The sender didn’t answer: deploy from GitHub (api/ and package.json must be on the site).' : 'The sender said: ' + str(r && r.error));
+Object.assign(ACTS, {
+  async 'pa-check'(d, el) {
+    if (Backend.mode !== 'firebase') return toast('Only on the real Hub (not the demo).', true);
+    await withBusy(el, async () => {
+      const r = await paApi('/api/push', 'GET');
+      if (!r || !r.ok) return paShowResult('Phone notifications: setup', [['Sender', esc(paErr(r))]]);
+      const c = r.configured || {}, n = r.devices || {};
+      paShowResult('Phone notifications: setup', [['Sender (Vercel)', paYes(c.serviceAccount, 'Working')], ['Web push key', paYes(c.webPushKey, 'Saved')], ['Switched on', paYes(c.switchedOn)], ['Daily reminder (CRON_SECRET)', paYes(c.cronSecret, 'Set', 'Not set: the daily reminder won’t run')], ['Phones signed up', `${num(n.people)} people: ${num(n.admin)} Advisor, ${num(n.committee)} committee, ${num(n.member)} club member phone${num(n.member) === 1 ? '' : 's'}`]]);
+    });
+  },
+  async 'pa-daily'(d, el) {
+    if (Backend.mode !== 'firebase') return toast('Only on the real Hub (not the demo).', true);
+    const dry = d.dry === '1';
+    if (!dry && !(await confirmDialog({ title: 'Send today’s reminders now?', confirm: 'Send now', body: 'The committee get how many unread items they have (if any); club members get tomorrow’s events. It also runs by itself every morning.' }))) return;
+    await withBusy(el, async () => {
+      const r = await paApi('/api/daily', 'POST', { dry });
+      if (!r || !r.ok) return paShowResult('Daily reminder', [['Sender', esc(paErr(r))]]);
+      if (r.off) return paShowResult('Daily reminder', [['Phone notifications', 'Switched off in this card']]);
+      paShowResult(dry ? 'Daily reminder: who would get it' : 'Daily reminder: sent', [['Committee and Advisors', `${num(r.committee && r.committee.people)} with something unread${dry ? '' : `, ${num(r.committee && r.committee.sent)} sent`}`], ['Club members', `${num(r.members && r.members.events)} event${num(r.members && r.members.events) === 1 ? '' : 's'} tomorrow, ${num(r.members && r.members.devices)} phones${dry ? '' : `, ${num(r.members && r.members.sent)} sent`}`]]);
     });
   },
 });
