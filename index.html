@@ -1525,6 +1525,17 @@ a.btn.disabled{opacity:.45;pointer-events:none}
 .pa-sec{display:flex;flex-direction:column;gap:6px}
 .pa-sec + .pa-sec{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
 .pa-steps{margin:0 0 6px 18px;padding:0;font-size:14px;line-height:1.6}
+/* ---------- the Install button (y5-phoneapp.js, since 5.1) ---------- */
+.pa-top{margin-left:auto;margin-right:4px;gap:6px;background:rgba(255,255,255,.14);color:inherit;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:5px 12px;font-weight:600}
+.pa-top + .topbar-bell{margin-left:0}
+.pa-side{color:var(--accent, #8b5cf6)}
+.pa-auth{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.pa-auth-btn{gap:8px}
+.pa-nudge{align-items:center}
+.pa-guide{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.pa-guide li{display:flex;gap:12px;align-items:flex-start;line-height:1.5}
+.pa-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
+.pa-ic{display:inline-flex;vertical-align:-4px;color:var(--accent)}
 
 </style>
 </head>
@@ -1595,7 +1606,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '5.0 · 26 Nov 2026';
+const HUB_VERSION = '5.1 · 26 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -2421,7 +2432,7 @@ function renderAuth() {
       <p class="lead">${hasCfg ? 'You opened the demo (<span class="mono">?demo</span>): made-up sample data in this tab only.' : 'No Firebase config is set yet, so the Hub runs on made-up sample data in this tab.'} Nothing is saved. Switch people any time from the sidebar.</p>
       <div class="persona-grid">${ps.map(btn).join('')}</div>
       <p class="small muted" style="margin-top:18px">${hasCfg ? 'Remove <span class="mono">?demo</span> from the address to sign in to the real Hub.' : 'To go live, paste your Firebase web config into the configuration block at the top of <span class="mono">index.html</span>. The setup guide has the steps.'}</p>
-      <p class="small muted hub-ver">Hub version ${esc(HUB_VERSION)}</p>
+      ${typeof paAuthBtn === 'function' ? paAuthBtn() : ''}<p class="small muted hub-ver">Hub version ${esc(HUB_VERSION)}</p>
     </div></div></div>`;
   }
   const signin = S.authTab === 'signin';
@@ -2437,7 +2448,7 @@ function renderAuth() {
     </form>
     ${signin ? `<div style="text-align:right;margin-top:10px"><button class="link-btn small" data-act="forgot">Forgot password?</button></div>` : ''}
     <div class="auth-switch">${signin ? 'First time here?' : 'Already have an account?'} <button class="link-btn" data-act="auth-tab" data-tab="${signin ? 'signup' : 'signin'}">${signin ? 'Create an account' : 'Sign in'}</button></div>
-    <p class="small muted hub-ver">Hub version ${esc(HUB_VERSION)}</p>
+    ${typeof paAuthBtn === 'function' ? paAuthBtn() : ''}<p class="small muted hub-ver">Hub version ${esc(HUB_VERSION)}</p>
   </div></div></div>`;
 }
 
@@ -2542,7 +2553,7 @@ function renderShell() {
       ${Backend.mode === 'demo' ? `<div class="demo-flag"><b>Demo mode</b>Made-up sample data. Nothing is saved.</div>` : ''}
       <nav class="nav">${nav}</nav>
       <div class="side-foot">
-        <button class="nav-item ${S.view === 'account' ? 'active' : ''}" data-act="nav" data-view="account">${ic('user', 18)}<span>Account</span></button>
+        ${typeof paSideBtn === 'function' ? paSideBtn() : ''}<button class="nav-item ${S.view === 'account' ? 'active' : ''}" data-act="nav" data-view="account">${ic('user', 18)}<span>Account</span></button>
         ${S.viewAs ? '' : Backend.mode === 'demo' ? `<button class="nav-item" data-act="signout">${ic('swap', 18)}<span>Switch person</span></button>` : `<button class="nav-item" data-act="signout">${ic('logout', 18)}<span>Sign out</span></button>`}
         <div class="side-ver">Hub version ${esc(HUB_VERSION)}</div>
       </div>
@@ -2550,7 +2561,7 @@ function renderShell() {
     <div class="scrim" data-act="close-nav"></div>
     <div class="main">
       <header class="topbar"><button class="btn btn-icon btn-sm" style="background:transparent;color:inherit" data-act="open-nav" aria-label="Open menu">${ic('menu', 20)}</button>${brand}
-        ${isCrew() || isClubMember() ? '' : `<button class="btn btn-icon btn-sm topbar-bell" style="background:transparent;color:inherit" data-act="nav" data-view="inbox" aria-label="Notifications">${ic('bell', 19)}${unreadCount() ? `<span class="dot-badge">${unreadCount()}</span>` : ''}</button>`}</header>
+        ${typeof paTopBtn === 'function' ? paTopBtn() : ''}${isCrew() || isClubMember() ? '' : `<button class="btn btn-icon btn-sm topbar-bell" style="background:transparent;color:inherit" data-act="nav" data-view="inbox" aria-label="Notifications">${ic('bell', 19)}${unreadCount() ? `<span class="dot-badge">${unreadCount()}</span>` : ''}</button>`}</header>
       <main class="page" id="page">${renderErrorsBanner()}${isCrew() || isClubMember() ? '' : hookHtml(HOOKS.banners)}${renderView()}</main>
     </div>
   </div>`;
@@ -20719,10 +20730,8 @@ const paAfter = (ids) => { if (ids.length && Backend.mode === 'firebase' && paOn
 /* ---------------- Account: the app and notifications ---------------- */
 function paInstallHelp() {
   if (paStandalone()) return `<p class="small" style="margin:0 0 10px">${ic('check', 13)} You’re using the installed app.</p>`;
-  if (paIos()) return `<ol class="pa-steps"><li>In <b>Safari</b>, tap <b>Share</b> ${ic('upload', 13)} at the bottom.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>MPAC Hub</b> from the new icon, come back here and turn on notifications.</li></ol>`;
-  if (PA.deferred) return `<p class="small" style="margin:0 0 10px">Install the Hub on this ${paAndroid() ? 'phone' : 'computer'}: it opens like an app, with its own icon.</p><button class="btn btn-primary btn-sm" data-act="pa-install">${ic('clq-dl', 14)} Install the app</button>`;
-  if (paAndroid()) return `<ol class="pa-steps"><li>In <b>Chrome</b>, tap the menu <b>⋮</b>.</li><li>Tap <b>Install app</b> (or <b>Add to Home screen</b>).</li><li>Open <b>MPAC Hub</b> from the new icon.</li></ol>`;
-  return `<p class="small muted" style="margin:0 0 10px">On a phone: open the Hub in Chrome (Android) or Safari (iPhone) and add it to the home screen. On a computer, Chrome and Edge show an install button in the address bar.</p>`;
+  if (paShowInstall()) return `<p class="small" style="margin:0 0 10px">Install the Hub on this ${paIos() || paAndroid() ? 'phone' : 'computer'}: it opens like an app, with its own icon${paIos() ? ', and on an iPhone that’s what notifications need' : ''}.</p><button class="btn btn-primary btn-sm" data-act="pa-install">${ic('clq-dl', 14)} Install the app</button>`;
+  return `<p class="small muted" style="margin:0 0 10px">On a phone: open the Hub in Chrome (Android) or Safari (iPhone) and press Install. On a computer, Chrome and Edge show an install button in the address bar.</p>`;
 }
 function paAccountCard() {
   if (!S.me || isCrew() || isFormer()) return '';
@@ -20740,9 +20749,35 @@ function paAccountCard() {
 HOOKS.accountCards.push(paAccountCard);
 // A nudge on phones that haven't installed the Hub (once dismissed, gone on this device).
 function paBanner() {
-  if (!S.me || !paCanUse() || S.viewAs || paStandalone() || !(paIos() || paAndroid()) || S.view === 'account') return '';
-  try { if (localStorage.getItem('mpac-pa-nudge') === 'no') return ''; } catch (_) {}
-  return `<div class="notice info" style="margin-bottom:16px" data-pa-nudge>${ic('bell', 17)}<div style="flex:1"><b>Install the MPAC Hub app</b> on this phone to get its notifications. <button class="link-btn" data-act="nav" data-view="account">How</button></div><button class="btn btn-icon btn-sm" data-act="pa-nudge-off" aria-label="Don’t show again">${ic('x', 15)}</button></div>`;
+  if (!S.me || !paCanUse() || S.viewAs || S.view === 'account') return '';
+  let off = ''; try { off = localStorage.getItem('mpac-pa-nudge') || ''; } catch (_) {}
+  if (paShowInstall() && (paIos() || paAndroid())) {
+    if (off === 'no') return '';
+    return `<div class="notice info pa-nudge" style="margin-bottom:16px" data-pa-nudge>${ic('bell', 17)}<div style="flex:1"><b>Get the MPAC Hub app</b> on this phone, with notifications.</div><button class="btn btn-primary btn-sm" data-act="pa-install">${ic('clq-dl', 14)} Install</button><button class="btn btn-icon btn-sm" data-act="pa-nudge-off" aria-label="Don’t show again">${ic('x', 15)}</button></div>`;
+  }
+  // In the installed app (or a computer that can't install): one tap to turn notifications on.
+  if (paStatus() === 'off' && off !== 'all' && (paStandalone() || !(paIos() || paAndroid()))) {
+    return `<div class="notice info pa-nudge" style="margin-bottom:16px" data-pa-nudge="on">${ic('bell', 17)}<div style="flex:1"><b>Turn on notifications</b> to get everything in your Hub inbox on this device.</div><button class="btn btn-primary btn-sm" data-act="pa-on">${ic('bell', 14)} Turn on</button><button class="btn btn-icon btn-sm" data-act="pa-nudge-off" data-all="1" aria-label="Don’t show again">${ic('x', 15)}</button></div>`;
+  }
+  return '';
+}
+/* ---------------- the Install button: top bar (phones), menu (computers), sign-in screen ---------------- */
+// Shown until the Hub is installed: on Android and computers with Chrome or Edge the browser's own Install dialog
+// opens; on an iPhone (where no website can open it) a short guide shows the two taps.
+const paShowInstall = () => !paStandalone() && (!!PA.deferred || paIos() || paAndroid());
+const paTopBtn = () => (paShowInstall() ? `<button class="btn btn-sm pa-top" data-act="pa-install" aria-label="Install the MPAC Hub app">${ic('clq-dl', 15)}<span>Install</span></button>` : '');
+const paSideBtn = () => (paShowInstall() ? `<button class="nav-item pa-side" data-act="pa-install">${ic('clq-dl', 18)}<span>Install the app</span></button>` : '');
+const paAuthBtn = () => (paShowInstall() ? `<div class="pa-auth"><button class="btn btn-ghost pa-auth-btn" data-act="pa-install">${ic('clq-dl', 16)} Install the MPAC Hub app</button><div class="small muted">Opens like an app, with notifications</div></div>` : '');
+function paGuide() {
+  const step = (n, html) => `<li><span class="pa-n">${n}</span><div>${html}</div></li>`;
+  const share = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+  const plus = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const body = paIos()
+    ? `<ol class="pa-guide">${step(1, `Tap <b>Share</b> <span class="pa-ic">${share}</span> in Safari’s toolbar.`)}${step(2, `Tap <b>Add to Home Screen</b> <span class="pa-ic">${plus}</span> (scroll down if you don’t see it).`)}${step(3, 'Tap <b>Add</b>. Then open <b>MPAC Hub</b> from your Home Screen and sign in.')}</ol>
+       <p class="small muted" style="margin:12px 0 0">iPhones let websites be installed only this way. Use Safari (iOS 16.4 or later).</p>`
+    : `<ol class="pa-guide">${step(1, 'Tap the menu <b>⋮</b> at the top right of Chrome.')}${step(2, 'Tap <b>Install app</b> (or <b>Add to Home screen</b>).')}${step(3, 'Tap <b>Install</b>. Then open <b>MPAC Hub</b> from your home screen.')}</ol>
+       <p class="small muted" style="margin:12px 0 0">If you don’t see it, open the Hub in Chrome.</p>`;
+  openModal(`${modalHead('Install the MPAC Hub app')}<div class="modal-body" data-pa-guide>${body}</div><div class="modal-foot"><button class="btn btn-primary" data-act="close-modal">Got it</button></div>`);
 }
 Object.assign(ACTS, {
   'pa-on': (d, el) => paEnable(el),
@@ -20750,8 +20785,13 @@ Object.assign(ACTS, {
   async 'pa-test'(d, el) {
     await withBusy(el, async () => { const r = await paSend({ test: true }); toast(r && r.ok ? (r.sent ? 'Test sent: it should arrive in a few seconds' : 'Sent, but no phone of yours is signed up') : 'The sender didn’t answer. An Advisor should check the Vercel setup (README: Phone app).', !(r && r.ok)); });
   },
-  async 'pa-install'() { if (!PA.deferred) return; PA.deferred.prompt(); try { await PA.deferred.userChoice; } catch (_) {} PA.deferred = null; render(); },
-  'pa-nudge-off': () => { try { localStorage.setItem('mpac-pa-nudge', 'no'); } catch (_) {} render(); },
+  async 'pa-install'() {
+    if (!PA.deferred) return paGuide();   // iPhone, or Chrome hasn't offered it: the steps
+    const ev = PA.deferred; PA.deferred = null;
+    try { ev.prompt(); const c = await ev.userChoice; if (c && c.outcome === 'dismissed') PA.deferred = null; } catch (_) { paGuide(); }
+    render();
+  },
+  'pa-nudge-off': (d) => { try { localStorage.setItem('mpac-pa-nudge', d.all ? 'all' : 'no'); } catch (_) {} render(); },
 });
 
 /* ---------------- Club settings (Advisors): the web push key and the switch ---------------- */

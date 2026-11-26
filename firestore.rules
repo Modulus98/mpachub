@@ -1684,7 +1684,7 @@ service cloud.firestore {
         && stamped(d);
     }
     match /memberPosts/{pid} {
-      allow read: if staff() || isClubMember();
+      allow read: if reader() || isClubMember();   // former committee members (view only) read them too, since 4.1
       allow create: if mp_writer(request.resource.data.kind) && mp_valid(request.resource.data, pid)
         && request.resource.data.publishedBy == uid();
       allow update: if mp_writer(request.resource.data.kind) && mp_valid(request.resource.data, pid)
@@ -2005,6 +2005,34 @@ service cloud.firestore {
           && !(uid() in resource.data.readBy)
           && request.resource.data.readBy == resource.data.readBy.concat([uid()])));
       allow delete: if signedIn() && resource.data.to == uid();
+    }
+
+    // =====================================================================
+    // PHONE NOTIFICATIONS (y5-phoneapp.js, api/push.js; since 5.0)
+    // pushTokens/{id}: one per phone (id = a hash of its token): { uid, token, platform, at, ua }. The owner writes and
+    // removes their own and reads only their own; the sender (api/push.js, Firebase Admin) reads them to send.
+    // settings/push: the web push key and the on/off switch, written by Advisors, read by anyone signed in.
+    // =====================================================================
+    match /pushTokens/{id} {
+      allow read, delete: if signedIn() && resource.data.uid == uid();
+      allow create, update: if signedIn() && staff() && id.matches('[a-f0-9]{40}')
+        && request.resource.data.keys().hasOnly(['uid', 'token', 'platform', 'at', 'ua'])
+        && request.resource.data.uid == uid()
+        && request.resource.data.token is string && request.resource.data.token.size() > 20 && request.resource.data.token.size() <= 4096
+        && request.resource.data.platform in ['ios', 'android', 'desktop']
+        && request.resource.data.at is int && optStr(request.resource.data, 'ua', 200)
+        && (resource == null || resource.data.uid == uid());
+    }
+    match /settings/push {
+      allow read: if signedIn();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['vapidKey', 'on', 'updatedAt', 'updatedBy', 'updatedByName'])
+        && request.resource.data.vapidKey is string
+        && (request.resource.data.vapidKey == '' || request.resource.data.vapidKey.matches('[A-Za-z0-9_-]{80,100}'))
+        && request.resource.data.on is bool
+        && request.resource.data.updatedAt is int && request.resource.data.updatedBy == uid()
+        && optStr(request.resource.data, 'updatedByName', 120);
+      allow delete: if false;
     }
   }
 }
