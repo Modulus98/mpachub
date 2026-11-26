@@ -1540,6 +1540,18 @@ a.btn.disabled{opacity:.45;pointer-events:none}
 [data-pa-result] .good{color:var(--ok, #15803d);font-weight:600}[data-pa-result] .bad{color:var(--bad, #b91c1c);font-weight:600}
 /* ---------- poster: Edit in Canva (since 5.3) ---------- */
 .pst-canva-dl{display:flex;flex-wrap:wrap;gap:8px}
+/* ---------- proposal SDGs (q5-docsdg.js, since 5.5) ---------- */
+.sdg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.sdg-tile{display:flex;align-items:flex-start;gap:10px;text-align:left;padding:9px 26px 9px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;position:relative;line-height:1.3;color:inherit;font:inherit}
+.sdg-tile:disabled{cursor:default}
+.sdg-tile .sdg-n{flex:none;width:30px;height:30px;border-radius:8px;background:var(--sdg);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px}
+.sdg-tile .sdg-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sdg-tile .sdg-t b{font-size:13px}
+.sdg-tile .sdg-t span{font-size:11.5px;color:var(--muted)}
+.sdg-tile.on{border-color:var(--sdg);box-shadow:0 0 0 2px var(--sdg) inset;background:color-mix(in srgb, var(--sdg) 8%, var(--card))}
+.sdg-tile[data-full="1"]{opacity:.55}
+.sdg-tile .sdg-ok{position:absolute;top:6px;right:8px;color:var(--sdg)}
+@media (max-width:640px){.sdg-grid{grid-template-columns:1fr}}
 
 </style>
 </head>
@@ -1610,7 +1622,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '5.4 · 26 Nov 2026';
+const HUB_VERSION = '5.5 · 26 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -3805,7 +3817,7 @@ function newDocBody(type, link) {
   if (type === 'proposal') {
     const dir = link && link.director ? S.data.members.find(m => m.id === link.director.uid) : null;
     const li = dir || (S.me.type === 'member' ? S.data.members.find(m => m.id === S.me.uid) : null);
-    return { ...base, collab: '', esg: { env: '', soc: '', gov: '' }, purpose: link ? str(link.objectives || link.summary) : '', outcome: '', audience: link ? str(link.audience) : '', estimate: '', guests: [],
+    return { ...base, collab: '', sdg: { goals: [], why: {} }, purpose: link ? str(link.objectives || link.summary) : '', outcome: '', audience: link ? str(link.audience) : '', estimate: '', guests: [],
       liaison: li ? { name: li.name, studentId: str(li.studentId), email: str(li.email), contact: '', position: dir ? `Event Director (${li.role})` : li.role } : { name: '', studentId: '', email: '', contact: '', position: '' } };
   }
   const prop = link ? docsFor(link.id, 'proposal')[0] : null;
@@ -4092,7 +4104,7 @@ function editProposal(d) {
     ${fIn('body.audience', 'Target participants / audience', b.audience, { ro: !ed, half: true })}
     ${fIn('body.estimate', 'Estimated no. of persons involved', b.estimate, { ro: !ed, half: true, max: 40 })}
   </div>`)}
-  ${typeof docEsgCard === 'function' ? docEsgCard(d, b, ed) : ''}
+  ${typeof docSdgCard === 'function' ? docSdgCard(d, b, ed) : typeof docEsgCard === 'function' ? docEsgCard(d, b, ed) : ''}
   ${secCard('Additional guests/visitors (external parties)', 'Secretary', ed, `
     ${g.map((x, i) => ed ? `<div class="mini-row three"><input class="input" id="${fid(`body.guests.${i}.name`)}" data-bind="body.guests.${i}.name" value="${esc(str(x.name))}" placeholder="Name" maxlength="80"><input class="input" id="${fid(`body.guests.${i}.org`)}" data-bind="body.guests.${i}.org" value="${esc(str(x.org))}" placeholder="Organization" maxlength="120"><input class="input" id="${fid(`body.guests.${i}.position`)}" data-bind="body.guests.${i}.position" value="${esc(str(x.position))}" placeholder="Position" maxlength="80">${rowBtns('body.guests', i, g.length)}</div>`
       : `<div class="small">${i + 1}. ${esc(str(x.name))} · ${esc(str(x.org))} · ${esc(str(x.position))}</div>`).join('') || '<p class="small muted">None. Leave empty if there are no external guests.</p>'}
@@ -4353,7 +4365,7 @@ table.f .i { font-style: italic; }
 table.f .sm { font-size: 9pt; }
 table.f .big { font-size: 11.5pt; font-weight: 700; }
 td.tall { height: 42mm; } td.mid { height: 30mm; }
-td.esg { height: 15mm; } td.box { height: 50mm; } td.h26 { height: 25mm; } td.h30 { height: 30mm; } td.h20 { height: 20mm; }
+td.esg { height: 15mm; } td.sdg { height: 14mm; vertical-align: top; } td.sdg .sm { font-size: 8.5pt; } td.box { height: 50mm; } td.h26 { height: 25mm; } td.h30 { height: 30mm; } td.h20 { height: 20mm; }
 td.row { height: 9mm; }
 .pre { white-space: pre-wrap; }
 .circ { display: inline-block; min-width: 20pt; padding: 1pt 5pt; border: 1.4pt solid #000; border-radius: 50%; font-weight: 700; }
@@ -4535,13 +4547,13 @@ function printProposal(d) {
       <tr><td class="tall">Expected Outcome</td><td class="pre">${P(b.outcome)}</td></tr>
       <tr><td>Target participants/ audience</td><td class="pre">${P(b.audience)}</td></tr>
       <tr><td>Estimate no. of person involved</td><td>${P(b.estimate)}</td></tr>
-      ${typeof docEsgPrint === 'function' ? docEsgPrint(b) : ''}
+      ${typeof docSdgPrint === 'function' ? docSdgPrint(b) : typeof docEsgPrint === 'function' ? docEsgPrint(b) : ''}
     </table>
     <table class="f">
       <tr><td colspan="4">Additional guests/visitors (external parties)<br><span class="i sm">Leave empty if you don't have any additional guests or visitors.</span></td></tr>
       <tr><td style="width:6%">No.</td><td style="width:29%">Name</td><td style="width:39%">Organization</td><td>Position</td></tr>
       ${guests}
-    </table>`, `
+    </table>`, ...(typeof docSdgSheet === 'function' ? docSdgSheet(b) : []), `
     <h2 class="part">Part B: Activity Committee Details</h2>
     <table class="f">
       <tr><td colspan="2" class="i sm">Please provide the main liaison person details for the activity.</td></tr>
@@ -18055,6 +18067,98 @@ Object.assign(ACTS, {
     if (cur.split('\n').some(l => l.replace(/^[-•]\s*/, '').trim() === d.text)) return toast('Already there');
     setPath(S.doc.draft, path, ((cur.replace(/\s+$/, '') ? cur.replace(/\s+$/, '') + '\n' : '') + '- ' + d.text).slice(0, 1200));
     markDirty(path); render();
+  },
+});
+
+/* =====================================================================
+   PROPOSAL: THE 17 SUSTAINABLE DEVELOPMENT GOALS (since 5.5; replaces 4.2's ESG section in new proposals)
+   The Secretary picks the UN Sustainable Development Goals the activity serves (up to SDG_MAX) and explains, for each, how.
+   Every goal shows what it means, so students can choose well.
+     body.sdg = { goals: [4, 3], why: { g4: '…', g3: '…' } }      ('g' + number: plain numbers would become list indexes)
+   Printed in Part A as "Sustainable Development Goals (SDGs)": the goal (number, name, what it means) and the explanation.
+   A proposal from 4.2–5.4 that has ESG text and no goals still prints its ESG rows. No rule change.
+   ===================================================================== */
+const SDG_MAX = 4;
+// [number, name, what the goal means (the UN's goal statement, shortened), colour, an example for a club activity]
+const SDGS = [
+  [1, 'No Poverty', 'End poverty in all its forms everywhere.', '#E5243B', 'e.g. part of the proceeds go to a charity helping low-income families'],
+  [2, 'Zero Hunger', 'End hunger, achieve food security and better nutrition, and promote sustainable farming.', '#DDA63A', 'e.g. a food drive at the concert; leftover food donated, not thrown away'],
+  [3, 'Good Health and Well-being', 'Healthy lives and well-being for everyone, at every age.', '#4C9F38', 'e.g. music and performing as a way to relax, build confidence and look after mental health'],
+  [4, 'Quality Education', 'Inclusive, fair, quality education and chances to keep learning for everyone.', '#C5192D', 'e.g. members learn stage, sound and event skills from workshops and each other'],
+  [5, 'Gender Equality', 'Equal rights and opportunities for women and girls, and an end to discrimination.', '#FF3A21', 'e.g. lead roles, solos and the organising team open to everyone, balanced across genders'],
+  [6, 'Clean Water and Sanitation', 'Clean water and sanitation for all, managed sustainably.', '#26BDE2', 'e.g. water refill points instead of bottled water; clean facilities for the audience'],
+  [7, 'Affordable and Clean Energy', 'Affordable, reliable, sustainable and modern energy for all.', '#FCC30B', 'e.g. LED lighting, and lights, sound and air-conditioning off when not in use'],
+  [8, 'Decent Work and Economic Growth', 'Sustainable economic growth and decent work for all.', '#A21942', 'e.g. students gain event-management and teamwork experience they can use at work'],
+  [9, 'Industry, Innovation and Infrastructure', 'Resilient infrastructure, sustainable industry and innovation.', '#FD6925', 'e.g. digital tickets, online sign-up and a livestream instead of paper and travel'],
+  [10, 'Reduced Inequalities', 'Less inequality within and between countries.', '#DD1367', 'e.g. free entry, so every student can come regardless of background or income'],
+  [11, 'Sustainable Cities and Communities', 'Inclusive, safe, resilient and sustainable cities and communities.', '#FD9D24', 'e.g. celebrating local culture and festivals, bringing the campus and community together'],
+  [12, 'Responsible Consumption and Production', 'Sustainable ways of consuming and producing.', '#BF8B2E', 'e.g. reusing props and decorations, e-posters instead of printing, sorting waste'],
+  [13, 'Climate Action', 'Urgent action against climate change and its effects.', '#3F7E44', 'e.g. car-pooling and public transport encouraged; less printing and single-use plastic'],
+  [14, 'Life Below Water', 'Protect and sustainably use the oceans, seas and marine resources.', '#0A97D9', 'e.g. no balloons or plastic confetti that end up in drains and the sea'],
+  [15, 'Life on Land', 'Protect and restore ecosystems and forests, and halt the loss of biodiversity.', '#56C02B', 'e.g. a tree-planting or campus clean-up activity alongside the event'],
+  [16, 'Peace, Justice and Strong Institutions', 'Peaceful, inclusive societies, justice for all and accountable institutions.', '#00689D', 'e.g. an open, accountable process: approval, receipts and a report to members'],
+  [17, 'Partnerships for the Goals', 'Partnerships working together to achieve the goals.', '#19486A', 'e.g. organised with other clubs, colleges or community groups'],
+];
+const sdgOf = (n) => SDGS.find(g => g[0] === n) || null;
+const sdgData = (b) => { const s = (b && b.sdg && typeof b.sdg === 'object') ? b.sdg : {}; return { goals: arr(s.goals).map(Number).filter(n => sdgOf(n)).slice(0, SDG_MAX), why: s.why && typeof s.why === 'object' ? s.why : {} }; };
+const sdgHasEsg = (b) => { const e = (b && b.esg) || {}; return ['env', 'soc', 'gov'].some(k => str(e[k]).trim()); };
+
+function docSdgCard(d, b, ed) {
+  const s = sdgData(b), full = s.goals.length >= SDG_MAX;
+  const tile = ([n, name, what, col]) => {
+    const on = s.goals.includes(n);
+    return `<button type="button" class="sdg-tile ${on ? 'on' : ''}" style="--sdg:${col}" ${ed ? `data-act="doc-sdg" data-n="${n}"` : 'disabled'} aria-pressed="${on}" ${!on && full && ed ? 'data-full="1"' : ''}>
+      <span class="sdg-n">${n}</span><span class="sdg-t"><b>${esc(name)}</b><span>${esc(what)}</span></span>${on ? `<span class="sdg-ok">${ic('check', 14)}</span>` : ''}</button>`;
+  };
+  const chosen = s.goals.map(n => { const g = sdgOf(n); return fArea('body.sdg.why.g' + n, `SDG ${n}: ${esc(g[1])} — how this activity serves it`, s.why['g' + n], { ro: !ed, rows: 3, max: 400, ph: g[4], hint: esc(g[2]) }); }).join('');
+  const legacy = sdgHasEsg(b) ? `<div class="notice info full" style="margin:0">${ic('info', 17)}<div><b>Earlier ESG notes</b> (printed until you choose goals): ${esc(['env', 'soc', 'gov'].map(k => str((b.esg || {})[k]).trim()).filter(Boolean).join(' · ')).slice(0, 400)}</div></div>` : '';
+  return secCard('Sustainable Development Goals (SDGs)', 'Secretary', ed, `<div class="form-grid" data-doc-sdg>
+    <p class="small muted full" style="margin:0">The United Nations’ 17 goals for a better world. ${ed ? `Choose the ones this activity really serves (up to ${SDG_MAX}), then explain how for each. ` : ''}Printed in Part A.</p>
+    ${legacy}
+    ${ed || s.goals.length ? `<div class="full sdg-grid" role="group" aria-label="Sustainable Development Goals">${(ed ? SDGS : SDGS.filter(g => s.goals.includes(g[0]))).map(tile).join('')}</div>` : '<p class="small muted full" style="margin:0">No goals chosen yet.</p>'}
+    ${chosen}
+  </div>`);
+}
+// Part A's first page has room for about 68 mm of goals (as 4.2's ESG rows took). Longer, they get a page of their own
+// ("Part A (continued)") right after it, so nothing spills over. The height is estimated from the text.
+const SDG_FIT_MM = 68;
+function sdgEstimate(s) {
+  return 8 + s.goals.reduce((t, n) => {
+    // a Chinese (or other wide) character takes about two letters' room
+    const lines = str(s.why['g' + n]).split('\n').reduce((a, l) => a + Math.max(1, Math.ceil((l.length + (l.match(/[\u2E80-\uFFEF]/g) || []).length) / 88)), 0);
+    // the goal's name and meaning in the narrow left column
+    const g = sdgOf(n), left = Math.ceil(('SDG ' + n + ': ' + g[1]).length / 24) + Math.ceil(g[2].length / 30);
+    return t + Math.max(14, 3 + left * 4.2, 3 + lines * 4.8);
+  }, 0);
+}
+const sdgInPartA = (b) => { const s = sdgData(b); return !s.goals.length || sdgEstimate(s) <= SDG_FIT_MM; };
+const sdgRows = (s) => s.goals.map(n => { const g = sdgOf(n); return `<tr><td class="sdg"><b>SDG ${n}: ${P(g[1])}</b><br><span class="i sm">${P(g[2])}</span></td><td class="pre sdg">${P(s.why['g' + n])}</td></tr>`; }).join('');
+function docSdgPrint(b) {
+  const s = sdgData(b);
+  if (!s.goals.length && sdgHasEsg(b) && typeof docEsgPrint === 'function') return docEsgPrint(b);   // a 4.2–5.4 proposal
+  const head = '<tr><td colspan="2" class="b">Sustainable Development Goals (SDGs)</td></tr>';
+  if (!s.goals.length) return head + '<tr><td class="sdg">Goals</td><td class="sdg"></td></tr>';
+  if (!sdgInPartA(b)) return head + `<tr><td colspan="2" class="i sm">SDG ${s.goals.join(', ')}: see the next page.</td></tr>`;
+  return head + sdgRows(s);
+}
+// The page of its own, when the goals don't fit on Part A's first page.
+function docSdgSheet(b) {
+  const s = sdgData(b);
+  if (!s.goals.length || sdgInPartA(b)) return [];
+  return [`<h2 class="part">Part A (continued): Sustainable Development Goals (SDGs)</h2>
+    <table class="f"><tr><td style="width:34%" class="b">Goal</td><td class="b">How this activity serves it</td></tr>${sdgRows(s)}</table>`];
+}
+Object.assign(ACTS, {
+  'doc-sdg': (d) => {
+    if (!S.doc || S.view !== 'doc') return;
+    const n = Number(d.n); if (!sdgOf(n)) return;
+    const s = sdgData(S.doc.draft.body), goals = s.goals.slice();
+    const i = goals.indexOf(n);
+    if (i >= 0) goals.splice(i, 1);
+    else { if (goals.length >= SDG_MAX) return toast(`Choose up to ${SDG_MAX} goals: the ones the activity really serves. Untick one first.`, true); goals.push(n); }
+    goals.sort((a, b) => a - b);
+    setPath(S.doc.draft, 'body.sdg.goals', goals);
+    markDirty('body.sdg.goals'); render();
   },
 });
 
