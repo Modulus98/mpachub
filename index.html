@@ -1561,6 +1561,8 @@ a.btn.disabled{opacity:.45;pointer-events:none}
 .er-memnote{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:10px 12px;border-radius:12px;background:var(--accent-soft);color:var(--ink)}
 .er-memnote svg{color:var(--accent);flex:none;margin-top:2px}
 .er-ticket{font-family:var(--mono, ui-monospace, monospace);font-size:20px;letter-spacing:.12em}
+/* the Install button while it waits for Chrome (since 6.3) */
+.spinner.spinner-sm{width:14px;height:14px;border-width:2px;display:inline-block;vertical-align:-2px;margin:0 6px 0 0}
 
 </style>
 </head>
@@ -1631,7 +1633,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications, 6.0 = event registration) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '6.2 · 27 Nov 2026';
+const HUB_VERSION = '6.3 · 27 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -21198,17 +21200,31 @@ function paCantInstall() {
 const paTopBtn = () => (paShowInstall() ? `<button class="btn btn-sm pa-top" data-act="pa-install" aria-label="Install the MPAC Hub app">${ic('clq-dl', 15)}<span>Install</span></button>` : '');
 const paSideBtn = () => (paShowInstall() ? `<button class="nav-item pa-side" data-act="pa-install">${ic('clq-dl', 18)}<span>Install the app</span></button>` : '');
 const paAuthBtn = () => (paShowInstall() ? `<div class="pa-auth"><button class="btn btn-ghost pa-auth-btn" data-act="pa-install">${ic('clq-dl', 16)} Install the MPAC Hub app</button><div class="small muted">Opens like an app, with notifications</div></div>` : '');
-function paGuide() {
+// Wait (up to ms) for Chrome to offer the install; true when it has. Chrome keeps the tap's permission for about five
+// seconds, so the wait stays shorter than that and Chrome's install box can still open from the same tap.
+const PA_WAIT = 3500;
+function paWaitPrompt(ms) {
+  return new Promise((res) => {
+    if (PA.deferred) return res(true);
+    let t = 0;
+    const on = () => setTimeout(() => done(!!PA.deferred), 0);   // after the Hub's own listener has kept the offer
+    const done = (v) => { clearTimeout(t); window.removeEventListener('beforeinstallprompt', on); res(v); };
+    t = setTimeout(() => done(!!PA.deferred), ms);
+    window.addEventListener('beforeinstallprompt', on);
+  });
+}
+function paGuide(waited) {
   const step = (n, html) => `<li><span class="pa-n">${n}</span><div>${html}</div></li>`;
   const share = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
   const plus = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const notReady = waited && !paIos() && !paInApp() ? `<div class="notice" style="margin-bottom:14px" data-pa-notready>${ic('info', 17)}<div><b>Chrome isn’t ready to install yet.</b> This happens just after the Hub opens, after pressing <b>Cancel</b> in Chrome’s install box, or if the Hub is already installed. Reload the Hub, wait a few seconds, and press <b>Install</b> again. Or use the steps below.</div></div>` : '';
   const inApp = paInApp() ? `<div class="notice" style="margin-bottom:14px" data-pa-inapp>${ic('alert', 17)}<div><b>Open the Hub in ${paIos() ? 'Safari' : 'Chrome'} first.</b> It’s open inside another app (like WhatsApp or Instagram), which can’t install apps: tap the menu (⋯ or ⋮) and choose <b>Open in ${paIos() ? 'Safari' : 'Chrome'}</b> (or open in browser).</div></div>` : '';
-  const body = inApp + (paIos()
+  const body = notReady + inApp + (paIos()
     ? `<ol class="pa-guide">${step(1, `Tap <b>Share</b> <span class="pa-ic">${share}</span> in Safari’s toolbar.`)}${step(2, `Tap <b>Add to Home Screen</b> <span class="pa-ic">${plus}</span> (scroll down if you don’t see it).`)}${step(3, 'Tap <b>Add</b>. Then open <b>MPAC Hub</b> from your Home Screen and sign in.')}</ol>
        <p class="small muted" style="margin:12px 0 0">iPhones let websites be installed only this way. Use Safari (iOS 16.4 or later).</p>`
     : `<ol class="pa-guide">${step(1, 'Tap the menu <b>⋮</b> at the top right of Chrome.')}${step(2, 'Tap <b>Install app</b> (or <b>Add to Home screen</b>).')}${step(3, 'Tap <b>Install</b>. Then open <b>MPAC Hub</b> from your home screen.')}</ol>
        <p class="small muted" style="margin:12px 0 0">If Chrome says “This app cannot be installed”: open the Hub’s own address in Chrome (not a link inside another app), wait a few seconds after it loads, and press <b>Install</b> again. If it still says so, an Advisor should press <b>Check the app files</b> in Club settings.</p>`);
-  openModal(`${modalHead('Install the MPAC Hub app')}<div class="modal-body" data-pa-guide>${body}</div><div class="modal-foot"><button class="btn btn-primary" data-act="close-modal">Got it</button></div>`);
+  openModal(`${modalHead('Install the MPAC Hub app')}<div class="modal-body" data-pa-guide>${body}</div><div class="modal-foot">${notReady ? '<button class="btn btn-ghost" data-act="pa-reload">Reload and try again</button>' : ''}<button class="btn btn-primary" data-act="close-modal">Got it</button></div>`);
 }
 Object.assign(ACTS, {
   'pa-on': (d, el) => paEnable(el),
@@ -21218,11 +21234,20 @@ Object.assign(ACTS, {
   },
   async 'pa-install'() {
     if (PA_FILES.checked && PA_FILES.missing.length) return paCantInstall();   // the site lacks the app files
-    if (!PA.deferred) return paGuide();   // iPhone, or Chrome hasn't offered it: the steps
+    // Since 6.3: on Android (and Chrome or Edge on a computer), if Chrome hasn't offered the install yet, wait a moment for
+    // it ("Getting ready…") and open Chrome's install box as soon as it does, instead of showing the steps.
+    if (!PA.deferred && !paIos() && !paInApp() && 'onbeforeinstallprompt' in window) {   // (inside WhatsApp etc. it never comes)
+      const btns = [...document.querySelectorAll('[data-act="pa-install"]')];
+      btns.forEach(b => { b.disabled = true; b.dataset.paLabel = b.innerHTML; b.innerHTML = '<span class="spinner spinner-sm"></span> Getting ready…'; });
+      await paWaitPrompt(PA_WAIT);
+      btns.forEach(b => { b.disabled = false; if (b.dataset.paLabel) b.innerHTML = b.dataset.paLabel; delete b.dataset.paLabel; });
+    }
+    if (!PA.deferred) return paGuide(true);   // iPhone, or Chrome still hasn't offered it: the steps
     const ev = PA.deferred; PA.deferred = null;
-    try { ev.prompt(); const c = await ev.userChoice; if (c && c.outcome === 'dismissed') PA.deferred = null; } catch (_) { paGuide(); }
+    try { await ev.prompt(); const c = await ev.userChoice; if (c && c.outcome === 'accepted') toast('Installing MPAC Hub…'); } catch (_) { paGuide(true); }
     render();
   },
+  'pa-reload': () => { try { location.reload(); } catch (_) {} },
   'pa-nudge-off': (d) => { try { localStorage.setItem('mpac-pa-nudge', d.all ? 'all' : 'no'); } catch (_) {} render(); },
 });
 
