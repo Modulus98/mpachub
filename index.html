@@ -1631,7 +1631,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications, 6.0 = event registration) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '6.1 · 26 Nov 2026';
+const HUB_VERSION = '6.2 · 27 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -4379,7 +4379,7 @@ table.f .sm { font-size: 9pt; }
 table.f .big { font-size: 11.5pt; font-weight: 700; }
 td.tall { height: 42mm; } td.mid { height: 30mm; }
 td.esg { height: 15mm; } td.sdg { height: 14mm; vertical-align: top; } td.sdg .sm { font-size: 8.5pt; }
-.sdg-in { white-space: normal; margin-top: 8pt; } .sdg-h { font-weight: 700; margin-bottom: 2pt; } .sdg-l { margin: 0 0 2pt; } td.box { height: 50mm; } td.h26 { height: 25mm; } td.h30 { height: 30mm; } td.h20 { height: 20mm; }
+.sdg-in { white-space: normal; margin-top: 8pt; } .sdg-page { font-size: 10.5pt; } .sdg-page .sdg-h { display: none; } .sdg-page .sdg-l { margin: 0 0 6pt; } .sdg-h { font-weight: 700; margin-bottom: 2pt; } .sdg-l { margin: 0 0 2pt; } td.box { height: 50mm; } td.h26 { height: 25mm; } td.h30 { height: 30mm; } td.h20 { height: 20mm; }
 td.row { height: 9mm; }
 .pre { white-space: pre-wrap; }
 .circ { display: inline-block; min-width: 20pt; padding: 1pt 5pt; border: 1.4pt solid #000; border-radius: 50%; font-weight: 700; }
@@ -4428,24 +4428,34 @@ ${o.css || ''}
 (function () {
   function fit(sheet) {
     if (sheet.closest && sheet.closest('.nofit')) return;
-    // where the content may end: the page less the printed bottom margin (20 mm; 16 mm landscape), from the sheet's top
-    var probe = document.createElement('div'); probe.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:' + (sheet.classList.contains('land') ? '194mm' : '277mm') + ';visibility:hidden;pointer-events:none';
+    // The page as the Hub's PDF maker sees it (q-docshare.js): the whole sheet, its margins included, must stay within one
+    // A4 sheet (297 mm; 210 mm landscape), or the PDF gets a second page. Printing has a little more room, so it fits too.
+    var probe = document.createElement('div'); probe.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:' + (sheet.classList.contains('land') ? '210mm' : '297mm') + ';visibility:hidden;pointer-events:none';
     sheet.appendChild(probe);
     // smaller text, then (at 9 pt) shorter empty boxes, then smaller text again
     var limit = probe.getBoundingClientRect().height + 0.5, steps = [10, 9.5, 9, 'tight', 8.5, 8, 7.5], i = 0;
-    var over = function () {
-      var top = sheet.getBoundingClientRect().top, bottom = 0, kids = sheet.children;
-      for (var k = 0; k < kids.length; k++) {
-        var c = kids[k]; if (c === probe || getComputedStyle(c).position === 'absolute') continue;   // the watermark, the footer
-        bottom = Math.max(bottom, c.getBoundingClientRect().bottom - top);
-      }
-      return bottom > limit;
-    };
+    var over = function () { return sheet.getBoundingClientRect().height > limit; };
     if (over()) { sheet.style.setProperty('--fit', '10.5pt'); sheet.classList.add('fit'); }
     while (over() && i < steps.length) { if (steps[i] === 'tight') sheet.classList.add('fit-tight'); else sheet.style.setProperty('--fit', steps[i] + 'pt'); i++; }
     probe.remove();
+    // Still too long at the smallest text: the SDGs (only they) move to a page of their own right after this one, and the
+    // page fits again from the normal size.
+    var sdg = over() && sheet.querySelector('.sdg-in[data-sdg-move]');
+    if (sdg) {
+      var page = document.createElement('div'); page.className = 'sheet';
+      var wm = sheet.querySelector('.wm'), ft = sheet.querySelector('.foot');
+      if (wm) page.appendChild(wm.cloneNode(true));
+      var h = document.createElement('h2'); h.className = 'part'; h.textContent = sdg.getAttribute('data-sdg-move'); page.appendChild(h);
+      var box = document.createElement('div'); box.className = 'sdg-page'; while (sdg.firstChild) box.appendChild(sdg.firstChild); page.appendChild(box);
+      if (ft) page.appendChild(ft.cloneNode(true));
+      sdg.removeAttribute('data-sdg-move');
+      sdg.innerHTML = '<div class="sdg-l"><b>' + sdg.getAttribute('data-goals').replace(/[<&]/g, '') + ':</b> see the next page.</div>';
+      sheet.parentNode.insertBefore(page, sheet.nextSibling);
+      sheet.classList.remove('fit', 'fit-tight'); sheet.style.removeProperty('--fit');
+      fit(sheet);
+    }
   }
-  var go = function () { var l = document.querySelectorAll('.sheet'); for (var k = 0; k < l.length; k++) fit(l[k]); };
+  var go = function () { var l = [].slice.call(document.querySelectorAll('.sheet')); for (var k = 0; k < l.length; k++) fit(l[k]); };
   go();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(go);
 })();
@@ -16905,6 +16915,11 @@ function dsCuts(sh, r, mmPerPx, heightMm) {
   const page = 297 / mmPerPx, bottom = 20 / mmPerPx, topCont = 18 / mmPerPx;
   const total = r.height;
   if (heightMm <= 297.5) return [0, total];
+  // Since 6.2: a sheet that is only longer than A4 because of its empty bottom margin stays one page (the margin is cut),
+  // never a second page with nothing on it.
+  let used = 0;
+  for (const c of sh.children) { if (getComputedStyle(c).position === 'absolute') continue; used = Math.max(used, c.getBoundingClientRect().bottom - r.top); }
+  if ((used + bottom) * mmPerPx <= 297.5) return [0, Math.min(total, page)];
   const ends = [...sh.querySelectorAll('tr, p, li, h1, h2, h3, .np, table, img')].map(el => el.getBoundingClientRect().bottom - r.top).filter(y => y > 0 && y < total).sort((a, b) => a - b);
   const cuts = [0];
   let y = 0, first = true;
@@ -18182,7 +18197,9 @@ const sdgLines = (s) => s.goals.map(n => { const g = sdgOf(n); return `<div clas
 function sdgInCell(b, kind) {
   const s = sdgData(b); if (!s.goals.length) return '';
   const head = `<div class="sdg-h">${kind === 'report' ? 'Sustainable Development Goals (SDGs) achieved' : 'Sustainable Development Goals (SDGs) this activity supports'}</div>`;
-  return sdgFits(b, kind) ? `<div class="sdg-in">${head}${sdgLines(s)}</div>` : `<div class="sdg-in">${head}<div class="sdg-l">SDG ${s.goals.join(', ')}: see the next page.</div></div>`;
+  // data-sdg-move: if the page still can't fit at the smallest text (printShell), the goals move to a page of their own
+  const move = kind === 'report' ? 'Additional Comments (continued): Sustainable Development Goals (SDGs) achieved' : 'Expected Outcome (continued): Sustainable Development Goals (SDGs) this activity supports';
+  return sdgFits(b, kind) ? `<div class="sdg-in" data-sdg-move="${P(move)}" data-goals="SDG ${s.goals.join(', ')}">${head}${sdgLines(s)}</div>` : `<div class="sdg-in">${head}<div class="sdg-l">SDG ${s.goals.join(', ')}: see the next page.</div></div>`;
 }
 const docSdgOutcome = (b) => `${P(b.outcome)}${sdgInCell(b, 'proposal')}`;
 const docSdgComments = (b) => `<tr><td class="b h20" style="width:23%">Additional Comments</td><td class="pre">${P(b.comments)}${sdgInCell(b, 'report')}</td></tr>`;
