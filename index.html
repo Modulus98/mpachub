@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17151F">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=64">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MPAC Hub">
@@ -1633,7 +1633,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications, 6.0 = event registration) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '6.3 · 27 Nov 2026';
+const HUB_VERSION = '6.4 · 27 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -21166,7 +21166,10 @@ const PA_FILES = { checked: false, missing: [] };
 // Since 6.1 each file is also checked for what it is: a site that is missing a file often answers with the Hub's page instead
 // (status 200), which no browser can use. detail: [{ name, ok, why }].
 async function paCheckFiles(fetcher = fetch) {
-  const need = [['manifest.webmanifest', '/manifest.webmanifest', 'json'], ['sw.js', '/sw.js', 'js'], ['icons/icon-192.png', '/icons/icon-192.png', 'png'], ['icons/icon-512.png', '/icons/icon-512.png', 'png']];
+  // the icons the page's manifest names (with their ?v=), as the browser fetches them
+  const man = await fetcher('/manifest.webmanifest', { cache: 'no-store' }).then(r => (r && r.ok ? r.clone().json() : null)).catch(() => null);
+  const iconUrl = (size, fallback) => { const i = man && Array.isArray(man.icons) ? man.icons.find(x => x && x.sizes === size && (!x.purpose || /\bany\b/.test(x.purpose)) && typeof x.src === 'string') : null; return i ? i.src : fallback; };
+  const need = [['manifest.webmanifest', '/manifest.webmanifest', 'json'], ['sw.js', '/sw.js', 'js'], ['icons/icon-192.png', iconUrl('192x192', '/icons/icon-192.png'), 'png'], ['icons/icon-512.png', iconUrl('512x512', '/icons/icon-512.png'), 'png']];
   const detail = await Promise.all(need.map(async ([name, url, kind]) => {
     try {
       const r = await fetcher(url, { cache: 'no-store' });
@@ -21180,6 +21183,13 @@ async function paCheckFiles(fetcher = fetch) {
         if (!sizes.includes('192x192') || !sizes.includes('512x512')) return { name, ok: false, why: 'its icons are missing' };
       }
       if (kind === 'png' && type && !/image\/png/i.test(type)) return { name, ok: false, why: 'not a PNG picture' };
+      // Since 6.4: also as this browser sees it (its own saved copy), and that it opens as a picture of the right size.
+      if (kind === 'png' && fetcher === fetch) {
+        const plain = await fetch(url).catch(() => null);
+        if (!plain || !plain.ok) return { name, ok: false, why: 'this browser kept an old “not found” for it: clear the site’s data, or deploy 6.4 (new icon addresses)' };
+        const px = await new Promise((res) => { const im = new Image(); im.onload = () => res(Math.min(im.naturalWidth, im.naturalHeight)); im.onerror = () => res(0); im.src = url + (url.includes('?') ? '&' : '?') + 'check=' + Date.now(); });
+        if (px < 144) return { name, ok: false, why: px ? 'too small (' + px + ' px)' : 'doesn’t open as a picture' };
+      }
       if (kind === 'js' && type && !/javascript/i.test(type)) return { name, ok: false, why: 'not served as JavaScript' };
       return { name, ok: true, why: '' };
     } catch (_) { return { name, ok: false, why: 'couldn’t be fetched' }; }

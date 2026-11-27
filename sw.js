@@ -17,7 +17,7 @@ if (cfg && cfg.apiKey && cfg.messagingSenderId) {
 }
 function show(d) {
   if (!d || !d.title) return undefined;
-  return self.registration.showNotification(String(d.title).slice(0, 80), { body: String(d.body || '').slice(0, 200), icon: '/icons/icon-192.png', badge: '/icons/badge-72.png', tag: String(d.tag || d.type || 'mpac'), data: { url: String(d.url || '/') } });
+  return self.registration.showNotification(String(d.title).slice(0, 80), { body: String(d.body || '').slice(0, 200), icon: '/icons/icon-192.png?v=64', badge: '/icons/badge-72.png?v=64', tag: String(d.tag || d.type || 'mpac'), data: { url: String(d.url || '/') } });
 }
 if (!FCM) self.addEventListener('push', (e) => {
   let d = {}; try { const j = e.data ? e.data.json() : {}; d = j.data || j; } catch (_) { d = {}; }
