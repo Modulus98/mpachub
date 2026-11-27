@@ -1631,7 +1631,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications, 6.0 = event registration) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '6.0 · 26 Nov 2026';
+const HUB_VERSION = '6.1 · 26 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -4409,6 +4409,10 @@ table.mt { margin-top: 0; } table.mt tr { break-inside: avoid; }
 .esig-t { display: block; max-height: 13mm; max-width: 55mm; margin: .5mm 0; }
 ${o.landscape ? '@page { size: A4 landscape; margin: 12mm 14mm; } .sheet { width: 297mm; min-height: 210mm; padding: 12mm 14mm 16mm; }' : ''}
 ${o.css || ''}
+/* fit to one page (since 6.1): the script at the end shrinks the content column's text a step at a time */
+.sheet.fit table.f tr > td:nth-child(2):last-child, .sheet.fit table.f tr > td:nth-child(2):last-child * { font-size: var(--fit); line-height: 1.32; }   /* the content column of label | content rows */
+.sheet.fit-tight td.tall { height: 30mm; } .sheet.fit-tight td.mid { height: 22mm; } .sheet.fit-tight td.box { height: 38mm; }
+.sheet.fit-tight td.h30 { height: 22mm; } .sheet.fit-tight td.h26 { height: 20mm; } .sheet.fit-tight td.h20 { height: 14mm; }
 @media screen and (max-width: 860px) { .sheet { zoom: .78; } }
 @media screen and (max-width: 640px) { .sheet { zoom: .5; } }
 @media print {
@@ -4419,7 +4423,33 @@ ${o.css || ''}
   .foot { display: none; }
   tr, .np, .signs { break-inside: avoid; }
 }
-</style></head><body>${sheets.map(s => `<div class="sheet">${o.watermark ? '<div class="wm">DRAFT</div>' : ''}${s}${o.rev ? '<div class="foot">Rev: 01<br>Effective Date: Jan 2024</div>' : ''}</div>`).join('')}</body></html>`;
+</style></head><body>${sheets.map(s => `<div class="sheet">${o.watermark ? '<div class="wm">DRAFT</div>' : ''}${s}${o.rev ? '<div class="foot">Rev: 01<br>Effective Date: Jan 2024</div>' : ''}</div>`).join('')}<script>/* Fit each page (since 6.1): while a page's content runs past A4, the content column's text gets 0.5 pt smaller
+(down to 7.5 pt; at 9 pt empty boxes also get shorter). Runs before the page is printed or turned into a PDF. */
+(function () {
+  function fit(sheet) {
+    if (sheet.closest && sheet.closest('.nofit')) return;
+    // where the content may end: the page less the printed bottom margin (20 mm; 16 mm landscape), from the sheet's top
+    var probe = document.createElement('div'); probe.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:' + (sheet.classList.contains('land') ? '194mm' : '277mm') + ';visibility:hidden;pointer-events:none';
+    sheet.appendChild(probe);
+    // smaller text, then (at 9 pt) shorter empty boxes, then smaller text again
+    var limit = probe.getBoundingClientRect().height + 0.5, steps = [10, 9.5, 9, 'tight', 8.5, 8, 7.5], i = 0;
+    var over = function () {
+      var top = sheet.getBoundingClientRect().top, bottom = 0, kids = sheet.children;
+      for (var k = 0; k < kids.length; k++) {
+        var c = kids[k]; if (c === probe || getComputedStyle(c).position === 'absolute') continue;   // the watermark, the footer
+        bottom = Math.max(bottom, c.getBoundingClientRect().bottom - top);
+      }
+      return bottom > limit;
+    };
+    if (over()) { sheet.style.setProperty('--fit', '10.5pt'); sheet.classList.add('fit'); }
+    while (over() && i < steps.length) { if (steps[i] === 'tight') sheet.classList.add('fit-tight'); else sheet.style.setProperty('--fit', steps[i] + 'pt'); i++; }
+    probe.remove();
+  }
+  var go = function () { var l = document.querySelectorAll('.sheet'); for (var k = 0; k < l.length; k++) fit(l[k]); };
+  go();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(go);
+})();
+<\/script></body></html>`;
 }
 
 // Offline module: names and dates for the sign-off boxes are typed in (body.signoff),
@@ -18136,7 +18166,8 @@ function docSdgCard(d, b, ed) {
 }
 // Since 5.6 the goals print inside a cell: Expected Outcome (proposal) or Additional Comments (report), each goal on its
 // own line. When the text would not fit on that page they go on a page of their own right after it, and the cell says so.
-const SDG_FIT = { proposal: 62, report: 22 };   // mm the goals may add to that page (checked by printing many combinations)
+// Since 6.1 each page shrinks its content column's text to fit (printShell), so the goals stay in the cell unless very long.
+const SDG_FIT = { proposal: 130, report: 95 };   // mm the goals may add to that page before getting a page of their own
 function sdgEstimate(s) {
   return 6 + s.goals.reduce((t, n) => {
     const g = sdgOf(n), txt = `SDG ${n} ${g[1]}: ` + str(s.why['g' + n]);
@@ -21113,14 +21144,28 @@ const paShowInstall = () => !paStandalone() && (!!PA.deferred || paIos() || paAn
 const paInApp = () => /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|TikTok|musical_ly|Snapchat|Twitter|; wv\)/i.test(paUa());
 // The app files beside index.html (5.0): without them no browser can install the Hub. Checked once on the real site.
 const PA_FILES = { checked: false, missing: [] };
+// Since 6.1 each file is also checked for what it is: a site that is missing a file often answers with the Hub's page instead
+// (status 200), which no browser can use. detail: [{ name, ok, why }].
 async function paCheckFiles(fetcher = fetch) {
-  const need = [['manifest.webmanifest', '/manifest.webmanifest'], ['sw.js', '/sw.js'], ['icons/icon-192.png', '/icons/icon-192.png'], ['icons/icon-512.png', '/icons/icon-512.png']];
-  const missing = [];
-  await Promise.all(need.map(async ([name, url]) => {
-    try { const r = await fetcher(url, { cache: 'no-store' }); if (!r.ok || (name.endsWith('.webmanifest') && !(await r.clone().json().catch(() => null)))) missing.push(name); }
-    catch (_) { missing.push(name); }
+  const need = [['manifest.webmanifest', '/manifest.webmanifest', 'json'], ['sw.js', '/sw.js', 'js'], ['icons/icon-192.png', '/icons/icon-192.png', 'png'], ['icons/icon-512.png', '/icons/icon-512.png', 'png']];
+  const detail = await Promise.all(need.map(async ([name, url, kind]) => {
+    try {
+      const r = await fetcher(url, { cache: 'no-store' });
+      if (!r.ok) return { name, ok: false, why: `not on the site (${r.status})` };
+      const type = String((r.headers && r.headers.get && r.headers.get('content-type')) || '');
+      if (/text\/html/i.test(type)) return { name, ok: false, why: 'the site answers with a web page instead (the file isn’t there)' };
+      if (kind === 'json') {
+        const j = await r.clone().json().catch(() => null);
+        if (!j) return { name, ok: false, why: 'not a valid manifest' };
+        const sizes = (Array.isArray(j.icons) ? j.icons : []).map(i => String(i.sizes || ''));
+        if (!sizes.includes('192x192') || !sizes.includes('512x512')) return { name, ok: false, why: 'its icons are missing' };
+      }
+      if (kind === 'png' && type && !/image\/png/i.test(type)) return { name, ok: false, why: 'not a PNG picture' };
+      if (kind === 'js' && type && !/javascript/i.test(type)) return { name, ok: false, why: 'not served as JavaScript' };
+      return { name, ok: true, why: '' };
+    } catch (_) { return { name, ok: false, why: 'couldn’t be fetched' }; }
   }));
-  PA_FILES.checked = true; PA_FILES.missing = missing.sort();
+  PA_FILES.checked = true; PA_FILES.detail = detail; PA_FILES.missing = detail.filter(d => !d.ok).map(d => d.name).sort();
   if (typeof scheduleRender === 'function') scheduleRender();
   return PA_FILES.missing;
 }
@@ -21145,7 +21190,7 @@ function paGuide() {
     ? `<ol class="pa-guide">${step(1, `Tap <b>Share</b> <span class="pa-ic">${share}</span> in Safari’s toolbar.`)}${step(2, `Tap <b>Add to Home Screen</b> <span class="pa-ic">${plus}</span> (scroll down if you don’t see it).`)}${step(3, 'Tap <b>Add</b>. Then open <b>MPAC Hub</b> from your Home Screen and sign in.')}</ol>
        <p class="small muted" style="margin:12px 0 0">iPhones let websites be installed only this way. Use Safari (iOS 16.4 or later).</p>`
     : `<ol class="pa-guide">${step(1, 'Tap the menu <b>⋮</b> at the top right of Chrome.')}${step(2, 'Tap <b>Install app</b> (or <b>Add to Home screen</b>).')}${step(3, 'Tap <b>Install</b>. Then open <b>MPAC Hub</b> from your home screen.')}</ol>
-       <p class="small muted" style="margin:12px 0 0">If it says “This app cannot be installed”, open the Hub’s own address in Chrome (not a link inside another app), then try again.</p>`);
+       <p class="small muted" style="margin:12px 0 0">If Chrome says “This app cannot be installed”: open the Hub’s own address in Chrome (not a link inside another app), wait a few seconds after it loads, and press <b>Install</b> again. If it still says so, an Advisor should press <b>Check the app files</b> in Club settings.</p>`);
   openModal(`${modalHead('Install the MPAC Hub app')}<div class="modal-body" data-pa-guide>${body}</div><div class="modal-foot"><button class="btn btn-primary" data-act="close-modal">Got it</button></div>`);
 }
 Object.assign(ACTS, {
@@ -21174,7 +21219,7 @@ function paSettingsCard() {
       <label class="check full"><input type="checkbox" name="on" ${c.on ? 'checked' : ''}> <span>Send phone notifications</span></label>
       <p class="small muted full" style="margin:0">Also needed once, outside the Hub: in Vercel, FIREBASE_SERVICE_ACCOUNT (the service account key, as JSON or base64) and CRON_SECRET (any long random text), and deploying from GitHub. See the README, “Phone app and notifications”.</p>
       <div class="form-error full" data-err hidden></div>
-      <div class="full row row-wrap"><button class="btn btn-primary btn-sm" type="submit">Save</button><button type="button" class="btn btn-ghost btn-sm" data-act="pa-check">Check the setup</button><button type="button" class="btn btn-ghost btn-sm" data-act="pa-daily" data-dry="1">Daily reminder: who would get it</button><button type="button" class="btn btn-subtle btn-sm" data-act="pa-daily">Send it now</button></div>
+      <div class="full row row-wrap"><button class="btn btn-primary btn-sm" type="submit">Save</button><button type="button" class="btn btn-ghost btn-sm" data-act="pa-check">Check the setup</button><button type="button" class="btn btn-ghost btn-sm" data-act="pa-files">Check the app files</button><button type="button" class="btn btn-ghost btn-sm" data-act="pa-daily" data-dry="1">Daily reminder: who would get it</button><button type="button" class="btn btn-subtle btn-sm" data-act="pa-daily">Send it now</button></div>
       <p class="small muted full" style="margin:0">The daily reminder runs by itself every morning at 9:00 (Vercel Cron; needs CRON_SECRET in Vercel): the committee get how many unread items they have, club members get tomorrow’s events.</p>
     </div></form></div>`;
 }
@@ -21289,6 +21334,24 @@ Object.assign(ACTS, {
       if (!r || !r.ok) return paShowResult('Daily reminder', [['Sender', esc(paErr(r))]]);
       if (r.off) return paShowResult('Daily reminder', [['Phone notifications', 'Switched off in this card']]);
       paShowResult(dry ? 'Daily reminder: who would get it' : 'Daily reminder: sent', [['Committee and Advisors', `${num(r.committee && r.committee.people)} with something unread${dry ? '' : `, ${num(r.committee && r.committee.sent)} sent`}`], ['Club members', `${num(r.members && r.members.events)} event${num(r.members && r.members.events) === 1 ? '' : 's'} tomorrow, ${num(r.members && r.members.devices)} phones${dry ? '' : `, ${num(r.members && r.members.sent)} sent`}`]]);
+    });
+  },
+});
+
+/* ---------------- 6.1: why "This app cannot be installed" ---------------- */
+Object.assign(ACTS, {
+  async 'pa-files'(d, el) {
+    if (!/^https:$/.test(location.protocol)) return toast('Only on the real Hub (its https address).', true);
+    await withBusy(el, async () => {
+      await paCheckFiles();
+      let sw = 'Not running';
+      try { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration('/'); if (r && (r.active || r.waiting || r.installing)) sw = 'Running'; } catch (_) {}
+      const rows = (PA_FILES.detail || []).map(x => [x.name, x.ok ? `<span class="good">${ic('check', 12)} On the site</span>` : `<span class="bad">${esc(x.why)}</span>`]);
+      rows.push(['Background script', sw === 'Running' ? `<span class="good">${ic('check', 12)} Running</span>` : '<span class="bad">Not running yet: reload the Hub once the files are on the site</span>']);
+      rows.push(['Install offered here', PA.deferred ? `<span class="good">${ic('check', 12)} Yes</span>` : paStandalone() ? 'Already installed' : '<span class="muted">Not now (normal on a computer without Chrome or Edge, or on an iPhone)</span>']);
+      paShowResult('The app files on this site', rows);
+      const body = document.querySelector('[data-pa-result]');
+      if (body && PA_FILES.missing.length) body.insertAdjacentHTML('beforeend', `<p class="small" style="margin:12px 0 0">Phones say <b>“This app cannot be installed”</b> until these are on the site. Deploy everything from GitHub (the whole <span class="mono">mpac-hub.zip</span>), not just <span class="mono">index.html</span>: <span class="mono">public/manifest.webmanifest</span>, <span class="mono">public/sw.js</span> and the <span class="mono">public/icons/</span> folder.</p>`);
     });
   },
 });
