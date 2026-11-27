@@ -1563,6 +1563,11 @@ a.btn.disabled{opacity:.45;pointer-events:none}
 .er-ticket{font-family:var(--mono, ui-monospace, monospace);font-size:20px;letter-spacing:.12em}
 /* the Install button while it waits for Chrome (since 6.3) */
 .spinner.spinner-sm{width:14px;height:14px;border-width:2px;display:inline-block;vertical-align:-2px;margin:0 6px 0 0}
+/* ---------- academic calendar: which file to use (f-calendar.js, since 6.5) ---------- */
+.cal-use-box{margin-bottom:16px}
+.cal-use{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.cal-use-opts{display:flex;flex-direction:column;gap:4px;padding-left:2px}
+.cal-how{align-items:flex-start;line-height:1.45}
 
 </style>
 </head>
@@ -1633,7 +1638,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications, 6.0 = event registration) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '6.4 · 27 Nov 2026';
+const HUB_VERSION = '6.5 · 27 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -10270,12 +10275,24 @@ function calMerge(srcs, picks) {
   });
   return { hits, conflicts };
 }
+// Since 6.5: when two or more files have tabs for one programme, the Advisor chooses which file it uses (calImp.use:
+// programme → file name, or 'all' to cross-check them). A new file's tabs don't silently join an earlier file's.
+const calUseOf = (k) => ((calImp && calImp.use) || {})[k] || 'all';
+const calProgFiles = (k) => [...new Set(((calImp && calImp.sources) || []).filter(s => s.prog === k).map(s => s.file))];
+// Adds a file's sources to the import being prepared; a programme that already had a file switches to the new one.
+function calImpAdd(prev, srcs, file) {
+  if (!prev) { const view = (srcs.find(s => s.prog) || {}).prog || 'dip'; return { files: [file], sources: srcs, picks: {}, built: {}, edited: {}, view, use: {} }; }
+  const use = { ...(prev.use || {}) }, moved = [];
+  [...new Set(srcs.filter(s => s.prog).map(s => s.prog))].forEach(k => { if (prev.sources.some(s => s.prog === k)) { use[k] = file; moved.push(k); } });
+  return { ...prev, busy: false, files: [...prev.files, file], sources: [...prev.sources, ...srcs], use, moved };
+}
 function calImpRebuild(only) {
   if (!calImp || calImp.fromStored) return;
-  calImp.built = calImp.built || {}; calImp.edited = calImp.edited || {}; calImp.picks = calImp.picks || {};
+  calImp.built = calImp.built || {}; calImp.edited = calImp.edited || {}; calImp.picks = calImp.picks || {}; calImp.use = calImp.use || {};
   calImpProgs().forEach(p => {
     if (only && only !== p.key) return;
-    const srcs = calImp.sources.filter(s => s.prog === p.key);
+    const use = calUseOf(p.key);
+    const srcs = calImp.sources.filter(s => s.prog === p.key && (use === 'all' || s.file === use || !calProgFiles(p.key).includes(use)));
     delete calImp.edited[p.key];
     if (!srcs.length) { delete calImp.built[p.key]; return; }
     const { hits, conflicts } = calMerge(srcs, calImp.picks[p.key]);
@@ -10323,7 +10340,12 @@ function calSourcesCard() {
       <div class="cal-tabs">${recent.map(yr).join('')}</div>${older.length ? `<details class="cal-older"><summary class="small">Older tabs (${older[0]}${older.length > 1 ? '–' + older[older.length - 1] : ''})</summary><div class="cal-tabs">${older.map(yr).join('')}</div></details>` : ''}</div>`;
   }).join('');
   const touched = Object.keys(I.edited || {}).length || Object.values(I.picks || {}).some(x => Object.keys(x).length);
-  return `<div class="card"><div class="card-head"><div><h3>Files and tabs</h3><div class="sub">Choose the programme each tab or column belongs to. Tick more than one for a programme to cross-check them.</div></div>
+  const choose = calImpProgs().filter(p => calProgFiles(p.key).length > 1).map(p => { const fs = calProgFiles(p.key), u = calUseOf(p.key);
+    return `<div class="cal-use" data-cal-use="${esc(p.key)}"><b>${esc(p.label)}</b><span class="small muted">${fs.length} files have ${esc(p.label)} weeks. Use:</span>
+      <div class="cal-use-opts">${fs.map(f => `<label class="check small"><input type="radio" name="cal-use-${esc(p.key)}" value="${esc(f)}" data-change="cal-use" data-p="${esc(p.key)}" ${u === f ? 'checked' : ''}> <span>${esc(f)}</span></label>`).join('')}
+        <label class="check small"><input type="radio" name="cal-use-${esc(p.key)}" value="all" data-change="cal-use" data-p="${esc(p.key)}" ${u === 'all' || !fs.includes(u) ? 'checked' : ''}> <span>All of them, joined (where they differ, you choose)</span></label></div></div>`; }).join('');
+  const chooseCard = choose ? `<div class="notice info cal-use-box" data-cal-choose>${ic('info', 17)}<div style="flex:1"><b>Which file to use</b>${choose}</div></div>` : '';
+  return `${chooseCard}<div class="card"><div class="card-head"><div><h3>Files and tabs</h3><div class="sub">Choose the programme each tab or column belongs to. Tick more than one for a programme to cross-check them.</div></div>
     <button type="button" class="btn btn-ghost btn-sm" data-act="cal-file-pick">${ic('plus', 14)} Add another file</button></div>
     <div class="card-body stack" style="gap:16px">${files}${touched ? '<p class="small muted">Changing these undoes your choices and fixes below.</p>' : ''}</div></div>`;
 }
@@ -10405,16 +10427,24 @@ Object.assign(CHANGES, {
         srcs = calAutoAssign(calSourcesFromWorkbook(wb, f.name), new Date().getFullYear());
       }
       if (!srcs.length) { calImp = prev; render(); return toast('No “ACADEMIC CALENDAR” tabs found in that file.', true); }
-      const view = (srcs.find(s => s.prog) || {}).prog || 'dip';
-      calImp = prev ? { ...prev, busy: false, files: [...prev.files, f.name], sources: [...prev.sources, ...srcs] } : { files: [f.name], sources: srcs, picks: {}, built: {}, edited: {}, view };
+      calImp = calImpAdd(prev, srcs, f.name);
       calImpRebuild(); render();
+      if (calImp.moved && calImp.moved.length) toast(`${calImp.moved.map(k => (calImpProgs().find(p => p.key === k) || { label: k }).label).join(' and ')}: using ${f.name}. Choose the file under “Which file to use”.`);
     } catch (e) { if (!(e && e.calMsg)) console.error(e); calImp = prev; render(); toast(e && e.calMsg ? e.message : 'Couldn’t read that file. ' + friendlyError(e), true); }
+  },
+  'cal-use'(el) {
+    if (!calImp) return;
+    const k = el.dataset.p; calImp.use = calImp.use || {}; calImp.use[k] = el.value;
+    if (calImp.picks) delete calImp.picks[k];
+    calImpRebuild(k); calImp.view = k; scheduleRender();
   },
   'cal-src'(el) {
     if (!calImp) return;
     const s = calImp.sources.find(x => x.id === el.dataset.id); if (!s) return;
     const was = s.prog;
     s.prog = calImpProgs().some(p => p.key === el.value) ? el.value : '';
+    // choosing a programme for a tab of another file than the one in use: cross-check them all, so the choice counts
+    if (s.prog && calImp.use && calImp.use[s.prog] && calImp.use[s.prog] !== 'all' && calImp.use[s.prog] !== s.file) calImp.use[s.prog] = 'all';
     [was, s.prog].filter(Boolean).forEach(k => { if (calImp.picks) delete calImp.picks[k]; calImpRebuild(k); });
     if (s.prog) calImp.view = s.prog;
     scheduleRender();
@@ -10466,6 +10496,8 @@ Object.assign(ACTS, {
       progs.push({ key: k, label, weeks, sems: calSemsOf(weeks).map(s => ({ n: s.n, label: s.label })), sources });
     }
     const open = keys.reduce((n, k) => n + (calImp.built[k].conflicts || []).length, 0);
+    // Since 6.5: with a calendar stored, ask whether these files add to it (default) or replace it.
+    if (S.data.calendar && !calImp.fromStored) return calSaveHowModal(progs, open);
     // A programme this import doesn't cover (say the Diploma, when only the UCSI PDF was added) keeps its stored weeks.
     const kept = calImp.fromStored ? [] : calKeptProgs(keys);
     if (S.data.calendar && !calImp.fromStored && !(await confirmDialog({ title: 'Replace the stored calendar?', body: `${progs.map(p => `<b>${esc(p.label)}</b>: ${p.weeks.length} weeks`).join(' · ')} replace the current weeks.${kept.length ? ` ${kept.map(p => esc(p.label)).join(' and ')} keep${kept.length === 1 ? 's' : ''} ${kept.length === 1 ? 'its' : 'their'} stored weeks.` : ''}${open ? ` ${open} cross-checked week${open === 1 ? '' : 's'} use the label${open === 1 ? '' : 's'} you chose.` : ''}`, confirm: 'Replace' }))) return;
@@ -10511,6 +10543,63 @@ HOOKS.seed.push((ctx) => {
 });
 
 Object.assign(ACTS, { 'cal-file-pick'() { const f = document.getElementById('cal-file'); if (f) f.click(); } });
+
+/* ---------------- 6.5: add to the stored calendar, or replace it ---------------- */
+// One programme: the stored weeks before the first and after the last imported week are kept; the imported weeks win
+// where they overlap. The semesters are numbered again over the whole set (calBuild), and at most CAL_MAX_WEEKS kept
+// (the oldest go first).
+function calMergeStored(stored, imported) {
+  if (!arr(imported).length) return { weeks: arr(stored).slice(), kept: arr(stored).length, dropped: 0 };
+  const a = imported[0].start, z = imported[imported.length - 1].start;
+  const keep = arr(stored).filter(w => calIsDate(w.start) && (w.start < a || w.start > z));
+  const all = [...keep, ...imported].sort((x, y) => x.start.localeCompare(y.start));
+  const hits = all.map(w => (w.kind === 'teach' ? { date: w.start, kind: 'teach', n: w.n } : { date: w.start, kind: w.kind }));
+  const years = [...new Set(all.map(w => Number(w.start.slice(0, 4))))];
+  let weeks = calBuild(hits, years).weeks, dropped = 0;
+  if (weeks.length > CAL_MAX_WEEKS) { dropped = weeks.length - CAL_MAX_WEEKS; weeks = weeks.slice(dropped); }
+  return { weeks, kept: keep.length, dropped };
+}
+const calSpan = (ws) => (ws.length ? `${calSemLabel(ws[0].start, ws[0].start).replace(/^\w+ /, (m) => m)} – ${calSemLabel(ws[ws.length - 1].start, ws[ws.length - 1].start)}` : '');
+let calPending = null;
+function calSaveHowModal(progs, open) {
+  const stored = new Map(arr((S.data.calendar || {}).progs).map(p => [p.key, arr(p.weeks)]));
+  calPending = { progs };
+  const rows = progs.map(p => { const st = stored.get(p.key) || [], m = calMergeStored(st, p.weeks);
+    return `<li><b>${esc(p.label)}</b>: ${p.weeks.length} weeks from the files (${esc(calSpan(p.weeks))})${st.length ? `; stored ${st.length} weeks (${esc(calSpan(st))}). Adding keeps <b>${m.kept}</b> of them${m.dropped ? `, and drops the oldest ${m.dropped} to stay within ${CAL_MAX_WEEKS} weeks` : ''}.` : '; nothing stored yet.'}</li>`; }).join('');
+  const kept = calKeptProgs(progs.map(p => p.key));
+  openModal(`${modalHead('Save the academic calendar')}
+    <form data-form="cal-save-how" novalidate><div class="modal-body"><div class="form-grid">
+      <ul class="full small" style="margin:0;padding-left:18px;line-height:1.6">${rows}${kept.length ? `<li>${kept.map(p => esc(p.label)).join(' and ')}: not in these files, ${kept.length === 1 ? 'keeps its' : 'keep their'} stored weeks.</li>` : ''}</ul>
+      ${open ? `<p class="full small" style="margin:0">${open} week${open === 1 ? '' : 's'} where the files differ use${open === 1 ? 's' : ''} your choice (or the first file’s label).</p>` : ''}
+      <label class="check full cal-how" data-cal-how="add"><input type="radio" name="how" value="add" checked> <span><b>Add to the stored calendar</b>: the files’ weeks go in; stored weeks the files don’t cover (earlier or later) stay.</span></label>
+      <label class="check full cal-how" data-cal-how="replace"><input type="radio" name="how" value="replace"> <span><b>Replace</b> the stored weeks of ${progs.map(p => esc(p.label)).join(' and ')} with only the files’ weeks.</span></label>
+      <div class="form-error full" data-err hidden></div>
+    </div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save calendar</button></div></form>`);
+}
+Object.assign(FORMS, {
+  async 'cal-save-how'(form, fd, btn) {
+    if (!calPending) return closeModal();
+    const how = val(fd, 'how') === 'replace' ? 'replace' : 'add';
+    const stored = new Map(arr((S.data.calendar || {}).progs).map(p => [p.key, arr(p.weeks)]));
+    const progs = calPending.progs.map(p => {
+      if (how === 'replace' || !stored.get(p.key) || !stored.get(p.key).length) return p;
+      const m = calMergeStored(stored.get(p.key), p.weeks);
+      const prevSrc = arr(((S.data.calendar || {}).progs || []).find(x => x.key === p.key) && S.data.calendar.progs.find(x => x.key === p.key).sources);
+      return { ...p, weeks: m.weeks, sems: calSemsOf(m.weeks).map(s => ({ n: s.n, label: s.label })), sources: [...new Set([...p.sources, ...prevSrc])].slice(0, 12) };
+    });
+    if (progs.some(p => !p.weeks.length || p.weeks.length > CAL_MAX_WEEKS || !p.weeks.every(calWeekOk))) return formErr(form, 'Some weeks aren’t valid after joining them. Choose Replace, or check the files.');
+    calKeptProgs(progs.map(p => p.key)).forEach(p => progs.push(p));
+    const rank = (k) => { const i = calImpProgs().findIndex(p => p.key === k); return i < 0 ? 99 : i; };
+    progs.sort((a, b) => rank(a.key) - rank(b.key));
+    await withBusy(btn, async () => {
+      try {
+        await Backend.setDoc('settings', 'calendar', { progs, updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name });
+        calImp = null; calPending = null; closeModal(); toast(how === 'add' ? 'Academic calendar saved: the files’ weeks added' : 'Academic calendar replaced'); render();
+      } catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
+});
 
 /* =====================================================================
    ACADEMIC CALENDAR FROM A PDF (module "cal")
