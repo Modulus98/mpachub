@@ -1638,7 +1638,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications, 6.0 = event registration) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '6.5 · 27 Nov 2026';
+const HUB_VERSION = '6.6 · 28 Nov 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -4363,14 +4363,14 @@ const stampDate = (ms) => ms ? (() => { const d = new Date(ms); return `${d.getD
 
 function printShell(title, sheets, o = {}) {
   const footer = o.rev ? `@page { @bottom-left { content: "Rev: 01\\A Effective Date: Jan 2024"; white-space: pre; font: italic 8pt Arial, Helvetica, sans-serif; color: #000; } }` : '';
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:ital,wght@0,400;0,700;1,400;1,700&display=block"><style>
 @page { size: A4; margin: 18mm 20mm 20mm; }
 ${footer}
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .tb { position: sticky; top: 0; z-index: 5; display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 10px 14px; margin: -18px 0 18px; background: #17151F; color: #ECE9F4; font: 14px Arial, sans-serif; }
 .tb button { font: 600 14px Arial, sans-serif; padding: 9px 16px; border-radius: 8px; border: 0; background: #5B3FD9; color: #fff; cursor: pointer; }
-body { margin: 0; padding: 18px 0; background: #e6e6ea; font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height: 1.38; color: #000; }
+body { margin: 0; padding: 18px 0; background: #e6e6ea; font-family: Arimo, Arial, 'Liberation Sans', Helvetica, sans-serif; font-size: 10.5pt; line-height: 1.38; color: #000; }
 .sheet { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto 18px; padding: 18mm 20mm 24mm; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.18); }
 .foot { position: absolute; left: 20mm; bottom: 10mm; font-size: 8pt; font-style: italic; line-height: 1.3; }
 .wm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; font-size: 110pt; font-weight: 700; color: rgba(190,40,40,.08); transform: rotate(-30deg); letter-spacing: 8px; }
@@ -4416,10 +4416,10 @@ table.mt { margin-top: 0; } table.mt tr { break-inside: avoid; }
 .esig-t { display: block; max-height: 13mm; max-width: 55mm; margin: .5mm 0; }
 ${o.landscape ? '@page { size: A4 landscape; margin: 12mm 14mm; } .sheet { width: 297mm; min-height: 210mm; padding: 12mm 14mm 16mm; }' : ''}
 ${o.css || ''}
-/* fit to one page (since 6.1): the script at the end shrinks the content column's text a step at a time */
-.sheet.fit table.f tr > td:nth-child(2):last-child, .sheet.fit table.f tr > td:nth-child(2):last-child * { font-size: var(--fit); line-height: 1.32; }   /* the content column of label | content rows */
-.sheet.fit-tight td.tall { height: 30mm; } .sheet.fit-tight td.mid { height: 22mm; } .sheet.fit-tight td.box { height: 38mm; }
-.sheet.fit-tight td.h30 { height: 22mm; } .sheet.fit-tight td.h26 { height: 20mm; } .sheet.fit-tight td.h20 { height: 14mm; }
+/* fit to one page (6.1, boxes fixed since 6.6): the text inside each fixed box gets smaller until it fits its box;
+   only if a page still runs over does the rest of the content column get smaller too */
+.boxfit { white-space: inherit; }
+.sheet.fit table.f tr > td:nth-child(2):last-child:not(.boxed), .sheet.fit table.f tr > td:nth-child(2):last-child:not(.boxed) * { font-size: var(--fit); line-height: 1.32; }   /* the content column of label | content rows */
 @media screen and (max-width: 860px) { .sheet { zoom: .78; } }
 @media screen and (max-width: 640px) { .sheet { zoom: .5; } }
 @media print {
@@ -4430,23 +4430,64 @@ ${o.css || ''}
   .foot { display: none; }
   tr, .np, .signs { break-inside: avoid; }
 }
-</style></head><body>${sheets.map(s => `<div class="sheet">${o.watermark ? '<div class="wm">DRAFT</div>' : ''}${s}${o.rev ? '<div class="foot">Rev: 01<br>Effective Date: Jan 2024</div>' : ''}</div>`).join('')}<script>/* Fit each page (since 6.1): while a page's content runs past A4, the content column's text gets 0.5 pt smaller
-(down to 7.5 pt; at 9 pt empty boxes also get shorter). Runs before the page is printed or turned into a PDF. */
+</style></head><body>${sheets.map(s => `<div class="sheet">${o.watermark ? '<div class="wm">DRAFT</div>' : ''}${s}${o.rev ? '<div class="foot">Rev: 01<br>Effective Date: Jan 2024</div>' : ''}</div>`).join('')}<script>/* Fit each page (since 6.1; fixed boxes, flexible text since 6.6): text too long for its box gets smaller to fit the box. Runs before the page is printed or turned into a PDF. */
 (function () {
+  // The boxes keep the form's sizes (Purpose, Expected Outcome, Additional Comments…): they never shrink. The text in a
+  // box that is too long for it gets smaller until it fits that box, but not below a floor (8 pt at first); past the
+  // floor the box grows with its text, as a table does. If the page then runs over, the floor comes down (to 6 pt).
+  var BOX_MM = { tall: 42, mid: 30, box: 38, h30: 30, h26: 26, h20: 20 };
+  function boxCells(sheet, pxPerMm) {
+    var out = [], rows = sheet.querySelectorAll('table.f tr');
+    for (var r = 0; r < rows.length; r++) {
+      var cells = rows[r].children; if (cells.length !== 2) continue;
+      var label = cells[0], cell = cells[1], mm = 0;
+      for (var k in BOX_MM) if (label.classList.contains(k)) mm = BOX_MM[k];
+      if (!mm || !cell.firstChild) continue;
+      var cs = getComputedStyle(cell), room = mm * pxPerMm - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 1;
+      var wrap = cell.querySelector(':scope > .boxfit');
+      if (!wrap) { wrap = document.createElement('div'); wrap.className = 'boxfit'; while (cell.firstChild) wrap.appendChild(cell.firstChild); cell.appendChild(wrap); cell.classList.add('boxed'); }
+      out.push({ cell: cell, wrap: wrap, room: room });
+    }
+    return out;
+  }
+  function fitBoxes(boxes, floorQ) {   // sizes in quarter points: 42 = 10.5 pt
+    boxes.forEach(function (b) {
+      var w = b.wrap, fits = function () { return w.getBoundingClientRect().height <= b.room; };
+      w.style.fontSize = ''; w.style.lineHeight = '';
+      if (fits()) { b.cell.removeAttribute('data-fit'); return; }
+      w.style.lineHeight = '1.3';
+      var lo = floorQ, hi = 42;
+      w.style.fontSize = (lo / 4) + 'pt';
+      if (fits()) { while (hi - lo > 1) { var mid = (lo + hi) >> 1; w.style.fontSize = (mid / 4) + 'pt'; if (fits()) lo = mid; else hi = mid; } }
+      w.style.fontSize = (lo / 4) + 'pt';
+      b.cell.setAttribute('data-fit', (lo / 4) + 'pt');
+    });
+  }
   function fit(sheet) {
     if (sheet.closest && sheet.closest('.nofit')) return;
     // The page as the Hub's PDF maker sees it (q-docshare.js): the whole sheet, its margins included, must stay within one
     // A4 sheet (297 mm; 210 mm landscape), or the PDF gets a second page. Printing has a little more room, so it fits too.
     var probe = document.createElement('div'); probe.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:' + (sheet.classList.contains('land') ? '210mm' : '297mm') + ';visibility:hidden;pointer-events:none';
     sheet.appendChild(probe);
-    // smaller text, then (at 9 pt) shorter empty boxes, then smaller text again
-    var limit = probe.getBoundingClientRect().height + 0.5, steps = [10, 9.5, 9, 'tight', 8.5, 8, 7.5], i = 0;
-    var over = function () { return sheet.getBoundingClientRect().height > limit; };
+    var limit = probe.getBoundingClientRect().height + 0.5, pxPerMm = probe.getBoundingClientRect().height / (sheet.classList.contains('land') ? 210 : 297);
+    // Where the content ends, plus the sheet's bottom margin, must be within the page; the last table's own spacing below it
+    // doesn't count (the PDF maker cuts it off too, q-docshare.js dsCuts).
+    var padB = Math.min(parseFloat(getComputedStyle(sheet).paddingBottom) || 0, (sheet.classList.contains('land') ? 16 : 20) * pxPerMm);   // the printed bottom margin, as the PDF maker cuts
+    var over = function () {
+      var top = sheet.getBoundingClientRect().top, end = 0, kids = sheet.children;
+      for (var k = 0; k < kids.length; k++) { var c = kids[k]; if (c === probe || getComputedStyle(c).position === 'absolute') continue; end = Math.max(end, c.getBoundingClientRect().bottom - top); }
+      return end + padB > limit;
+    };
+    var boxes = boxCells(sheet, pxPerMm), floors = [32, 30, 28, 26, 24], f = 0;   // 8 pt, then 7.5 … 6 pt while the page runs over
+    fitBoxes(boxes, floors[0]);
+    while (over() && ++f < floors.length) fitBoxes(boxes, floors[f]);
+    // A page that still runs over (long text outside the boxes too): the rest of the content column gets smaller, down to
+    // 7 pt. The boxes keep their sizes.
+    var steps = [10, 9.5, 9, 8.5, 8, 7.5, 7], i = 0;
     if (over()) { sheet.style.setProperty('--fit', '10.5pt'); sheet.classList.add('fit'); }
-    while (over() && i < steps.length) { if (steps[i] === 'tight') sheet.classList.add('fit-tight'); else sheet.style.setProperty('--fit', steps[i] + 'pt'); i++; }
+    while (over() && i < steps.length) { sheet.style.setProperty('--fit', steps[i] + 'pt'); i++; }
     probe.remove();
-    // Still too long at the smallest text: the SDGs (only they) move to a page of their own right after this one, and the
-    // page fits again from the normal size.
+    // Only if all that fails: the SDGs move to a page of their own right after this one, and the page fits again.
     var sdg = over() && sheet.querySelector('.sdg-in[data-sdg-move]');
     if (sdg) {
       var page = document.createElement('div'); page.className = 'sheet';
@@ -4458,13 +4499,14 @@ ${o.css || ''}
       sdg.removeAttribute('data-sdg-move');
       sdg.innerHTML = '<div class="sdg-l"><b>' + sdg.getAttribute('data-goals').replace(/[<&]/g, '') + ':</b> see the next page.</div>';
       sheet.parentNode.insertBefore(page, sheet.nextSibling);
-      sheet.classList.remove('fit', 'fit-tight'); sheet.style.removeProperty('--fit');
+      sheet.classList.remove('fit'); sheet.style.removeProperty('--fit');
+      var bw = sheet.querySelectorAll('.boxfit'); for (var q = 0; q < bw.length; q++) { var w = bw[q], c = w.parentNode; while (w.firstChild) c.insertBefore(w.firstChild, w); w.remove(); c.classList.remove('boxed'); c.removeAttribute('data-fit'); }
       fit(sheet);
     }
   }
   var go = function () { var l = [].slice.call(document.querySelectorAll('.sheet')); for (var k = 0; k < l.length; k++) fit(l[k]); };
-  go();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(go);
+  var fonts = document.fonts && document.fonts.load ? Promise.all(['400 10pt Arimo', '700 10pt Arimo', 'italic 400 10pt Arimo'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
+  window.__fit = Promise.race([fonts, new Promise(function (r) { setTimeout(r, 3000); })]).then(function () { go(); });
 })();
 <\/script></body></html>`;
 }
@@ -16974,6 +17016,8 @@ async function dsPdfBlob(d) {
     await new Promise((res) => { fr.onload = () => res(); fr.srcdoc = html; });
     const doc = fr.contentDocument;
     try { if (doc.fonts && doc.fonts.ready) await doc.fonts.ready; } catch (_) { /* fonts load or not: carry on */ }
+    // the page fits itself once its font is there (printShell, since 6.6): wait for that, at most 5 s
+    try { if (fr.contentWindow && fr.contentWindow.__fit) await Promise.race([fr.contentWindow.__fit, new Promise((r) => setTimeout(r, 5000))]); } catch (_) {}
     const sheets = [...doc.querySelectorAll('.sheet')];
     if (!sheets.length) throw new Error('Nothing to put in the PDF.');
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
@@ -18273,7 +18317,7 @@ function docSdgCard(d, b, ed) {
 // Since 5.6 the goals print inside a cell: Expected Outcome (proposal) or Additional Comments (report), each goal on its
 // own line. When the text would not fit on that page they go on a page of their own right after it, and the cell says so.
 // Since 6.1 each page shrinks its content column's text to fit (printShell), so the goals stay in the cell unless very long.
-const SDG_FIT = { proposal: 130, report: 95 };   // mm the goals may add to that page before getting a page of their own
+const SDG_FIT = { proposal: 400, report: 400 };   // since 6.6 the box fits its text (printShell): the goals stay in their cell
 function sdgEstimate(s) {
   return 6 + s.goals.reduce((t, n) => {
     const g = sdgOf(n), txt = `SDG ${n} ${g[1]}: ` + str(s.why['g' + n]);
