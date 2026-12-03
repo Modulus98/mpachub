@@ -1589,6 +1589,10 @@ a.btn.disabled{opacity:.45;pointer-events:none}
 .cx-read{font-size:12.5px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
 .cx-read svg{color:var(--good, #1a7f43);flex:none}
 .cx-read.bad svg{color:var(--warn, #b45309)}
+/* ---------- approved documents opened for changes (q6-docreopen.js, since 7.2) ---------- */
+.review-note.reopened{background:color-mix(in srgb, var(--accent) 8%, var(--card));border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line));border-radius:12px;padding:10px 12px}
+.doc-reopens summary{cursor:pointer;color:var(--ink-2)}
+.doc-reopens ul{margin:6px 0 0;padding-left:18px;line-height:1.55}
 
 </style>
 </head>
@@ -1659,7 +1663,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications, 6.0 = event registration, 7.0 = claims) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '7.1 · 28 Nov 2026';
+const HUB_VERSION = '7.2 · 2 Dec 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -3761,7 +3765,7 @@ function docStatusLabel(d) {
   const s = d.status, t = d.type;
   if (s === 'draft') return 'Draft';
   if (s === 'final') return 'Final';
-  if (s === 'returned') return 'Returned';
+  if (s === 'returned') return typeof docReopened === 'function' && docReopened(d) ? 'Open for changes' : 'Returned';
   if (s === 'issued') return 'Issued';
   if (s === 'submitted') return 'With President';
   if (t === 'proposal') return s === 'checked' ? 'Approved by President · with Advisor' : s === 'approved' ? 'Confirmed' : s;
@@ -3770,7 +3774,7 @@ function docStatusLabel(d) {
   return s;
 }
 function docChip(d) {
-  const cls = { draft: 'chip-draft', final: 'chip-approved', returned: 'chip-rejected', issued: 'chip-approved', approved: 'chip-approved', submitted: 'chip-pending', checked: 'chip-pending' }[d.status] || '';
+  const cls = { draft: 'chip-draft', final: 'chip-approved', returned: typeof docReopened === 'function' && docReopened(d) ? 'chip-pending' : 'chip-rejected', issued: 'chip-approved', approved: 'chip-approved', submitted: 'chip-pending', checked: 'chip-pending' }[d.status] || '';
   return `<span class="chip ${cls}">${esc(docStatusLabel(d))}</span>`;
 }
 function docSteps(d) {
@@ -3810,6 +3814,8 @@ function docCan(d, what) {
     case 'revise': return d.type === 'notice' && d.status === 'issued' && sec;
     case 'check': return d.type !== 'notice' && d.status === 'submitted' && !admin && DOC_CHECK_ROLES.includes(role) && d.preparedBy !== S.me.uid;
     case 'approve': return admin && d.type !== 'notice' && (d.status === 'checked' || d.status === 'submitted');
+    // An Advisor opens an approved document for changes; it then goes through the approvals again (q6-docreopen.js).
+    case 'reopen': return admin && !S.viewAs && d.type !== 'notice' && d.status === 'approved';
     case 'return': return d.type !== 'notice' && ((admin && (d.status === 'submitted' || d.status === 'checked')) || (!admin && DOC_CHECK_ROLES.includes(role) && d.status === 'submitted' && d.preparedBy !== S.me.uid));
     // Once submitted or issued a document is part of the record: only the Advisor can delete it.
     case 'delete': return admin || (d.status === 'draft' && !d.preparedAt && sec);
@@ -4234,6 +4240,7 @@ function renderDocPage() {
   if (docCan(d, 'withdraw')) acts.push(`<button class="btn btn-ghost" data-act="doc-withdraw">${ic('undo', 16)} Withdraw</button>`);
   if (docCan(d, 'check')) acts.push(`<button class="btn btn-approve" data-act="doc-check">${ic('check', 16)} ${d.type === 'report' ? 'Verify' : d.type === 'proposal' ? 'Approve' : 'Mark checked'}</button>`);
   if (docCan(d, 'return')) acts.push(`<button class="btn btn-danger" data-act="doc-return">Return</button>`);
+  if (docCan(d, 'reopen')) acts.push(`<button class="btn btn-ghost" data-act="doc-reopen">${ic('edit', 16)} Allow changes</button>`);
   if (docCan(d, 'approve')) acts.push(`<button class="btn btn-approve" data-act="doc-approve">${ic('check', 16)} ${d.type === 'proposal' ? 'Confirm' : d.type === 'report' ? 'Mark reviewed' : 'Approve'}</button>`);
 
   const body = d.type === 'notice' ? editNotice(d) : d.type === 'minutes' ? editMinutes(d) : d.type === 'proposal' ? editProposal(d) : editReport(d);
@@ -4247,7 +4254,8 @@ function renderDocPage() {
     <p>${link ? `For the ${T.link} <button class="link-btn" data-act="${T.link === 'meeting' ? 'open-meeting' : 'open-activity'}" data-id="${esc(link.id)}">${esc(link.title)}</button>${(link.date || link.proposedDate) ? ' on ' + esc(fmtDate(link.date || link.proposedDate, { long: true })) : ''}` : 'Not linked to ' + (T.link === 'activity' ? 'an activity' : 'a meeting')}${typeof dlCan === 'function' && dlCan(d) ? ` <button class="link-btn small" data-act="doc-link" data-id="${esc(d.id)}" data-doc-relink>${ic('link', 12)} ${link ? 'Change' : 'Link to ' + (T.link === 'activity' ? 'an activity' : 'a meeting')}</button>` : ''}${d.createdByName ? ` · started by ${esc(d.createdByName)}` : ''}</p>
   </div><div class="page-actions">${acts.join('')}</div></div>
   <div class="stepper">${steps.map((s, i) => `<div class="step ${s.done ? 'done' : ''} ${s.parallel ? 'par' : ''}"><span class="dot">${s.done ? ic('check', 12) : i + 1}</span><div><b>${esc(s.label)}</b><div class="small muted">${s.done ? esc(s.done.who || '') + (s.done.role && s.done.role !== 'President' ? ' (' + esc(s.done.role) + ')' : '') + ' · ' + esc(fmtStamp(s.done.when)) : 'Not yet'}</div></div></div>`).join('')}</div>
-  ${d.status === 'returned' ? `<div class="review-note rejected" style="margin:0 0 14px">${ic('undo', 14)} <b style="display:inline">Returned by ${esc(d.returnedByName || '')}${d.returnedByRole ? ' (' + esc(d.returnedByRole) + ')' : ''} · ${esc(fmtStamp(d.returnedAt))}</b><div style="margin-top:4px">${esc(d.returnNote || '')}</div></div>` : ''}
+  ${typeof docReopened === 'function' && docReopened(d) ? docReopenNote(d) : d.status === 'returned' ? `<div class="review-note rejected" style="margin:0 0 14px">${ic('undo', 14)} <b style="display:inline">Returned by ${esc(d.returnedByName || '')}${d.returnedByRole ? ' (' + esc(d.returnedByRole) + ')' : ''} · ${esc(fmtStamp(d.returnedAt))}</b><div style="margin-top:4px">${esc(d.returnNote || '')}</div></div>` : ''}
+  ${typeof docReopenHistory === 'function' ? docReopenHistory(d) : ''}
   ${d.status === 'approved' && d.approveNote && d.type !== 'proposal' ? `<div class="review-note approved" style="margin:0 0 14px"><b>Advisor’s remarks</b>${esc(d.approveNote)}</div>` : ''}
   ${!anyEdit && (d.status === 'draft' || d.status === 'returned') ? `<div class="notice info" style="margin-bottom:14px">${ic('lock', 17)}<div>You can view this document. ${d.type === 'minutes' || d.type === 'notice' ? 'The Secretary (or the writer the meeting assigns) prepares it.' : 'The Secretary prepares it; the Treasurer fills in Part C.'}</div></div>` : ''}
   ${d.type === 'minutes' && docCan(d, 'body') ? `<div class="notice info" style="margin-bottom:14px">${ic('clock', 17)}<div><b>Live minutes.</b> Your typing saves automatically every few seconds, and merges with other minute takers working at the same time.</div></div>` : ''}
@@ -4337,7 +4345,7 @@ function docTodos() {
       out.push({ icon: 'docs', title: `Activity report: ${a.title}`, sub: `Held ${a.date ? fmtDate(a.date) : ''}${r ? ' · ' + docStatusLabel(r) : ''}`, act: r ? `data-act="open-doc" data-id="${esc(r.id)}"` : `data-act="create-doc" data-type="report" data-link="${esc(a.id)}"`, cta: r ? 'Continue' : 'Start' });
     });
   }
-  S.data.documents.filter(d => d.status === 'returned' && (secretary || isDocWriter(d))).forEach(d => out.unshift({ icon: 'undo', hot: true, title: `Returned: ${d.title}`, sub: `${d.returnedByName || ''}: “${str(d.returnNote).slice(0, 90)}”`, act: `data-act="open-doc" data-id="${esc(d.id)}"`, cta: 'Fix' }));
+  S.data.documents.filter(d => d.status === 'returned' && (secretary || isDocWriter(d))).forEach(d => out.unshift({ icon: 'undo', hot: true, title: `${typeof docReopened === 'function' && docReopened(d) ? 'Open for changes' : 'Returned'}: ${d.title}`, sub: `${d.returnedByName || ''}: “${str(d.returnNote).slice(0, 90)}”`, act: `data-act="open-doc" data-id="${esc(d.id)}"`, cta: 'Fix' }));
   if (DOC_FINANCE_ROLES.includes(role)) S.data.documents.filter(d => (d.type === 'proposal' || d.type === 'report') && (d.status === 'draft' || d.status === 'returned') && !(d.finance || {}).done)
     .forEach(d => out.push({ icon: 'wallet', title: `Part C for ${d.title}`, sub: d.type === 'proposal' ? 'Fill in the budget, then mark it complete' : 'Fill in the actual income and spending, then mark it complete', act: `data-act="open-doc" data-id="${esc(d.id)}"`, cta: 'Fill in' }));
   if (DOC_CHECK_ROLES.includes(role)) S.data.documents.filter(d => docCan(d, 'check'))
@@ -9141,7 +9149,7 @@ Object.assign(ACTS, {
     const c = cxById(d.id); if (!c) return;
     await withBusy(el, async () => {
       try {
-        const html = await cxPrintHtml(c), blob = await dsHtmlPdf(html);
+        const html = await cxPrintHtml(c), blob = await dsHtmlPdf(html, `Claim - ${c.title}`);
         const name = `${str(c.paid ? c.paid.date : toDateStr(new Date(num(c.createdAt))))} Claim - ${str(c.title).replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60)} - ${str(c.claimantName).slice(0, 40)}.pdf`;
         const file = new File([blob], name, { type: 'application/pdf' });
         DS_TYPE_FOLDER.claims = 'Claims';   // (q-docshare.js loads after this file: set here, not at load)
@@ -17567,7 +17575,8 @@ HOOKS.data.docShare = null;
 HOOKS.watch.push(({ wd, me }) => { if (me.type !== 'crew') wd('docShare', 'settings', 'docShare', { quiet: true }); });
 
 const dsFinal = (d) => !!d && ((d.type === 'notice' && d.status === 'issued') || (d.type !== 'notice' && d.status === 'approved'));
-const dsCanManage = (d) => !!S.me && !isCrew() && (isAdmin() || myRole() === 'Secretary' || isDocWriter(d));
+// The Secretary, the meeting's writer, the President, the Vice President (since 7.2) and the Advisors save copies and add the signed copy.
+const dsCanManage = (d) => !!S.me && !isCrew() && (isAdmin() || ['Secretary', 'President', 'Vice President'].includes(myRole()) || isDocWriter(d));
 const dsCanFolder = () => !!S.me && (isAdmin() || myRole() === 'Secretary');
 const dsRoot = () => { const f = S.data.docShare; return f && str(f.folderId) ? f : null; };
 const dsUrlOk = (u) => /^https:\/\/[^\s"'<>]+$/i.test(str(u));
@@ -17602,10 +17611,10 @@ function dsLibs() {
 async function dsPdfBlob(d) {
   await dsLibs();
   if (typeof esigEnsure === 'function') await esigEnsure(d.id);   // signature copies (q3-esign.js)
-  return dsHtmlPdf(docPrintHTML(docViewForPrint(d)));
+  return dsHtmlPdf(docPrintHTML(docViewForPrint(d)), d.title);
 }
 // Any printout (printShell HTML) as a PDF: one A4 page per sheet (claims use it too, c2-claims.js).
-async function dsHtmlPdf(html) {
+async function dsHtmlPdf(html, title = '') {
   await dsLibs();
   const fr = document.createElement('iframe');
   fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
@@ -17640,7 +17649,7 @@ async function dsHtmlPdf(html) {
         pdf.addImage(part.toDataURL('image/jpeg', 0.9), 'JPEG', 0, top, 210, (y1 - y0) * mmPerPx, undefined, 'FAST');
       }
     }
-    pdf.setProperties({ title: str(d.title), creator: 'MPAC Hub' });
+    pdf.setProperties({ title: str(title), creator: 'MPAC Hub' });   // (7.0 referred to d here, which broke every PDF: fixed in 7.2)
     return pdf.output('blob');
   } finally { fr.remove(); }
 }
@@ -17790,7 +17799,7 @@ const dsDoc = (id) => { const d = docById(id); return d && dsFinal(d) ? d : null
 function dsGuard(d) {
   if (!d) { toast('That document isn’t finished yet.', true); return false; }
   if (S.viewAs) { toast(friendlyError({ code: 'preview' }), true); return false; }
-  if (!dsCanManage(d)) { toast('Saving copies is for the Secretary, the meeting’s writer and the Advisors.', true); return false; }
+  if (!dsCanManage(d)) { toast('Saving copies is for the Secretary, the President, the Vice President, the meeting’s writer and the Advisors.', true); return false; }
   return true;
 }
 async function dsBusy(d, msg, fn) {
@@ -18960,6 +18969,75 @@ Object.assign(ACTS, {
     markDirty('body.sdg.goals'); render();
   },
 });
+
+/* =====================================================================
+   OPENING AN APPROVED DOCUMENT FOR CHANGES (since 7.2)
+   An approved proposal, report or minutes is locked. Only an Advisor can open it for changes (Allow changes), with a
+   reason. It goes back to the Secretary as "Open for changes" (status 'returned'), the earlier sign-offs are cleared so
+   nothing prints as approved, and it must go through the whole approval again: Submit → President/VP → Advisor.
+   The earlier approval is kept in documents/{id}.reopens (≤ 20): { at, by, name, note, checkedByName, checkedAt,
+   approvedByName, approvedAt, approveNote, v (the latest saved copy then) }. The copies already saved to Drive stay
+   (listed while it's open); the next approval adds the next version. Optionally Part C goes back to the Treasurer.
+   Rules: only Advisors write `reopens` (members' steps never list it); 35-documents.rules allows the key.
+   ===================================================================== */
+// Opened for changes after approval (and not since returned by someone else).
+function docReopened(d) {
+  const r = arr(d && d.reopens).slice(-1)[0];
+  return !!r && d.status === 'returned' && num(r.at) === num(d.returnedAt);
+}
+function docReopenNote(d) {
+  const r = arr(d.reopens).slice(-1)[0] || {};
+  const files = typeof dsFiles === 'function' ? dsFiles(d) : [];
+  const was = r.approvedByName ? `It was ${d.type === 'proposal' ? 'confirmed' : d.type === 'report' ? 'reviewed' : 'approved'} by ${esc(r.approvedByName)} on ${esc(fmtStamp(r.approvedAt))}.` : '';
+  return `<div class="review-note reopened" style="margin:0 0 14px" data-doc-reopened>${ic('edit', 14)} <b style="display:inline">Opened for changes by ${esc(d.returnedByName || '')} (Advisor) · ${esc(fmtStamp(d.returnedAt))}</b>
+    <div style="margin-top:4px">${esc(d.returnNote || '')}</div>
+    <div class="small" style="margin-top:6px">${was} Make the changes, then <b>submit it again</b>: it goes to the President or Vice President, then the Advisor, as before.${(d.type === 'proposal' || d.type === 'report') && !(d.finance || {}).done ? ' The Treasurer confirms Part C again first.' : ''}</div>
+    ${files.length ? `<div class="small" style="margin-top:6px">Copies saved before: ${files.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">v${num(f.v)}</a>`).join(', ')} (they stay as they were; the next approval adds v${files.reduce((m, f) => Math.max(m, num(f.v)), 0) + 1}).</div>` : ''}</div>`;
+}
+// Earlier approvals, on an approved (or again submitted) document that was opened before.
+function docReopenHistory(d) {
+  const list = arr(d.reopens); if (!list.length || docReopened(d)) return '';
+  return `<details class="doc-reopens small" style="margin:0 0 14px" data-doc-reopens><summary>Opened for changes ${list.length === 1 ? 'once' : list.length + ' times'} after approval</summary>
+    <ul>${list.slice().reverse().map(r => `<li>${esc(fmtStamp(r.at))}: ${esc(r.name)} (Advisor): “${esc(r.note)}”${r.approvedByName ? ` · it had been approved by ${esc(r.approvedByName)} on ${esc(fmtStamp(r.approvedAt))}` : ''}${r.v ? ` (copy v${num(r.v)})` : ''}</li>`).join('')}</ul></details>`;
+}
+function openDocReopen() {
+  const d = currentDoc(); if (!d || !docCan(d, 'reopen')) return;
+  const fin = d.type === 'proposal' || d.type === 'report';
+  const a = d.linkId && typeof actById === 'function' ? actById(d.linkId) : null;
+  const posted = d.type === 'report' && a && typeof acctPostState === 'function' && acctPostState(a).posted;
+  const shared = d.type === 'minutes' && typeof mpPosts === 'function' && mpPosts().some(p => p.kind === 'minutes' && p.refId === d.linkId);
+  openModal(`${modalHead('Allow changes: ' + esc(d.title))}
+    <form data-form="doc-reopen" novalidate><div class="modal-body"><div class="form-grid">
+      <p class="full" style="margin:0">The ${esc(DOC_TYPES[d.type].label.toLowerCase())} goes back to the Secretary to change. Its sign-offs are cleared, and it must be <b>submitted and approved again</b>: President or Vice President, then an Advisor. The copies already saved stay as they are.</p>
+      <div class="field full"><label for="dr-note">What should change?<span class="req">*</span></label><textarea class="input" id="dr-note" name="note" rows="3" maxlength="1000" placeholder="e.g. Update the date and venue; Student Affairs asked for the budget breakdown"></textarea></div>
+      ${fin ? `<label class="check full"><input type="checkbox" name="partC"> <span>Part C (${d.type === 'proposal' ? 'budget' : 'financial report'}) changes too: the Treasurer confirms it again</span></label>` : ''}
+      ${posted ? `<div class="notice full" style="margin:0">${ic('info', 17)}<div>This activity is already posted to the club accounts. If Part C changes, the Treasurer should correct the posting.</div></div>` : ''}
+      ${shared ? `<div class="notice full" style="margin:0">${ic('info', 17)}<div>These minutes are shared with club members. Share them again after they're approved, so members see the new version.</div></div>` : ''}
+      <div class="form-error full" data-err hidden></div>
+    </div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button type="submit" class="btn btn-primary">${ic('edit', 14)} Allow changes</button></div></form>`);
+}
+ACTS['doc-reopen'] = () => openDocReopen();
+FORMS['doc-reopen'] = async function (form, fd, btn) {
+  const d = currentDoc(); if (!d || !docCan(d, 'reopen')) return formErr(form, 'Only an Advisor can open an approved document for changes.');
+  const note = val(fd, 'note').replace(/\s+/g, ' ').trim().slice(0, 1000);
+  if (note.length < 3) return formErr(form, 'Say what should change, so the Secretary knows.');
+  const t = now(), files = typeof dsFiles === 'function' ? dsFiles(d) : [];
+  const entry = { at: t, by: S.me.uid, name: str(S.me.name).slice(0, 120), note: note.slice(0, 300), checkedByName: str(d.checkedByName), checkedAt: num(d.checkedAt),
+    approvedByName: str(d.approvedByName), approvedAt: num(d.approvedAt), approveNote: str(d.approveNote).slice(0, 300), v: files.reduce((m, f) => Math.max(m, num(f.v)), 0) };
+  const upd = { status: 'returned', returnNote: note, returnedBy: S.me.uid, returnedByName: S.me.name, returnedByRole: 'Advisor', returnedAt: t,
+    checkedBy: null, checkedByName: null, checkedByRole: null, checkedAt: null, approvedBy: null, approvedByName: null, approvedAt: null, approveNote: '',
+    reopens: [...arr(d.reopens), entry].slice(-20), ...docStamp() };
+  if (fd.get('partC') && (d.type === 'proposal' || d.type === 'report')) { const f = d.finance || {}; upd.finance = { expenses: arr(f.expenses), income: arr(f.income), done: false }; }
+  const tell = [...new Set([...(typeof docMailWho === 'function' ? docMailWho(d) : [d.preparedBy || d.createdBy]), ...(upd.finance ? holderUids(DOC_FINANCE_ROLES) : [])])].filter(Boolean);
+  await withBusy(btn, async () => {
+    try {
+      await Backend.batch([{ op: 'update', col: 'documents', id: d.id, data: upd }, ...noteOps(tell, `Open for changes: ${d.title}`, `${S.me.name} (Advisor): ${note}`, { view: 'doc', id: d.id })]);
+      if (typeof mailNotify === 'function') mailNotify('doc', d.id, tell);
+      closeModal(); toast('Open for changes. It needs submitting and approving again.'); render();
+    } catch (e) { formErr(form, friendlyError(e)); }
+  });
+};
 
 /* =====================================================================
    AGM PAGE (module "agm"): everything about the Annual General Meeting in one place, in the menu
