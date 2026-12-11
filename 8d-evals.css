@@ -1,0 +1,49 @@
+/* ---- evaluations ---- */
+/* list rows: yours and the other Advisor's, one line each */
+.ev-row{align-items:flex-start}
+.ev-slots{flex-direction:column;align-items:flex-end;gap:6px}
+.ev-slot{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.ev-who{font-size:12px;color:var(--muted);font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-btn-gap{display:inline-block;width:62px}
+.ev-twins .row{margin:2px 0}
+@media (max-width:560px){
+  /* list rows: name and attendance on one line, the evaluations below */
+  .ev-row{flex-wrap:wrap}
+  .ev-row .li-main{flex:1 1 calc(100% - 48px)}
+  .ev-row .li-side{flex:1 1 100%;justify-content:flex-start;padding-left:48px}
+  .ev-slots{align-items:flex-start}
+  .ev-slot{justify-content:flex-start}
+  .ev-btn-gap{display:none}
+}
+/* tabs: one per Advisor */
+.ev-tabs{margin-bottom:14px}
+.ev-dot{width:8px;height:8px;border-radius:50%;background:var(--line-2);flex:0 0 auto}
+.ev-dot.pub{background:var(--approved,#2f9e5b)}
+.ev-dot.fin{background:var(--accent)}
+.ev-dot.dft{background:var(--pending,#c98a12)}
+.ev-tab-score{font:500 12px 'JetBrains Mono',monospace;padding:1px 6px;border-radius:6px;background:var(--accent-soft);color:var(--accent)}
+.ev-tab-t{min-width:0}
+@media (max-width:560px){
+  .ev-tabs{overflow-x:visible}
+  .ev-tabs .tab{flex:1 1 0;min-width:0;height:auto;min-height:44px;padding:6px 8px;align-items:flex-start;white-space:normal}
+  .ev-tabs .tab .ev-dot{margin-top:5px}
+  .ev-tab-t{display:flex;flex-direction:column;line-height:1.25;overflow:hidden}
+  .ev-tab-k{font-size:11px;text-transform:uppercase;letter-spacing:.03em}
+  .ev-tab-c{display:none}
+  .ev-tab-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+  .ev-tab-score{display:none}
+}
+/* blind: the other Advisor's marks while mine isn't final */
+.ev-hidden{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--muted)}
+.ev-tab-lock{color:var(--muted);display:inline-flex}
+/* the member's results: averages and word clouds */
+.ev-avg{display:flex;align-items:center;gap:10px;flex:0 0 300px}
+.ev-avg b{font-family:'JetBrains Mono',monospace;font-weight:500;color:var(--accent);min-width:28px}
+.ev-bar{position:relative;flex:1 1 auto;min-width:80px;height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}
+.ev-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--accent)}
+.ev-clouds{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+.ev-cloud-box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2)}
+.ev-cloud-box .label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-bottom:6px}
+.ev-cloud{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;justify-content:center}
+.ev-cw{color:var(--accent);line-height:1.2}
+@media (max-width:560px){ .ev-avg{flex:1 1 100%;width:100%} }
