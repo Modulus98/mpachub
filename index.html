@@ -1593,6 +1593,56 @@ a.btn.disabled{opacity:.45;pointer-events:none}
 .review-note.reopened{background:color-mix(in srgb, var(--accent) 8%, var(--card));border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line));border-radius:12px;padding:10px 12px}
 .doc-reopens summary{cursor:pointer;color:var(--ink-2)}
 .doc-reopens ul{margin:6px 0 0;padding-left:18px;line-height:1.55}
+/* ---------- Claims · Cash advances · Split bills tabs (c5-advances.js, since 8.0) ---------- */
+.mny-tabs{margin:0 0 12px;max-width:100%;overflow-x:auto}
+.mny-tabs .nav-badge{margin-left:6px;min-width:18px;height:18px;font-size:11px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
+/* ---------- brainstorm wall (c3-wall.js, since 8.0) ---------- */
+.wl-c-yellow{--wl:#E8B500}.wl-c-pink{--wl:#E5609E}.wl-c-blue{--wl:#3D8FDB}.wl-c-green{--wl:#2FA872}.wl-c-purple{--wl:#8A63E6}.wl-c-orange{--wl:#E5822D}
+.wl-topic{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--accent-soft);margin:0 0 12px}
+.wl-topic svg{color:var(--accent);flex:none}.wl-topic div{display:flex;flex-direction:column;gap:1px}
+.wl-compose{margin-bottom:10px}.wl-compose textarea{width:100%;resize:vertical;min-height:72px}
+.wl-compose-row{gap:10px;margin-top:8px;align-items:center}
+.wl-swatches{display:flex;gap:6px;flex-wrap:wrap}
+.wl-sw{width:24px;height:24px;border-radius:50%;background:var(--wl);border:2px solid var(--card);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0;position:relative;display:inline-block}
+.wl-sw.on,.wl-sw:has(input:checked){box-shadow:0 0 0 2px var(--ink)}
+.wl-sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.wl-grid{columns:280px;column-gap:14px}
+.wl-note{break-inside:avoid;display:inline-block;width:100%;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--wl) 16%,var(--card));border:1px solid color-mix(in srgb,var(--wl) 45%,var(--line));box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.wl-note.pinned{border-width:2px}
+.wl-pinned{display:flex;gap:4px;align-items:center;font-size:11px;font-weight:700;letter-spacing:.02em;color:color-mix(in srgb,var(--wl) 70%,var(--ink));margin-bottom:6px}
+.wl-text{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.45;color:var(--ink)}
+.wl-meta{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--ink-2);margin-top:10px;line-height:1.35}
+.wl-acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.wl-btn{font:inherit;font-size:12px;padding:4px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--wl) 30%,var(--line));background:color-mix(in srgb,var(--card) 75%,transparent);color:var(--ink-2);cursor:pointer;display:inline-flex;gap:4px;align-items:center;min-height:28px}
+.wl-btn:hover:not(:disabled){color:var(--ink);border-color:color-mix(in srgb,var(--wl) 60%,var(--line))}
+.wl-btn.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.wl-btn:disabled{opacity:.6;cursor:default}
+.wl-btn.wl-ico{padding:4px 7px;min-width:28px;justify-content:center}
+.wl-thread{margin-top:10px;padding-top:8px;border-top:1px dashed color-mix(in srgb,var(--wl) 40%,var(--line));display:flex;flex-direction:column;gap:8px}
+.wl-reply{font-size:13px;line-height:1.4}.wl-rtext{white-space:pre-wrap;word-break:break-word;margin-top:2px}
+.wl-rform{display:flex;gap:6px}.wl-rform .input{flex:1;min-width:0}
+@media (max-width:640px){.wl-grid{columns:1}}
+/* ---------- split bills (c4-splits.js, since 8.0) ---------- */
+.sb-people{display:flex;flex-direction:column;gap:6px}
+.sb-person{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;flex-wrap:wrap}
+.sb-pname{flex:1;min-width:140px;font-size:14px}
+.sb-amt{width:110px}.sb-share{font-variant-numeric:tabular-nums}
+.sb-items{display:flex;flex-direction:column;gap:8px}
+.sb-item{display:grid;grid-template-columns:minmax(0,1fr) 100px auto;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px}
+.sb-who{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:4px}
+.sb-tick{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);cursor:pointer;display:inline-flex;gap:5px;align-items:center;min-height:28px}
+.sb-tick.on{background:var(--accent-soft);border-color:var(--accent)}.sb-tick input{margin:0}
+.sb-sum{padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-weight:600;font-size:14px}
+.sb-sum.bad{background:color-mix(in srgb,#E5484D 12%,var(--card));color:#B42318}
+.sb-other[hidden]{display:none}.sb-other .input{flex:1 1 160px;min-width:0}
+[data-sb-share] .li-side{flex-wrap:wrap;justify-content:flex-end;gap:6px}
+@media (max-width:640px){.sb-item{grid-template-columns:minmax(0,1fr) 88px auto}.sb-amt{width:96px}
+  [data-sb-share].li,[data-adv].li,[data-sb].li{flex-wrap:wrap}
+  [data-sb-share] .li-main{flex:1 1 calc(100% - 48px)}[data-adv] .li-main,[data-sb] .li-main{flex:1 1 100%}
+  [data-sb-share] .li-title,[data-sb-share] .li-sub,[data-adv] .li-title,[data-adv] .li-sub,[data-sb] .li-title,[data-sb] .li-sub{white-space:normal;overflow-wrap:anywhere}
+  [data-adv] .li-side,[data-sb] .li-side{flex:1 1 100%;justify-content:flex-start}
+  [data-sb-share] .li-side{flex:1 1 100%;justify-content:flex-start;padding-left:42px}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
 </style>
 </head>
@@ -1663,7 +1713,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications, 6.0 = event registration, 7.0 = claims) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '7.2 · 2 Dec 2026';
+const HUB_VERSION = '8.0 · 9 Dec 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -1952,6 +2002,7 @@ const FirebaseBackend = {
   async query(col, where) { const s = await this._q(col, where).get(); return s.docs.map(d => ({ id: d.id, ...d.data() })); },
   newId(col) { return this.db.collection(col).doc().id; },
   arrayUnion(...v) { return firebase.firestore.FieldValue.arrayUnion(...v); },
+  arrayRemove(...v) { return firebase.firestore.FieldValue.arrayRemove(...v); },
   setDoc(col, id, data) { return this.db.collection(col).doc(id).set(data); },
   async addDoc(col, data) { const r = await this.db.collection(col).add(data); return r.id; },
   updateDoc(col, id, data) { return this.db.collection(col).doc(id).update(data); },
@@ -1990,6 +2041,7 @@ const DemoBackend = (() => {
   const applyUpdate = (cur, data) => {
     const out = clone(cur);
     Object.entries(clone(data)).forEach(([k, v]) => {
+      if (v && typeof v === 'object' && Array.isArray(v.__arrayRemove)) { const now_ = Array.isArray(out[k]) ? out[k] : []; v = now_.filter(x => !v.__arrayRemove.includes(x)); }
       if (v && typeof v === 'object' && Array.isArray(v.__arrayUnion)) { const now_ = Array.isArray(out[k]) ? out[k] : []; v = [...now_, ...v.__arrayUnion.filter(x => !now_.includes(x))]; }
       if (k.includes('.')) setPath(out, k, v); else out[k] = v;
     });
@@ -2017,6 +2069,7 @@ const DemoBackend = (() => {
     mode: 'demo',
     async init() { seed(); },
     arrayUnion(...v) { return { __arrayUnion: v }; },
+    arrayRemove(...v) { return { __arrayRemove: v }; },
     personas() {
       return [
         ...DEMO_ADMINS.map(a => ({ uid: a.uid, name: a.name, role: 'Admin' })),
@@ -2095,7 +2148,11 @@ const Backend = (() => {
   const rsvpOnly = (k, a) => (['setDoc', 'deleteDoc'].includes(k) && /^memberPosts\/[^/]+\/rsvps$/.test(String(a[0])))
     || (['setDoc', 'updateDoc', 'deleteDoc'].includes(k) && (a[0] === 'pushDevices' || a[0] === 'pushTokens'))   // and their own phone (y5-phoneapp.js, since 5.2)
     // and registering for an event or cancelling (y8-eventreg.js, since 6.0): their registration with the event's counts
-    || (k === 'batch' && Array.isArray(a[0]) && a[0].length > 0 && a[0].every(o => o && (/^regs\/[^/]+\/list$/.test(String(o.col)) || o.col === 'publicEvents')));
+    || (k === 'batch' && Array.isArray(a[0]) && a[0].length > 0 && a[0].every(o => o && (/^regs\/[^/]+\/list$/.test(String(o.col)) || o.col === 'publicEvents')))
+    // and the brainstorm wall and split bills (c3-wall.js, c4-splits.js, since 8.0): the rules check what is theirs
+    || (['setDoc', 'updateDoc', 'deleteDoc'].includes(k) && WL_OPEN_COLS(a[0]))
+    || (k === 'batch' && Array.isArray(a[0]) && a[0].length > 0 && a[0].every(o => o && WL_OPEN_COLS(o.col)));
+  function WL_OPEN_COLS(c) { return ['wallNotes', 'wallReplies', 'splits'].includes(String(c)) || /^splits\/[^/]+\/receipts$/.test(String(c)); }
   const handoverOnly = (k, a) => (['setDoc', 'updateDoc', 'deleteDoc'].includes(k) && a[0] === 'handovers')
     || (k === 'batch' && Array.isArray(a[0]) && a[0].length > 0 && a[0].every(o => o && o.col === 'handovers'));
   const guard = (fn, k) => function (...a) {
@@ -2539,8 +2596,10 @@ function renderAwaiting() {
 const VIEW_TITLES = { overview: 'Overview', dashboard: 'Dashboard', crewhome: 'My events', approvals: 'Approvals', activities: 'Activities', activity: 'Activity', meetings: 'Meetings', meeting: 'Meeting', calendar: 'Calendar', documents: 'Documents', doc: 'Document', accounts: 'Club accounts', team: 'Committee', members: 'Manage Members', evaluations: 'Evaluations', eval: 'Evaluation', evalitems: 'Evaluation Items', myevals: 'My Evaluations', preview: 'Preview & Launch', account: 'Account', settings: 'Club Settings', inbox: 'Notifications' };
 
 function navItems() {
-  if (isCrew()) return [{ label: 'Event committee' }, { v: 'crewhome', icon: 'flag' }, { v: 'claims', icon: 'coins', badge: typeof cxTodo === 'function' ? cxTodo().length : 0 }];
-  if (isClubMember()) return typeof mpNav === 'function' ? mpNav() : [];
+  // Modules' items for event crew (n.crew) and club members (n.club), since 8.0
+  const extra = (flag) => HOOKS.nav.filter(n => n[flag] && (!n.show || hookCall(n.show))).map(n => ({ v: n.v, icon: n.icon, badge: n.badge ? hookCall(n.badge) || 0 : 0 }));
+  if (isCrew()) return [{ label: 'Event committee' }, { v: 'crewhome', icon: 'flag' }, { v: 'claims', icon: 'coins', badge: hookCall((HOOKS.nav.find(n => n.v === 'claims') || {}).badge || (() => 0)) || 0 }, ...extra('crew')];
+  if (isClubMember()) return (typeof mpNav === 'function' ? mpNav() : []).concat(extra('club'));
   const unread = unreadCount();
   if (isAdmin()) {
     return withHookNav([
@@ -2586,7 +2645,7 @@ const viewTitle = (v) => VIEW_TITLES[v] || (HOOKS.views[v] || {}).title || '';
 // Feature modules' nav items, placed after the view they name (or at the end of the group).
 function withHookNav(list, who) {
   const out = list.slice();
-  HOOKS.nav.filter(n => (n.who === 'both' || n.who === who) && (who !== 'former' || n.v === 'handover') && (!n.show || hookCall(n.show))).forEach(n => {
+  HOOKS.nav.filter(n => (n.who === 'both' || n.who === who) && (who !== 'former' || n.v === 'handover' || n.former) && (!n.show || hookCall(n.show))).forEach(n => {
     const item = { v: n.v, icon: n.icon, badge: n.badge ? hookCall(n.badge) || 0 : 0 };
     let at = n.after ? out.findIndex(x => x.v === n.after) : -1;
     if (at < 0) at = who === 'admin' ? out.findIndex(x => x.label === 'Advisor') - 1 : out.length - 1;
@@ -7926,6 +7985,7 @@ const ACCT_DEFAULT = [
   { code: '1020', name: 'Club fund held by Student Affairs', type: 'asset', cash: true },
   { code: '1100', name: 'Amounts receivable', type: 'asset', cash: false },
   { code: '1150', name: 'Claims paid, to post with their activity', type: 'asset', cash: false },   // claims (c2-claims.js, since 7.0)
+  { code: '1160', name: 'Cash advances to members', type: 'asset', cash: false },   // cash advances (c5-advances.js, since 8.0)
   { code: '2000', name: 'Amounts payable', type: 'liability', cash: false },
   { code: '2010', name: 'Start-up deposit from Student Affairs', type: 'liability', cash: false },
   { code: '2020', name: 'Members’ claims to reimburse', type: 'liability', cash: false },
@@ -8015,6 +8075,8 @@ function acctF() {
 
 /* ---------------- journal ---------------- */
 const acctLive = (j) => j.status !== 'void';
+// Spending already paid out for an activity (sen): claims (c2-claims.js) and cash advances (c5-advances.js), held in 1150.
+const acctPaidOut = (actId) => (typeof cxPaidSen === 'function' ? cxPaidSen(actId) : 0) + (typeof advSpentSen === 'function' ? advSpentSen(actId) : 0);
 const acctJvById = (id) => S.data.journal.find(j => j.id === id) || null;
 const acctJvOrder = (a, b) => str(a.date).localeCompare(str(b.date)) || str(a.ref).localeCompare(str(b.ref), undefined, { numeric: true }) || (a.createdAt || 0) - (b.createdAt || 0);
 const acctJvSorted = () => S.data.journal.slice().sort(acctJvOrder);  // oldest first
@@ -8578,7 +8640,7 @@ function acctPostForm(a) {
       ${skipped > 0 ? `<p class="small muted" style="margin-top:8px">${skipped} line${skipped === 1 ? '' : 's'} with no amount left out.</p>` : ''}
       <div class="label" style="margin-top:16px">Journal entry</div>
       <div id="post-preview">${acctPostPreview(a)}</div>
-      ${typeof cxPaidSen === 'function' && cxPaidSen(a.id) ? `<p class="small" style="margin-top:8px" data-clm-post>RM ${acctMoney(cxPaidSen(a.id))} of the spending was already paid out through claims: it is taken from <i>1150 Claims paid, to post with their activity</i>, not from the cash account.${cxPaidSen(a.id) > Math.round(financeTotals((actReport(a) || {}).finance || {}).exp * 100) ? ' <b>The claims are more than the report’s expenses: check Part C.</b>' : ''}</p>` : ''}
+      ${acctPaidOut(a.id) ? `<p class="small" style="margin-top:8px" data-clm-post>RM ${acctMoney(acctPaidOut(a.id))} of the spending was already paid out through claims and cash advances: it is taken from <i>1150 Claims paid, to post with their activity</i>, not from the cash account.${acctPaidOut(a.id) > Math.round(financeTotals((actReport(a) || {}).finance || {}).exp * 100) ? ' <b>That is more than the report’s expenses: check Part C.</b>' : ''}</p>` : ''}
       <p class="small muted" style="margin-top:8px">One journal entry is recorded and the activity is marked as posted. The Advisors are told.</p>
       <div class="form-error" data-err hidden style="margin-top:10px"></div></div>
     <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">${ic('book', 15)} Post entry</button></div></form>`, { wide: true });
@@ -8588,7 +8650,7 @@ function acctPostLines(a, form) {
   const fin = (actReport(a) || {}).finance || {};
   const get = (n) => { const el = form && form.querySelector(`[name="${n}"]`); return el ? el.value : null; };
   const cash = get('cash') || acctDefaultCash();
-  return acctActivityLines(fin, (side, i, r) => { const v = get(`acc_${side}_${i}`); return v !== null ? v : acctGuess(r.item, side); }, cash, typeof cxPaidSen === 'function' ? cxPaidSen(a.id) : 0);
+  return acctActivityLines(fin, (side, i, r) => { const v = get(`acc_${side}_${i}`); return v !== null ? v : acctGuess(r.item, side); }, cash, acctPaidOut(a.id));
 }
 function acctPostPreview(a, form) {
   const { lines } = acctPostLines(a, form);
@@ -8854,13 +8916,15 @@ const cxEditable = (c) => cxMine(c) && !S.viewAs && ['submitted', 'returned'].in
 const cxTodo = () => cxAll().filter(c => cxCanAct(c) || cxCanPay(c) || (cxMine(c) && c.status === 'returned'));
 const cxWho = (c) => { const { checkRole, endorseRole } = cxStepRoles(c); return c.status === 'submitted' ? checkRole : c.status === 'checked' ? endorseRole : c.status === 'endorsed' ? 'an Advisor' : c.status === 'approved' ? 'the Treasurer' : ''; };
 const cxHist = (c, what, note = '') => [...arr(c && c.history), { at: now(), by: S.me.uid, name: str(S.me.name).slice(0, 120), what, note: str(note).slice(0, 300) }].slice(-40);
+// Event crew have no inbox, and the rules only let notifications go to the committee and Advisors (8.0 fix).
+const cxTell = (c) => (c.claimantRole === 'crew' ? [] : [c.claimantUid]);
 function cxNotifyTo(c, status) {   // who hears about the claim at this status
   const { checkRole, endorseRole } = cxStepRoles(c);
   if (status === 'submitted') return holderUids([checkRole]);
   if (status === 'checked') return holderUids([endorseRole]);
   if (status === 'endorsed') return ['admins'];
-  if (status === 'approved') return [...holderUids(['Treasurer']), c.claimantUid];
-  return [c.claimantUid];
+  if (status === 'approved') return [...holderUids(['Treasurer']), ...cxTell(c)];
+  return cxTell(c);
 }
 HOOKS.nav.push({ v: 'claims', icon: 'coins', who: 'both', after: 'accounts', badge: () => cxTodo().length });
 HOOKS.views.claims = { title: 'Claims', render: cxRenderList };
@@ -9058,7 +9122,7 @@ Object.assign(FORMS, {
     if (note.length < 3) return formErr(form, 'Say what needs fixing.');
     const data = { status: 'returned', steps: {}, returned: { by: S.me.uid, name: str(S.me.name).slice(0, 120), at: now(), note, from: c.status }, history: cxHist(c, 'Returned', note), updatedAt: now() };
     await withBusy(btn, async () => {
-      try { await Backend.batch([{ op: 'update', col: 'claims', id: c.id, data }, ...noteOps([c.claimantUid], `Claim returned: ${c.title}`, note, { view: 'claim', id: c.id })]); closeModal(); toast('Returned'); }
+      try { await Backend.batch([{ op: 'update', col: 'claims', id: c.id, data }, ...noteOps(cxTell(c), `Claim returned: ${c.title}`, note, { view: 'claim', id: c.id })]); closeModal(); toast('Returned'); }
       catch (e) { formErr(form, friendlyError(e)); }
     });
   },
@@ -9076,7 +9140,7 @@ Object.assign(FORMS, {
     const paid = { at: t, by: S.me.uid, name: str(S.me.name).slice(0, 120), date, account: cash, method, ref, journalId: jid };
     const ops = [...cxAcctOps(), { op: 'set', col: 'journal', id: jid, data: entry },
       { op: 'update', col: 'claims', id: c.id, data: { status: 'paid', paid, history: cxHist(c, `Paid (${jref})`, ref), updatedAt: t } },
-      ...noteOps([c.claimantUid], `Claim paid: ${c.title}`, `RM ${money(sen / 100)} paid by ${method === 'transfer' ? 'bank transfer' : 'cash'} on ${fmtDate(date)}.`, { view: 'claim', id: c.id })];
+      ...noteOps(cxTell(c), `Claim paid: ${c.title}`, `RM ${money(sen / 100)} paid by ${method === 'transfer' ? 'bank transfer' : 'cash'} on ${fmtDate(date)}.`, { view: 'claim', id: c.id })];
     await withBusy(btn, async () => {
       try { await Backend.batch(ops); closeModal(); toast(`Paid and posted as ${jref}`); }
       catch (e) { formErr(form, friendlyError(e)); }
@@ -9358,6 +9422,948 @@ function cxReadCheck(c) {
   const same = Math.abs(sen - claimed) <= 1;
   return `<div class="notice ${same && all ? 'info' : ''}" style="margin-top:12px" data-cx-readcheck>${ic(same && all ? 'check' : 'info', 16)}<div><b>Read from ${all ? 'the' : `${rs.length} of the ${arr(c.receipts).length}`} receipts: RM ${money(sen / 100)}.</b> ${same ? (all ? 'It matches the claim.' : 'Check the others by eye.') : `The claim is RM ${money(claimed / 100)}: ${claimed > sen ? 'RM ' + money((claimed - sen) / 100) + ' more' : 'RM ' + money((sen - claimed) / 100) + ' less'} than read. Check the receipts.`} <span class="muted">(Read automatically; it can be wrong.)</span></div></div>`;
 }
+
+/* =====================================================================
+   BRAINSTORM WALL (module "wl", since 8.0)
+   One wall of sticky notes for everyone in the club: committee, Advisors, event crew and club members (view-only former
+   committee members read it; those also on the members' list post as club members). A note is an idea, a question or a
+   thought; others like it (★) and reply to it. The President, Vice President and Advisors pin notes, set the wall's
+   topic, and clear the wall (keeping pinned notes if they like, after downloading a copy). Everyone removes their own.
+   The committee turns a note into an activity idea (the Propose an idea form, filled in).
+     wallNotes/{id}   = { text (≤ 500), color, by, byName, byRole, at, likes: [uid], pinned, edited (0 | ms) }
+     wallReplies/{id} = { noteId, text (≤ 300), by, byName, byRole, at }
+     wallMeta/main    = { topic, clearedAt, clearedBy, clearedByName, updatedAt, updatedBy, updatedByName }
+     wallPass/{email} = { actId, at }: event crew prove they crew an event (the rules check it again on every read)
+   Rules: src/rules/42-wall.rules.
+   ===================================================================== */
+const WL_MAX = 300, WL_TEXT = 500, WL_REPLY = 300;
+const WL_COLORS = ['yellow', 'pink', 'blue', 'green', 'purple', 'orange'];
+HOOKS.data.wallNotes = () => [];
+HOOKS.data.wallReplies = () => [];
+HOOKS.data.wallMeta = null;
+
+/* ---------------- who ---------------- */
+const wlMember = () => !!S.me && (isClubMember() || (isFormer() && !!S.me.clubId));   // posts as a club member
+const wlCanPost = () => !!S.me && !S.viewAs && (isAdmin() || S.me.type === 'member' || isCrew() || wlMember());
+const wlIsMod = () => !!S.me && !S.viewAs && (isAdmin() || ['President', 'Vice President'].includes(myRole()));
+function wlRole() {
+  if (isAdmin()) return 'Advisor';
+  if (S.me.type === 'member') return myRole() || 'Committee';
+  return wlMember() ? 'Club member' : 'Event crew';
+}
+// Committee members and Advisors have an inbox; event crew and club members don't (70-notifications.rules).
+const wlInbox = (role) => !!role && role !== 'Event crew' && role !== 'Club member';
+
+/* ---------------- loading ---------------- */
+function wlWatchAll(w, wd) {
+  w('wallNotes', 'wallNotes', null, { quiet: true });
+  w('wallReplies', 'wallReplies', null, { quiet: true });
+  wd('wallMeta', 'wallMeta', 'main', { quiet: true });
+}
+HOOKS.watch.push(({ w, wd, me }) => {
+  if (me.type !== 'crew') { wlWatchAll(w, wd); return; }
+  // Event crew: first their pass (which event they crew), then the wall.
+  let done = false;
+  const t = setInterval(async () => {
+    if (done || !S.loaded.activities) return;
+    const a = arr(S.data.activities)[0];
+    done = true; clearInterval(t);
+    if (!a) { S.data.wallNotes = []; S.data.wallReplies = []; S.loaded.wallNotes = true; scheduleRender(); return; }
+    try { await Backend.setDoc('wallPass', str(me.email).toLowerCase(), { actId: a.id, at: now() }); } catch (_) { /* the wall stays empty */ }
+    if (S.me === me) wlWatchAll(w, wd);
+  }, 400);
+  watchers.push(() => clearInterval(t));
+});
+if (typeof mpWatch === 'function') { const _mpw = mpWatch; mpWatch = function (ctx) { _mpw(ctx); wlWatchAll(ctx.w, ctx.wd); }; }
+
+/* ---------------- what's new ---------------- */
+const wlSeenKey = () => `mpac-wall-seen:${(S.me || {}).uid}`;
+function wlSeen() { try { return num(localStorage.getItem(wlSeenKey())); } catch (_) { return 0; } }
+const wlUnseen = () => (S.view === 'wall' ? 0 : arr(S.data.wallNotes).filter(n => n.by !== (S.me || {}).uid && num(n.at) > wlSeen()).length);
+HOOKS.afterRender.push(() => {
+  if (S.view !== 'wall' || !S.me) return;
+  const last = arr(S.data.wallNotes).reduce((m, n) => Math.max(m, num(n.at)), 0);
+  if (last > wlSeen()) { try { localStorage.setItem(wlSeenKey(), String(last)); } catch (_) {} }
+});
+
+HOOKS.nav.push({ v: 'wall', icon: 'bulb', who: 'both', after: 'meetings', crew: true, club: true, former: true, badge: () => wlUnseen() });
+HOOKS.views.wall = { title: 'Brainstorm', render: wlRender, club: true };
+
+/* ---------------- the page ---------------- */
+function wlNoteHtml(n, replies) {
+  const me = S.me.uid, mine = n.by === me, liked = arr(n.likes).includes(me), open = !!(S.wlOpen || {})[n.id];
+  const color = WL_COLORS.includes(n.color) ? n.color : 'yellow';
+  const rs = replies.filter(r => r.noteId === n.id).sort((a, b) => num(a.at) - num(b.at));
+  const acts = [
+    `<button class="wl-btn ${liked ? 'on' : ''}" data-act="wl-like" data-id="${esc(n.id)}" aria-pressed="${liked}" ${wlCanPost() ? '' : 'disabled'} title="${liked ? 'Unlike' : 'Like'}">${ic('star', 13)} ${arr(n.likes).length || ''}</button>`,
+    `<button class="wl-btn" data-act="wl-open" data-id="${esc(n.id)}" aria-expanded="${open}">${ic('chat', 13)} ${rs.length ? rs.length + (rs.length === 1 ? ' reply' : ' replies') : 'Reply'}</button>`,
+    !S.viewAs && (isAdmin() || S.me.type === 'member') ? `<button class="wl-btn" data-act="wl-idea" data-id="${esc(n.id)}" title="Propose it as an activity idea">${ic('flag', 13)} Make it an idea</button>` : '',
+    wlIsMod() ? `<button class="wl-btn wl-ico${n.pinned ? ' on' : ''}" data-act="wl-pin" data-id="${esc(n.id)}" title="${n.pinned ? 'Unpin' : 'Pin to the top'}" aria-label="${n.pinned ? 'Unpin this note' : 'Pin this note to the top'}">${ic('pin', 13)}</button>` : '',
+    mine && !S.viewAs ? `<button class="wl-btn wl-ico" data-act="wl-edit" data-id="${esc(n.id)}" title="Edit" aria-label="Edit your note">${ic('edit', 13)}</button>` : '',
+    (mine || wlIsMod()) && !S.viewAs ? `<button class="wl-btn wl-ico" data-act="wl-del" data-id="${esc(n.id)}" title="Remove" aria-label="Remove this note">${ic('trash', 13)}</button>` : '',
+  ].filter(Boolean).join('');
+  const thread = open ? `<div class="wl-thread">${rs.map(r => `<div class="wl-reply" data-wl-reply="${esc(r.id)}"><div><b>${esc(r.byName)}</b> <span class="muted">${esc(r.byRole)} · ${esc(fmtStamp(r.at))}</span>${(r.by === me || wlIsMod()) && !S.viewAs ? ` <button class="link-btn small" data-act="wl-rdel" data-id="${esc(r.id)}" aria-label="Remove this reply">Remove</button>` : ''}</div><div class="wl-rtext">${esc(r.text)}</div></div>`).join('')}
+      ${wlCanPost() ? `<form class="wl-rform" data-form="wl-reply" data-id="${esc(n.id)}" novalidate><input class="input input-sm" id="wl-r-${esc(n.id)}" data-wl-rdraft="${esc(n.id)}" maxlength="${WL_REPLY}" placeholder="Reply…" value="${esc(str((S.wlRd || {})[n.id]))}" aria-label="Reply to this note"><button class="btn btn-primary btn-sm" type="submit">${ic('send', 13)}<span class="sr-only">Send</span></button></form>` : ''}</div>` : '';
+  return `<article class="wl-note wl-c-${color} ${n.pinned ? 'pinned' : ''}" data-wl-note="${esc(n.id)}">
+    ${n.pinned ? `<div class="wl-pinned">${ic('pin', 12)} Pinned</div>` : ''}
+    <div class="wl-text">${esc(n.text)}</div>
+    <div class="wl-meta">${avatar(n.byName, 22)}<span><b>${esc(n.byName)}</b> · ${esc(n.byRole)} · ${esc(fmtStamp(n.at))}${num(n.edited) ? ' · edited' : ''}</span></div>
+    <div class="wl-acts">${acts}</div>${thread}</article>`;
+}
+function wlRender() {
+  if (!S.me) return '';
+  const meta = S.data.wallMeta || {}, notes = arr(S.data.wallNotes), replies = arr(S.data.wallReplies);
+  const sort = S.wlSort || 'new';
+  const shown = notes.filter(n => sort !== 'mine' || n.by === S.me.uid).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)
+    || (sort === 'liked' ? arr(b.likes).length - arr(a.likes).length : 0) || num(b.at) - num(a.at));
+  const mod = wlIsMod();
+  const head = pageHead('Brainstorm', 'One wall for the whole club: ideas, questions and thoughts. Like the ones you agree with and reply to talk them through.',
+    mod ? `<button class="btn btn-ghost" data-act="wl-topic">${ic('edit', 15)} Topic</button><button class="btn btn-ghost" data-act="wl-clear" ${notes.length ? '' : 'disabled'}>${ic('trash', 15)} Clear the wall</button>` : '');
+  const topic = str(meta.topic) ? `<div class="wl-topic" data-wl-topic>${ic('bulb', 16)}<div><span class="small muted">Topic</span><b>${esc(meta.topic)}</b></div></div>` : '';
+  const full = notes.length >= WL_MAX;
+  const compose = wlCanPost() ? `<div class="card wl-compose"><div class="card-body">
+      <textarea class="input" id="wl-text" data-wl-draft rows="3" maxlength="${WL_TEXT}" placeholder="${full ? 'The wall is full: the President, Vice President or an Advisor can clear it.' : 'Write an idea, a question or a thought…'}" ${full ? 'disabled' : ''}>${esc(str(S.wlDraft))}</textarea>
+      <div class="row row-wrap wl-compose-row"><div class="wl-swatches" role="radiogroup" aria-label="Note colour">${WL_COLORS.map(c => `<button type="button" class="wl-sw wl-c-${c} ${(S.wlColor || 'yellow') === c ? 'on' : ''}" data-act="wl-color" data-c="${c}" role="radio" aria-checked="${(S.wlColor || 'yellow') === c}" aria-label="${c}"></button>`).join('')}</div>
+        <span class="small muted" data-wl-count>${str(S.wlDraft).length}/${WL_TEXT}</span><span class="spacer"></span>
+        <button class="btn btn-primary" data-act="wl-post" ${full ? 'disabled' : ''}>${ic('send', 15)} Post</button></div></div></div>`
+    : `<div class="notice info" style="margin-bottom:14px">${ic('eye', 17)}<div>You can read the wall. Posting is for the committee, the Advisors, event crew and club members.</div></div>`;
+  const cleared = num(meta.clearedAt) ? `<p class="small muted" style="margin:6px 0 0">Cleared by ${esc(meta.clearedByName || '')} on ${esc(fmtStamp(meta.clearedAt))}.</p>` : '';
+  const tabs = `<div class="seg" style="margin:4px 0 12px" role="tablist">${[['new', 'Newest'], ['liked', 'Most liked'], ['mine', 'Mine']].map(([k, l]) => `<button class="${sort === k ? 'on' : ''}" data-act="wl-sort" data-k="${k}">${l}</button>`).join('')}</div>`;
+  const loading = !S.loaded.wallNotes ? `<div class="card"><div class="empty"><div class="spinner" style="margin:0 auto"></div></div></div>` : '';
+  return head + topic + compose + cleared + tabs + (loading || (shown.length ? `<div class="wl-grid" data-wl-grid>${shown.map(n => wlNoteHtml(n, replies)).join('')}</div>`
+    : `<div class="card">${emptyState('bulb', sort === 'mine' ? 'You haven’t posted yet' : 'The wall is empty', wlCanPost() ? 'Be the first: write an idea above.' : '')}</div>`));
+}
+// Keep what's being typed across live updates (the page is redrawn when anyone posts).
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.matches && t.matches('[data-wl-draft]')) { S.wlDraft = t.value; const c = document.querySelector('[data-wl-count]'); if (c) c.textContent = `${t.value.length}/${WL_TEXT}`; }
+  else if (t.matches && t.matches('[data-wl-rdraft]')) { S.wlRd = { ...(S.wlRd || {}), [t.dataset.wlRdraft]: t.value }; }
+});
+
+/* ---------------- actions ---------------- */
+const wlNote = (id) => arr(S.data.wallNotes).find(n => n.id === id) || null;
+Object.assign(ACTS, {
+  'wl-sort': (d) => { S.wlSort = d.k; render(); },
+  'wl-color': (d) => { S.wlColor = WL_COLORS.includes(d.c) ? d.c : 'yellow'; render(); },
+  'wl-open': (d) => { S.wlOpen = { ...(S.wlOpen || {}), [d.id]: !(S.wlOpen || {})[d.id] }; render(); const i = document.getElementById('wl-r-' + d.id); if (i && S.wlOpen[d.id]) i.focus(); },
+  async 'wl-post'(d, el) {
+    if (!wlCanPost()) return;
+    const text = str(S.wlDraft).replace(/[ \t]+\n/g, '\n').trim().slice(0, WL_TEXT);
+    if (text.length < 2) return toast('Write something first.', true);
+    if (arr(S.data.wallNotes).length >= WL_MAX) return toast('The wall is full. Ask the President, Vice President or an Advisor to clear it.', true);
+    const data = { text, color: S.wlColor || 'yellow', by: S.me.uid, byName: str(S.me.name).slice(0, 120), byRole: wlRole(), at: now(), likes: [], pinned: false, edited: 0 };
+    await withBusy(el, async () => {
+      try { await Backend.setDoc('wallNotes', Backend.newId('wallNotes'), data); S.wlDraft = ''; render(); toast('Posted'); }
+      catch (e) { toast(friendlyError(e), true); }
+    });
+  },
+  async 'wl-like'(d) {
+    const n = wlNote(d.id); if (!n || !wlCanPost()) return;
+    const on = arr(n.likes).includes(S.me.uid);
+    try { await Backend.updateDoc('wallNotes', n.id, { likes: on ? Backend.arrayRemove(S.me.uid) : Backend.arrayUnion(S.me.uid) }); }
+    catch (e) { toast(friendlyError(e), true); }
+  },
+  async 'wl-pin'(d) {
+    const n = wlNote(d.id); if (!n || !wlIsMod()) return;
+    try { await Backend.updateDoc('wallNotes', n.id, { pinned: !n.pinned }); toast(n.pinned ? 'Unpinned' : 'Pinned to the top'); } catch (e) { toast(friendlyError(e), true); }
+  },
+  async 'wl-del'(d) {
+    const n = wlNote(d.id); if (!n || (n.by !== S.me.uid && !wlIsMod())) return;
+    if (!(await confirmDialog({ title: 'Remove this note?', body: 'It goes from the wall with its replies.', confirm: 'Remove', danger: true }))) return;
+    const ops = [{ op: 'delete', col: 'wallNotes', id: n.id }, ...arr(S.data.wallReplies).filter(r => r.noteId === n.id).map(r => ({ op: 'delete', col: 'wallReplies', id: r.id }))];
+    try { await wlBatches(ops); toast('Removed'); } catch (e) { toast(friendlyError(e), true); }
+  },
+  async 'wl-rdel'(d) {
+    const r = arr(S.data.wallReplies).find(x => x.id === d.id); if (!r) return;
+    try { await Backend.deleteDoc('wallReplies', r.id); } catch (e) { toast(friendlyError(e), true); }
+  },
+  'wl-edit': (d) => {
+    const n = wlNote(d.id); if (!n || n.by !== S.me.uid) return;
+    openModal(`${modalHead('Edit your note')}<form data-form="wl-edit" data-id="${esc(n.id)}" novalidate><div class="modal-body"><div class="form-grid">
+      <div class="field full"><label for="wl-etext">Your note</label><textarea class="input" id="wl-etext" name="text" rows="4" maxlength="${WL_TEXT}">${esc(n.text)}</textarea></div>
+      <div class="field full"><span class="label">Colour</span><div class="wl-swatches">${WL_COLORS.map(c => `<label class="wl-sw wl-c-${c}"><input type="radio" name="color" value="${c}" ${n.color === c ? 'checked' : ''} aria-label="${c}"></label>`).join('')}</div></div>
+      <div class="form-error full" data-err hidden></div></div></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></form>`);
+  },
+  'wl-idea': (d) => {
+    const n = wlNote(d.id); if (!n || typeof openIdeaForm !== 'function') return;
+    openIdeaForm(null);
+    const first = str(n.text).split('\n')[0].replace(/[.!?]+$/, '').slice(0, 80);
+    const t = document.getElementById('i-title'), s = document.getElementById('i-sum');
+    if (t && !t.value) t.value = first;
+    if (s && !s.value) s.value = `${n.text}\n\n(From the brainstorm wall: ${n.byName}, ${n.byRole}.)`.slice(0, 2000);
+  },
+  'wl-topic': () => {
+    if (!wlIsMod()) return;
+    const meta = S.data.wallMeta || {};
+    openModal(`${modalHead('The wall’s topic')}<form data-form="wl-topic" novalidate><div class="modal-body"><div class="form-grid">
+      <div class="field full"><label for="wl-topic">Topic</label><input class="input" id="wl-topic" name="topic" maxlength="120" value="${esc(str(meta.topic))}" placeholder="e.g. Ideas for the year-end concert"><span class="help">Shown at the top of the wall. Leave it empty for none.</span></div>
+      <div class="form-error full" data-err hidden></div></div></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></form>`);
+  },
+  'wl-clear': () => {
+    if (!wlIsMod()) return;
+    const notes = arr(S.data.wallNotes), pinned = notes.filter(n => n.pinned).length;
+    openModal(`${modalHead('Clear the wall')}<form data-form="wl-clear" novalidate><div class="modal-body"><div class="form-grid">
+      <p class="full" style="margin:0">This removes <b>${notes.length - (pinned ? pinned : 0)} of the ${notes.length} notes</b> and their replies, for everyone. It can’t be undone.</p>
+      ${pinned ? `<label class="check full"><input type="checkbox" name="keepPinned" checked> <span>Keep the ${pinned} pinned note${pinned === 1 ? '' : 's'}</span></label>` : ''}
+      <label class="check full"><input type="checkbox" name="topic"> <span>Clear the topic too</span></label>
+      <div class="full"><button type="button" class="btn btn-ghost btn-sm" data-act="wl-download">${ic('file', 14)} Download a copy first</button></div>
+      <div class="form-error full" data-err hidden></div></div></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-danger" type="submit">${ic('trash', 14)} Clear the wall</button></div></form>`);
+  },
+  'wl-download': () => {
+    const replies = arr(S.data.wallReplies);
+    const rows = [['Note', 'By', 'Role', 'Posted', 'Likes', 'Pinned', 'Replies']];
+    arr(S.data.wallNotes).slice().sort((a, b) => num(a.at) - num(b.at)).forEach(n => rows.push([n.text, n.byName, n.byRole, fmtStamp(n.at), arr(n.likes).length, n.pinned ? 'Yes' : '',
+      replies.filter(r => r.noteId === n.id).sort((a, b) => num(a.at) - num(b.at)).map(r => `${r.byName}: ${r.text}`).join(' | ')]));
+    recDownloadText(`MPAC brainstorm wall ${todayStr()}.csv`, recCsv(rows));
+  },
+});
+// Writes in groups of 400 (a Firestore write holds at most 500).
+async function wlBatches(ops) { for (let i = 0; i < ops.length; i += 400) await Backend.batch(ops.slice(i, i + 400)); }
+Object.assign(FORMS, {
+  async 'wl-reply'(form, fd, btn) {
+    const n = wlNote(form.dataset.id); if (!n || !wlCanPost()) return;
+    const text = str((S.wlRd || {})[n.id] || (form.querySelector('input') || {}).value).trim().slice(0, WL_REPLY);
+    if (text.length < 1) return;
+    const ops = [{ op: 'set', col: 'wallReplies', id: Backend.newId('wallReplies'), data: { noteId: n.id, text, by: S.me.uid, byName: str(S.me.name).slice(0, 120), byRole: wlRole(), at: now() } },
+      ...(n.by !== S.me.uid && wlInbox(n.byRole) ? noteOps([n.by], `Reply on the brainstorm wall`, `${S.me.name}: ${text}`.slice(0, 600), { view: 'wall', id: n.id }) : [])];
+    await withBusy(btn, async () => {
+      try { await Backend.batch(ops); S.wlRd = { ...(S.wlRd || {}), [n.id]: '' }; render(); const i = document.getElementById('wl-r-' + n.id); if (i) i.focus(); }
+      catch (e) { toast(friendlyError(e), true); }
+    });
+  },
+  async 'wl-edit'(form, fd, btn) {
+    const n = wlNote(form.dataset.id); if (!n || n.by !== S.me.uid) return;
+    const text = val(fd, 'text').trim().slice(0, WL_TEXT), color = WL_COLORS.includes(val(fd, 'color')) ? val(fd, 'color') : n.color;
+    if (text.length < 2) return formErr(form, 'Write something first.');
+    await withBusy(btn, async () => { try { await Backend.updateDoc('wallNotes', n.id, { text, color, edited: now() }); closeModal(); toast('Saved'); } catch (e) { formErr(form, friendlyError(e)); } });
+  },
+  async 'wl-topic'(form, fd, btn) {
+    if (!wlIsMod()) return;
+    const topic = val(fd, 'topic').replace(/\s+/g, ' ').trim().slice(0, 120), m = S.data.wallMeta || {};
+    await withBusy(btn, async () => {
+      try { await Backend.setDoc('wallMeta', 'main', { topic, clearedAt: num(m.clearedAt), clearedBy: str(m.clearedBy), clearedByName: str(m.clearedByName), updatedAt: now(), updatedBy: S.me.uid, updatedByName: str(S.me.name).slice(0, 120) }); closeModal(); toast('Topic saved'); }
+      catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
+  async 'wl-clear'(form, fd, btn) {
+    if (!wlIsMod()) return;
+    const keep = !!fd.get('keepPinned'), notes = arr(S.data.wallNotes).filter(n => !(keep && n.pinned)), ids = new Set(notes.map(n => n.id));
+    const ops = [...notes.map(n => ({ op: 'delete', col: 'wallNotes', id: n.id })), ...arr(S.data.wallReplies).filter(r => ids.has(r.noteId) || !wlNote(r.noteId)).map(r => ({ op: 'delete', col: 'wallReplies', id: r.id }))];
+    const m = S.data.wallMeta || {}, t = now();
+    await withBusy(btn, async () => {
+      try {
+        await wlBatches(ops);
+        await Backend.setDoc('wallMeta', 'main', { topic: fd.get('topic') ? '' : str(m.topic), clearedAt: t, clearedBy: S.me.uid, clearedByName: str(S.me.name).slice(0, 120), updatedAt: t, updatedBy: S.me.uid, updatedByName: str(S.me.name).slice(0, 120) });
+        closeModal(); toast(`The wall is cleared${keep && arr(S.data.wallNotes).some(n => n.pinned) ? ' (pinned notes kept)' : ''}`);
+      } catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
+});
+
+/* ---------------- demo: a wall in use ---------------- */
+HOOKS.seed.push((ctx) => {
+  const { t, D, put } = ctx, P_ = (r) => ctx.people.find(p => p.role === r) || ctx.people[0];
+  const pres = P_('President'), pub = P_('Publicity Exco'), sec = P_('Secretary'), mm = P_('Multimedia Exco');
+  const cm = (typeof DEMO_CLUB !== 'undefined' && DEMO_CLUB[0]) || { uid: 'demo-cm', name: 'Club member' };
+  const crew = (typeof DEMO_CREW !== 'undefined' && DEMO_CREW[0]) || { uid: 'demo-crew', name: 'Event crew' };
+  const adv = ctx.admins[0];
+  put('wallMeta', 'main', { topic: 'Ideas for the year-end concert', clearedAt: 0, clearedBy: '', clearedByName: '', updatedAt: t - 6 * D, updatedBy: pres.uid, updatedByName: pres.name });
+  const note = (id, who, role, text, color, ago, likes, pinned) => put('wallNotes', id, { text, color, by: who.uid, byName: who.name, byRole: role, at: t - ago, likes, pinned: !!pinned, edited: 0 });
+  note('wl-1', pres, 'President', 'Theme idea: “Songs from our hometowns”. Each act plays a song from where they grew up, with a short story before it.', 'yellow', 5 * D, [pub.uid, sec.uid, cm.uid, adv.uid], true);
+  note('wl-2', cm, 'Club member', 'Could we have a jam corner after the show where anyone can join in? I can bring my cajón.', 'green', 3 * D, [pres.uid, crew.uid]);
+  note('wl-3', pub, 'Publicity Exco', 'Poster draft is in the Drive folder. Purple or dark blue for the background?', 'pink', 2 * D, [mm.uid]);
+  note('wl-4', crew, 'Event crew', 'For the sound check we need two more XLR cables and a DI box.', 'blue', D, []);
+  note('wl-5', adv, 'Advisor', 'Remember the hall closes at 10:30 pm. Plan the last act to end by 10:00.', 'purple', D / 2, [pres.uid, sec.uid]);
+  const reply = (id, noteId, who, role, text, ago) => put('wallReplies', id, { noteId, text, by: who.uid, byName: who.name, byRole: role, at: t - ago });
+  reply('wlr-1', 'wl-1', sec.uid ? sec : pres, 'Secretary', 'Love it. I can collect the stories in a form.', 4 * D);
+  reply('wlr-2', 'wl-1', cm, 'Club member', 'I’d play a Sabahan folk song!', 4 * D - 3600000);
+  reply('wlr-3', 'wl-3', mm, 'Multimedia Exco', 'Dark blue: the stage lights will be purple.', D);
+  reply('wlr-4', 'wl-2', pres, 'President', 'Yes, let’s plan 30 minutes for it.', 2 * D);
+});
+
+/* =====================================================================
+   SPLIT BILLS (module "sb", since 8.0): things bought together while preparing (a shared lunch, a shop run).
+   The person who paid records the bill and splits it among the people in it: equally, by amounts, or item by item
+   (with tax or service charge shared in proportion). Each person sees what they owe; they press "I've paid" and the payer
+   confirms "Received". When everyone has paid back, the bill is settled. These are debts between people, not the club's
+   money: if part of the bill was for the club, the payer claims that part (Claims).
+     splits/{id} = { title, activityId, date, total, payerUid, payerEmail, payerName, payerRole, mode: equal|amounts|items,
+       items: [{ desc, amount, who: [key] }], extra, shares: { key: { name, email, uid, amount, self, sentAt, confirmedAt } },
+       emails: [payer and people with an email], status: open|settled, last (the share key changed last), note,
+       receipts: [{ id, name, w, h, bytes, read }], createdAt, updatedAt }
+     splits/{id}/receipts/{rid}: the receipt photos (as for claims).
+   Only the people in a bill (by their sign-in email) and its payer see it. Rules: src/rules/43-splits.rules.
+   ===================================================================== */
+const SB_MAX_PEOPLE = 30, SB_MAX_ITEMS = 40, SB_MAX_RECEIPTS = 4;
+HOOKS.data.splits = () => [];
+const sbWatch = (w, me) => { if (str(me.email)) w('splits', 'splits', [['emails', 'array-contains', str(me.email).toLowerCase()]], { quiet: true }); };
+HOOKS.watch.push(({ w, me }) => sbWatch(w, me));
+if (typeof mpWatch === 'function') { const _mpw2 = mpWatch; mpWatch = function (ctx) { _mpw2(ctx); sbWatch(ctx.w, ctx.me); }; }
+
+const sbMyEmail = () => str((S.me || {}).email).toLowerCase();
+const sbCanCreate = () => !!S.me && !S.viewAs && (isAdmin() || S.me.type === 'member' || isCrew() || isClubMember() || (isFormer() && !!S.me.clubId));
+const sbRole = () => (typeof wlRole === 'function' ? wlRole() : isAdmin() ? 'Advisor' : myRole());
+const sbAll = () => arr(S.data.splits);
+const sbById = (id) => sbAll().find(s => s.id === id) || null;
+const sbSen = (x) => Math.round(num(x) * 100);
+const sbShares = (s) => Object.entries((s && s.shares) || {}).map(([key, v]) => ({ key, ...v })).sort((a, b) => (b.self ? 1 : 0) - (a.self ? 1 : 0) || a.key.localeCompare(b.key, undefined, { numeric: true }));
+const sbIsPayer = (s) => !!S.me && s.payerUid === S.me.uid;
+const sbMyShare = (s) => sbShares(s).find(x => !x.self && x.email && x.email === sbMyEmail()) || null;
+const sbOwedTo = (s) => sbShares(s).filter(x => !x.self && !num(x.confirmedAt));
+// Money in sen: what I owe others, and what others owe me (open bills only).
+function sbTotals() {
+  let owe = 0, owed = 0, nOwe = 0, nOwed = 0;
+  sbAll().filter(s => s.status !== 'settled').forEach(s => {
+    if (sbIsPayer(s)) { const o = sbOwedTo(s); if (o.length) { owed += o.reduce((t, x) => t + sbSen(x.amount), 0); nOwed++; } }
+    else { const m = sbMyShare(s); if (m && !num(m.confirmedAt)) { owe += sbSen(m.amount); nOwe++; } }
+  });
+  return { owe, owed, nOwe, nOwed };
+}
+// To do: bills where I owe and haven't said I paid; bills of mine where someone says they paid.
+const sbTodo = () => sbAll().filter(s => s.status !== 'settled' && ((!sbIsPayer(s) && (m => m && !num(m.sentAt) && !num(m.confirmedAt))(sbMyShare(s))) || (sbIsPayer(s) && sbShares(s).some(x => !x.self && num(x.sentAt) && !num(x.confirmedAt)))));
+function sbOpen(id) { S.sbId = id; S.view = 'split'; sbWatchReceipts(id); window.scrollTo(0, 0); render(); }
+
+HOOKS.nav.push({ v: 'splits', icon: 'wallet', who: 'former', club: true, badge: () => sbTodo().length });   // committee and crew: on the Claims page
+HOOKS.views.splits = { title: 'Split bills', render: sbRenderList, parent: 'claims', club: true };
+HOOKS.views.split = { title: 'Split bill', render: sbRenderOne, parent: 'claims', club: true };
+
+/* ---------------- receipts ---------------- */
+const SB_W = {};
+function sbWatchReceipts(id) {
+  if (SB_W[id] || !id) return;
+  S.sbRec = S.sbRec || {};
+  SB_W[id] = Backend.watchCol(`splits/${id}/receipts`, (l) => { S.sbRec[id] = l; scheduleRender(); }, null, () => { S.sbRec[id] = S.sbRec[id] || []; scheduleRender(); });
+  watchers.push(() => { try { SB_W[id](); } catch (_) {} delete SB_W[id]; });
+}
+
+/* ---------------- the list ---------------- */
+function sbRow(s) {
+  const mine = sbMyShare(s), payer = sbIsPayer(s), out = sbOwedTo(s);
+  let line = '', chip = '';
+  if (s.status === 'settled') { chip = '<span class="chip chip-approved plain">Settled</span>'; line = payer ? 'Everyone has paid you back' : 'Paid back'; }
+  else if (payer) { const o = out.reduce((t, x) => t + sbSen(x.amount), 0); chip = `<span class="chip chip-accent plain">Owed to you RM ${money(o / 100)}</span>`; line = `${out.length} of ${sbShares(s).filter(x => !x.self).length} still to pay you${sbShares(s).some(x => !x.self && num(x.sentAt) && !num(x.confirmedAt)) ? ' · someone says they paid: confirm it' : ''}`; }
+  else if (mine) { chip = num(mine.confirmedAt) ? '<span class="chip chip-approved plain">You’ve paid</span>' : num(mine.sentAt) ? '<span class="chip chip-pending plain">Waiting for them to confirm</span>' : `<span class="chip chip-rejected plain">You owe RM ${money(sbSen(mine.amount) / 100)}</span>`; line = `Paid by ${s.payerName}`; }
+  return `<div class="li" data-sb="${esc(s.id)}"><div class="li-main"><div class="li-title"><button class="link-btn" data-act="sb-open" data-id="${esc(s.id)}">${esc(s.title)}</button></div>
+    <div class="li-sub">RM ${money(num(s.total))} · ${esc(fmtDate(s.date))} · ${esc(line)}</div></div><div class="li-side">${chip}</div></div>`;
+}
+function sbRenderList() {
+  if (!S.me) return '';
+  const tab = S.sbTab || 'open', t = sbTotals(), all = sbAll().slice().sort((a, b) => num(b.updatedAt) - num(a.updatedAt));
+  const list = all.filter(s => (tab === 'open') === (s.status !== 'settled'));
+  const head = (typeof mnyTabs === 'function' ? mnyTabs('splits') : '') + pageHead('Split bills', 'Things bought together while preparing: whoever paid splits the bill, and everyone pays them back. These are between people, not the club’s money.',
+    sbCanCreate() ? `<button class="btn btn-primary" data-act="sb-new">${ic('plus', 16)} Split a bill</button>` : '');
+  const stats = `<div class="agm-stats clm-stats" data-sb-totals><div><b>RM ${money(t.owe / 100)}</b><span>you owe${t.nOwe ? ` (${t.nOwe} bill${t.nOwe === 1 ? '' : 's'})` : ''}</span></div><div><b>RM ${money(t.owed / 100)}</b><span>owed to you${t.nOwed ? ` (${t.nOwed} bill${t.nOwed === 1 ? '' : 's'})` : ''}</span></div><div><b>${sbTodo().length}</b><span>for you to do</span></div></div>`;
+  return head + stats + `<div class="seg" style="margin-bottom:12px">${[['open', 'Open'], ['settled', 'Settled']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="sb-tab" data-k="${k}">${l} <span class="muted">${all.filter(s => (k === 'open') === (s.status !== 'settled')).length}</span></button>`).join('')}</div>
+    <div class="card"><div class="list" data-sb-list>${list.length ? list.map(sbRow).join('') : emptyState('wallet', tab === 'open' ? 'No open bills' : 'Nothing settled yet', sbCanCreate() && tab === 'open' ? 'Paid for something bought together? Press Split a bill.' : '')}</div></div>`;
+}
+
+/* ---------------- one bill ---------------- */
+function sbRenderOne() {
+  const s = sbById(S.sbId), back = `<button class="btn btn-ghost" data-act="sb-back">${ic('chevL', 16)} Split bills</button>`;
+  if (!s) return pageHead('Split bill', '', back) + `<div class="card"><div class="empty">This bill isn’t here (it may have been deleted, or you’re not in it).</div></div>`;
+  sbWatchReceipts(s.id);
+  const payer = sbIsPayer(s), recs = (S.sbRec || {})[s.id], a = s.activityId && typeof actById === 'function' ? actById(s.activityId) : null;
+  const rows = sbShares(s).map(x => {
+    const me = !x.self && x.email && x.email === sbMyEmail();
+    const st = x.self ? '<span class="chip plain">Paid the bill</span>' : num(x.confirmedAt) ? `<span class="chip chip-approved plain">${ic('check', 11)} Received</span>` : num(x.sentAt) ? '<span class="chip chip-pending plain">Says they’ve paid</span>' : '<span class="chip chip-rejected plain">Owes</span>';
+    const btns = [
+      me && !num(x.confirmedAt) && s.status !== 'settled' && !S.viewAs ? (num(x.sentAt) ? `<button class="btn btn-subtle btn-sm" data-act="sb-sent" data-id="${esc(s.id)}" data-k="${esc(x.key)}" data-on="0">Undo</button>` : `<button class="btn btn-primary btn-sm" data-act="sb-sent" data-id="${esc(s.id)}" data-k="${esc(x.key)}" data-on="1">${ic('check', 13)} I’ve paid</button>`) : '',
+      payer && !x.self && !S.viewAs ? (num(x.confirmedAt) ? `<button class="btn btn-subtle btn-sm" data-act="sb-recv" data-id="${esc(s.id)}" data-k="${esc(x.key)}" data-on="0">Undo</button>` : `<button class="btn ${num(x.sentAt) ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="sb-recv" data-id="${esc(s.id)}" data-k="${esc(x.key)}" data-on="1">${ic('check', 13)} Received</button>`) : '',
+    ].join('');
+    return `<div class="li" data-sb-share="${esc(x.key)}">${avatar(x.name, 30)}<div class="li-main"><div class="li-title">${esc(x.name)}${x.self ? ' (paid)' : ''}${me ? ' · you' : ''}</div><div class="li-sub">RM ${money(num(x.amount))}${num(x.confirmedAt) && !x.self ? ' · received ' + esc(fmtStamp(x.confirmedAt)) : num(x.sentAt) ? ' · paid ' + esc(fmtStamp(x.sentAt)) : ''}</div></div><div class="li-side">${st}${btns}</div></div>`;
+  }).join('');
+  const items = s.mode === 'items' && arr(s.items).length ? `<div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Items</h3></div></div><div class="card-body"><table class="tbl cx-items"><thead><tr><th>Item</th><th>Shared by</th><th class="num">RM</th></tr></thead><tbody>
+      ${arr(s.items).map(i => `<tr><td>${esc(i.desc)}</td><td>${esc(arr(i.who).map(k => ((s.shares || {})[k] || {}).name || '').filter(Boolean).join(', '))}</td><td class="num">${money(num(i.amount))}</td></tr>`).join('')}
+      ${num(s.extra) ? `<tr><td colspan="2">Tax, service charge or rounding (shared in proportion)</td><td class="num">${money(num(s.extra))}</td></tr>` : ''}</tbody></table></div></div>` : '';
+  const out = sbOwedTo(s).reduce((t, x) => t + sbSen(x.amount), 0);
+  const acts = payer && !S.viewAs ? `<div class="row row-wrap" style="gap:8px;margin-top:12px">${out ? `<button class="btn btn-ghost btn-sm" data-act="sb-recv-all" data-id="${esc(s.id)}">${ic('check', 13)} Everyone has paid</button>` : ''}<button class="btn btn-ghost btn-sm" data-act="sb-edit" data-id="${esc(s.id)}">${ic('edit', 13)} Edit</button><button class="btn btn-subtle btn-sm" data-act="sb-del" data-id="${esc(s.id)}">${ic('trash', 13)} Delete</button>${typeof cxForm === 'function' && cxCanClaim() ? `<button class="btn btn-ghost btn-sm" data-act="sb-claim" data-id="${esc(s.id)}" title="If part of this was for the club">${ic('coins', 13)} Claim the club’s part</button>` : ''}</div>` : '';
+  return (typeof mnyTabs === 'function' ? mnyTabs('splits') : '') + pageHead(esc(s.title), `Paid by ${esc(s.payerName)} · ${esc(fmtDate(s.date))}${a ? ` · <button class="link-btn" data-act="open-activity" data-id="${esc(a.id)}">${esc(a.title)}</button>` : ''}`, back)
+    + `<div class="card"><div class="card-head"><div><h3>RM ${money(num(s.total))}</h3><div class="sub">${s.status === 'settled' ? '<span class="chip chip-approved plain" style="margin-left:0">Settled</span>' : `RM ${money(out / 100)} still to pay ${esc(payer ? 'you' : s.payerName)}`} · split ${s.mode === 'equal' ? 'equally' : s.mode === 'items' ? 'by item' : 'by amounts'}${s.note ? ' · ' + esc(s.note) : ''}</div></div></div>
+      <div class="list" data-sb-shares>${rows}</div><div class="card-body" style="padding-top:0">${acts}</div></div>${items}
+    ${arr(s.receipts).length ? `<div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Receipt</h3></div></div><div class="card-body">${recs === undefined ? '<div class="small muted">Loading…</div>' : `<div class="cx-recs">${arr(recs).map(r => `<button class="cx-rec" data-act="sb-rec" data-id="${esc(s.id)}" data-rid="${esc(r.id)}"><img alt="${esc(r.name || 'Receipt')}" src="data:${esc(r.type)};base64,${r.data}"></button>`).join('')}</div>`}</div></div>` : ''}`;
+}
+
+/* ---------------- making a bill ---------------- */
+// The people to choose from: whoever this person can see (committee, the event's crew, club members).
+function sbPeopleChoices(actId) {
+  const out = [], seen = new Set([sbMyEmail()]);
+  const add = (group, name, email, uid) => { const e = str(email).toLowerCase(); if (!name || (e && seen.has(e))) return; if (e) seen.add(e); out.push({ group, name: str(name), email: e, uid: str(uid) }); };
+  if (isAdmin()) arr(S.data.admins).forEach(x => add('Advisors', x.name, x.email, x.id));
+  arr(S.data.members).forEach(m => add('Committee', m.name, m.email || m.inviteEmail, m.id));
+  const a = actId ? arr(S.data.activities).find(x => x.id === actId) : null;
+  arr(a && a.crew).forEach(c => add('Event crew', c.name, c.email, ''));
+  if (!actId) arr(S.data.activities).filter(x => isCrew()).forEach(x => arr(x.crew).forEach(c => add('Event crew', c.name, c.email, '')));
+  arr(S.data.clubMembers).filter(m => m.status !== 'left').forEach(m => add('Club members', m.name, m.email, ''));
+  return out;
+}
+function sbFormNew(s) {
+  const me = { key: 'p0', name: str(S.me.name), email: sbMyEmail(), uid: S.me.uid, self: true };
+  if (!s) return { id: '', title: '', date: todayStr(), activityId: isCrew() && arr(S.data.activities)[0] ? S.data.activities[0].id : '', note: '', mode: 'equal', total: '', extra: '', people: [me], amounts: {}, items: [], files: [], next: 1 };
+  const people = sbShares(s).map(x => ({ key: x.key, name: x.name, email: x.email, uid: x.uid, self: !!x.self }));
+  return { id: s.id, title: s.title, date: s.date, activityId: s.activityId, note: str(s.note), mode: s.mode, total: String(num(s.total)), extra: num(s.extra) ? String(num(s.extra)) : '',
+    people, amounts: Object.fromEntries(people.map(p => [p.key, String(num(((s.shares || {})[p.key] || {}).amount))])), items: arr(s.items).map(i => ({ desc: i.desc, amount: String(num(i.amount)), who: arr(i.who).slice() })),
+    files: [], next: people.reduce((m, p) => Math.max(m, Number(p.key.slice(1)) + 1), 1), keep: s };
+}
+// The shares (sen) for the form as it stands, or an error.
+function sbCalc(F) {
+  const ppl = F.people, res = Object.fromEntries(ppl.map(p => [p.key, 0]));
+  const spread = (sen, keys) => { if (!keys.length) return; const base = Math.floor(sen / keys.length); let r = sen - base * keys.length; keys.forEach(k => { res[k] += base + (r > 0 ? 1 : 0); r--; }); };
+  let total = sbSen(F.total);
+  if (F.mode === 'equal') { if (!(total > 0)) return { err: 'Type the bill’s total.' }; spread(total, ppl.map(p => p.key)); }
+  else if (F.mode === 'amounts') {
+    ppl.forEach(p => { res[p.key] = Math.max(0, sbSen(F.amounts[p.key])); });
+    const sum = Object.values(res).reduce((a, b) => a + b, 0);
+    if (!(total > 0)) return { err: 'Type the bill’s total.', res };
+    if (sum !== total) return { err: `The amounts add up to RM ${money(sum / 100)}, not RM ${money(total / 100)}: ${sum > total ? 'RM ' + money((sum - total) / 100) + ' too much' : 'RM ' + money((total - sum) / 100) + ' still to share'}.`, res };
+  } else {
+    const items = F.items.filter(i => sbSen(i.amount) > 0);
+    if (!items.length) return { err: 'Add the items, with their prices.' };
+    const bad = items.find(i => !i.who.length); if (bad) return { err: `Tick who shares “${bad.desc || 'an item'}”.` };
+    items.forEach(i => spread(sbSen(i.amount), i.who.filter(k => k in res)));
+    const sub = Object.values(res).reduce((a, b) => a + b, 0), extra = sbSen(F.extra);
+    if (extra) {   // in proportion to each person's items; the last sen to the largest share
+      let given = 0; const keys = ppl.map(p => p.key).filter(k => res[k] > 0);
+      keys.forEach(k => { const e = Math.floor(extra * res[k] / sub); res[k] += e; given += e; });
+      const big = keys.slice().sort((a, b) => res[b] - res[a])[0]; if (big) res[big] += extra - given;
+    }
+    total = sub + extra;
+  }
+  if (ppl.length < 2) return { err: 'Add the people who share the bill.', res, total };
+  return { res, total };
+}
+function sbFormHtml() {
+  const F = S.sbF, c = sbCalc(F), choices = sbPeopleChoices(F.activityId), groups = [...new Set(choices.map(x => x.group))];
+  const acts = arr(S.data.activities).filter(a => isCrew() || a.legacy || ['approved', 'director', 'planning', 'held', 'closed'].includes(a.stage));
+  const person = (p) => `<div class="sb-person" data-sb-p="${esc(p.key)}">${avatar(p.name, 26)}<span class="sb-pname">${esc(p.name)}${p.self ? ' (you paid)' : ''}${p.email && !p.self ? `<span class="small muted"> · ${esc(p.email)}</span>` : !p.self ? '<span class="small muted"> · no email: only you see it</span>' : ''}</span>
+      ${F.mode === 'amounts' ? `<input class="input input-sm num sb-amt" id="sb-a-${esc(p.key)}" data-sb-amt="${esc(p.key)}" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(str(F.amounts[p.key]))}" aria-label="${esc(p.name)}’s share in RM">` : `<b class="sb-share">RM ${money(((c.res || {})[p.key] || 0) / 100)}</b>`}
+      ${p.self ? '' : `<button type="button" class="link-btn small" data-act="sb-pdel" data-k="${esc(p.key)}" aria-label="Remove ${esc(p.name)}">Remove</button>`}</div>`;
+  const itemRow = (i, n) => `<div class="sb-item" data-sb-item="${n}"><input class="input input-sm" id="sb-i-d-${n}" data-sb-idesc="${n}" maxlength="80" placeholder="Item" value="${esc(i.desc)}"><input class="input input-sm num" id="sb-i-a-${n}" data-sb-iamt="${n}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(i.amount)}" aria-label="Price in RM">
+      <div class="sb-who">${F.people.map(p => `<label class="sb-tick ${i.who.includes(p.key) ? 'on' : ''}"><input type="checkbox" data-sb-iwho="${n}" value="${esc(p.key)}" ${i.who.includes(p.key) ? 'checked' : ''}> ${esc(str(p.name).split(' ')[0])}</label>`).join('')}</div>
+      <button type="button" class="link-btn small" data-act="sb-idel" data-n="${n}" aria-label="Remove this item">✕</button></div>`;
+  return `<div class="form-grid">
+    <div class="field full"><label for="sb-title">What was it?<span class="req">*</span></label><input class="input" id="sb-title" data-sb-f="title" maxlength="120" value="${esc(F.title)}" placeholder="e.g. Lunch at the poster shop; Props from Mr DIY"></div>
+    <div class="field"><label for="sb-date">Date</label><input class="input" id="sb-date" data-sb-f="date" type="date" max="${todayStr()}" value="${esc(F.date)}"></div>
+    <div class="field"><label for="sb-act">For</label><select class="input" id="sb-act" data-sb-f="activityId">${isCrew() ? '' : '<option value="">Not for an activity</option>'}${acts.map(a => `<option value="${esc(a.id)}" ${a.id === F.activityId ? 'selected' : ''}>${esc(a.title)}</option>`).join('')}</select></div>
+    <div class="field full"><span class="label">Read the receipt (optional)</span><input class="input" id="sb-files" type="file" accept="image/*,application/pdf,.pdf" multiple data-change="sb-files"><span class="help" data-sb-read>${F.files.length ? F.files.length + ' kept. ' : ''}The Hub reads it on this phone and fills in the total and items for you to check.</span></div>
+    <div class="field full"><span class="label">Split</span><div class="seg" role="tablist">${[['equal', 'Equally'], ['amounts', 'By amounts'], ['items', 'By item']].map(([k, l]) => `<button type="button" class="${F.mode === k ? 'on' : ''}" data-act="sb-mode" data-k="${k}">${l}</button>`).join('')}</div></div>
+    ${F.mode !== 'items' ? `<div class="field"><label for="sb-total">Total (RM)<span class="req">*</span></label><input class="input num" id="sb-total" data-sb-f="total" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(F.total)}" placeholder="0.00"></div>` : ''}
+    <div class="field full"><span class="label">People in the bill</span><div class="sb-people">${F.people.map(person).join('')}</div>
+      <div class="row row-wrap" style="gap:6px;margin-top:8px"><select class="input input-sm" id="sb-add" aria-label="Add someone"><option value="">Add someone…</option>${groups.map(g => `<optgroup label="${esc(g)}">${choices.filter(x => x.group === g && !F.people.some(p => p.email && p.email === x.email)).map((x, i) => `<option value="${esc(g)}|${esc(x.email)}|${esc(x.uid)}|${esc(x.name)}">${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}<option value="other">Someone else…</option></select>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="sb-padd">${ic('plus', 13)} Add</button></div>
+      <div class="row row-wrap sb-other" data-sb-other hidden style="gap:6px;margin-top:6px"><input class="input input-sm" id="sb-oname" maxlength="80" placeholder="Name"><input class="input input-sm" id="sb-oemail" type="email" maxlength="120" placeholder="Their sign-in email (so they see it)"><button type="button" class="btn btn-ghost btn-sm" data-act="sb-oadd">Add</button></div></div>
+    ${F.mode === 'items' ? `<div class="field full"><span class="label">Items</span><div class="sb-items">${F.items.map(itemRow).join('')}</div><button type="button" class="btn btn-subtle btn-sm" data-act="sb-iadd" style="margin-top:6px">${ic('plus', 13)} Item</button></div>
+      <div class="field"><label for="sb-extra">Tax, service charge, rounding (RM)</label><input class="input num" id="sb-extra" data-sb-f="extra" type="number" step="0.01" inputmode="decimal" value="${esc(F.extra)}" placeholder="0.00"><span class="help">Shared in proportion to each person’s items.</span></div>` : ''}
+    <div class="field full"><label for="sb-note">Note</label><input class="input" id="sb-note" data-sb-f="note" maxlength="300" value="${esc(F.note)}" placeholder="e.g. Pay me by DuitNow 012-…"></div>
+    <div class="full sb-sum ${c.err ? 'bad' : ''}" data-sb-sum>${c.err ? esc(c.err) : `Total RM ${money((c.total != null ? c.total : sbSen(F.total)) / 100)} · ${F.people.filter(p => !p.self).length} ${F.people.filter(p => !p.self).length === 1 ? 'person pays' : 'people pay'} you back RM ${money(F.people.filter(p => !p.self).reduce((t, p) => t + ((c.res || {})[p.key] || 0), 0) / 100)}`}</div>
+    <div class="form-error full" data-err hidden></div></div>`;
+}
+// Redraw the form (keeping the field being typed in).
+function sbFormRender() {
+  const body = document.querySelector('[data-sb-body]'); if (!body) return;
+  const ae = document.activeElement, keep = ae && ae.id && body.contains(ae) ? { id: ae.id, s: (() => { try { return [ae.selectionStart, ae.selectionEnd]; } catch (_) { return null; } })() } : null;
+  body.innerHTML = sbFormHtml();
+  if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus(); if (keep.s && keep.s[0] != null) { try { el.setSelectionRange(keep.s[0], keep.s[1]); } catch (_) {} } } }
+}
+function sbSumOnly() {   // while typing amounts: just the summary and the shares
+  const F = S.sbF, c = sbCalc(F), box = document.querySelector('[data-sb-sum]');
+  if (box) { box.classList.toggle('bad', !!c.err); box.textContent = c.err ? c.err : `Total RM ${money((c.total != null ? c.total : sbSen(F.total)) / 100)} · ${F.people.filter(p => !p.self).length} ${F.people.filter(p => !p.self).length === 1 ? 'person pays' : 'people pay'} you back RM ${money(F.people.filter(p => !p.self).reduce((t, p) => t + ((c.res || {})[p.key] || 0), 0) / 100)}`; }
+  F.people.forEach(p => { const el = document.querySelector(`[data-sb-p="${p.key}"] .sb-share`); if (el) el.textContent = `RM ${money(((c.res || {})[p.key] || 0) / 100)}`; });
+}
+function sbForm(s) {
+  if (!sbCanCreate()) return;
+  S.sbF = sbFormNew(s);
+  openModal(`${modalHead(s ? 'Edit the bill' : 'Split a bill')}<form data-form="sb-save" novalidate><div class="modal-body" data-sb-body>${sbFormHtml()}</div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">${s ? 'Save' : 'Split it'}</button></div></form>`, { wide: true });
+}
+document.addEventListener('input', (e) => {
+  const t = e.target, F = S.sbF; if (!F || !t.closest || !t.closest('[data-sb-body]')) return;
+  if (t.dataset.sbF) { F[t.dataset.sbF] = t.value; if (t.dataset.sbF === 'total' || t.dataset.sbF === 'extra') sbSumOnly(); if (t.dataset.sbF === 'activityId') sbFormRender(); }
+  else if (t.dataset.sbAmt) { F.amounts[t.dataset.sbAmt] = t.value; sbSumOnly(); }
+  else if (t.dataset.sbIdesc != null) { F.items[Number(t.dataset.sbIdesc)].desc = t.value; }
+  else if (t.dataset.sbIamt != null) { F.items[Number(t.dataset.sbIamt)].amount = t.value; sbSumOnly(); }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target, F = S.sbF; if (!F || !t.closest || !t.closest('[data-sb-body]')) return;
+  if (t.dataset.sbIwho != null) { const i = F.items[Number(t.dataset.sbIwho)]; i.who = t.checked ? [...new Set([...i.who, t.value])] : i.who.filter(k => k !== t.value); sbFormRender(); }
+  else if (t.id === 'sb-add') { const o = document.querySelector('[data-sb-other]'); if (o) o.hidden = t.value !== 'other'; }
+  else if (t.dataset.sbF === 'activityId') { F.activityId = t.value; sbFormRender(); }
+});
+function sbAddPerson(name, email, uid) {
+  const F = S.sbF; if (!F) return false;
+  name = str(name).replace(/\s+/g, ' ').trim().slice(0, 80); email = str(email).trim().toLowerCase();
+  if (!name) { toast('Type their name.', true); return false; }
+  if (email && !validEmail(email)) { toast('That email doesn’t look right.', true); return false; }
+  if (email && F.people.some(p => p.email === email)) { toast(`${name} is already in the bill.`, true); return false; }
+  if (F.people.length >= SB_MAX_PEOPLE) { toast(`Up to ${SB_MAX_PEOPLE} people in one bill.`, true); return false; }
+  const key = 'p' + F.next++;
+  F.people.push({ key, name, email, uid: str(uid), self: false });
+  F.items.forEach(i => { if (i.who.length === F.people.length - 1) i.who.push(key); });   // items everyone shared stay everyone's
+  sbFormRender(); return true;
+}
+Object.assign(CHANGES, {
+  async 'sb-files'(el) {
+    const F = S.sbF; if (!F) return;
+    const files = [...(el.files || [])].slice(0, SB_MAX_RECEIPTS), note = document.querySelector('[data-sb-read]');
+    for (const f of files) {
+      if (F.files.length >= SB_MAX_RECEIPTS) break;
+      if (note) note.textContent = `Reading ${f.name}… (the first time takes longer: the reader is downloaded once)`;
+      try {
+        const prep = await cxPrepare(f);
+        let read = null; try { read = cxParse(prep.text || await cxOcr(prep.canvas)); } catch (_) { read = null; }
+        F.files.push({ ...prep.enc, read: read ? { vendor: read.vendor, date: read.date, total: read.total, items: read.items.length } : null });
+        if (read && read.total) {
+          if (!F.title && read.vendor) F.title = read.vendor.slice(0, 120);
+          if (read.date) F.date = read.date;
+          if (read.items.length >= 2) { F.mode = 'items'; F.items = read.items.map(i => ({ desc: i.desc.slice(0, 80), amount: i.amount.toFixed(2), who: F.people.map(p => p.key) })); F.extra = ''; F.total = read.total.toFixed(2); }
+          else { F.total = read.total.toFixed(2); if (F.mode === 'items') F.mode = 'equal'; }
+        }
+        sbFormRender();
+        const n2 = document.querySelector('[data-sb-read]');
+        if (n2) n2.textContent = read && read.total ? `Read: ${read.vendor ? read.vendor + ' · ' : ''}RM ${money(read.total)}${read.items.length >= 2 ? `, ${read.items.length} items (each shared by everyone: untick to change)` : ''}. Check it.` : 'Couldn’t read the total: type it in.';
+      } catch (e) { toast(`${f.name}: ${e.message}`, true); }
+    }
+  },
+});
+Object.assign(ACTS, {
+  'sb-tab': (d) => { S.sbTab = d.k; render(); },
+  'sb-open': (d) => sbOpen(d.id),
+  'sb-back': () => { S.view = 'splits'; render(); },
+  'sb-new': () => sbForm(null),
+  'sb-edit': (d) => { const s = sbById(d.id); if (s && sbIsPayer(s)) sbForm(s); },
+  'sb-mode': (d) => { const F = S.sbF; if (!F) return; F.mode = d.k; if (F.mode === 'items' && !F.items.length) F.items = [{ desc: '', amount: '', who: F.people.map(p => p.key) }]; if (F.mode === 'amounts') { const c = sbCalc({ ...F, mode: 'equal' }); F.people.forEach(p => { if (!str(F.amounts[p.key]) && c.res) F.amounts[p.key] = (c.res[p.key] / 100).toFixed(2); }); } sbFormRender(); },
+  'sb-padd': () => {
+    const sel = document.getElementById('sb-add'); if (!sel || !sel.value) return;
+    if (sel.value === 'other') { const o = document.querySelector('[data-sb-other]'); if (o) { o.hidden = false; const n = document.getElementById('sb-oname'); if (n) n.focus(); } return; }
+    const [, email, uid, ...rest] = sel.value.split('|'); sbAddPerson(rest.join('|'), email, uid);
+  },
+  'sb-oadd': () => { const n = document.getElementById('sb-oname'), e = document.getElementById('sb-oemail'); if (n) sbAddPerson(n.value, e ? e.value : '', ''); },
+  'sb-pdel': (d) => { const F = S.sbF; if (!F) return; F.people = F.people.filter(p => p.key !== d.k || p.self); delete F.amounts[d.k]; F.items.forEach(i => { i.who = i.who.filter(k => k !== d.k); }); sbFormRender(); },
+  'sb-iadd': () => { const F = S.sbF; if (!F || F.items.length >= SB_MAX_ITEMS) return; F.items.push({ desc: '', amount: '', who: F.people.map(p => p.key) }); sbFormRender(); const el = document.getElementById(`sb-i-d-${F.items.length - 1}`); if (el) el.focus(); },
+  'sb-idel': (d) => { const F = S.sbF; if (!F) return; F.items.splice(Number(d.n), 1); sbFormRender(); },
+  async 'sb-sent'(d, el) {
+    const s = sbById(d.id), x = s && (s.shares || {})[d.k]; if (!x || x.email !== sbMyEmail()) return;
+    const on = d.on === '1';
+    const ops = [{ op: 'update', col: 'splits', id: s.id, data: { [`shares.${d.k}.sentAt`]: on ? now() : 0, last: d.k, updatedAt: now() } },
+      ...(on && typeof wlInbox === 'function' && wlInbox(s.payerRole) ? noteOps([s.payerUid], `Paid back: ${s.title}`, `${S.me.name} says they’ve paid you RM ${money(num(x.amount))}. Confirm it when you’ve received it.`, { view: 'split', id: s.id }) : [])];
+    await withBusy(el, async () => { try { await Backend.batch(ops); toast(on ? 'Marked as paid. They confirm it when they’ve received it.' : 'Undone'); } catch (e) { toast(friendlyError(e), true); } });
+  },
+  async 'sb-recv'(d, el) {
+    const s = sbById(d.id); if (!s || !sbIsPayer(s) || !(s.shares || {})[d.k]) return;
+    const on = d.on === '1', t = now();
+    const after = sbShares(s).map(x => (x.key === d.k ? { ...x, confirmedAt: on ? t : 0 } : x));
+    const settled = after.every(x => x.self || num(x.confirmedAt));
+    await withBusy(el, async () => {
+      try { await Backend.updateDoc('splits', s.id, { [`shares.${d.k}.confirmedAt`]: on ? t : 0, last: d.k, status: settled ? 'settled' : 'open', updatedAt: t }); toast(settled ? 'Everyone has paid you back: settled' : on ? 'Received' : 'Undone'); }
+      catch (e) { toast(friendlyError(e), true); }
+    });
+  },
+  async 'sb-recv-all'(d, el) {
+    const s = sbById(d.id); if (!s || !sbIsPayer(s)) return;
+    if (!(await confirmDialog({ title: 'Has everyone paid you back?', body: 'Every share is marked as received and the bill is settled.', confirm: 'Yes, settled' }))) return;
+    const t = now(), upd = { status: 'settled', updatedAt: t };
+    sbShares(s).forEach(x => { if (!x.self && !num(x.confirmedAt)) upd[`shares.${x.key}.confirmedAt`] = t; });
+    try { await Backend.updateDoc('splits', s.id, upd); toast('Settled'); } catch (e) { toast(friendlyError(e), true); }
+  },
+  async 'sb-del'(d) {
+    const s = sbById(d.id); if (!s || !sbIsPayer(s)) return;
+    if (!(await confirmDialog({ title: 'Delete this bill?', body: 'It goes for everyone in it, with its receipt.', confirm: 'Delete', danger: true }))) return;
+    let recs = (S.sbRec || {})[s.id]; if (!recs) { try { recs = await Backend.query(`splits/${s.id}/receipts`, []); } catch (_) { recs = []; } }
+    try { await Backend.batch([...arr(recs).map(r => ({ op: 'delete', col: `splits/${s.id}/receipts`, id: r.id })), { op: 'delete', col: 'splits', id: s.id }]); S.view = 'splits'; render(); toast('Deleted'); }
+    catch (e) { toast(friendlyError(e), true); }
+  },
+  'sb-rec': (d) => {
+    const r = arr((S.sbRec || {})[d.id]).find(x => x.id === d.rid); if (!r) return;
+    openModal(`${modalHead(esc(r.name || 'Receipt'))}<div class="modal-body clq-center"><img class="cx-big" alt="${esc(r.name || 'Receipt')}" src="data:${esc(r.type)};base64,${r.data}"></div>`, { wide: true });
+  },
+  // Part of the bill was for the club: a claim with the same receipt details, for the payer to adjust.
+  'sb-claim': (d) => {
+    const s = sbById(d.id); if (!s || !sbIsPayer(s) || typeof cxForm !== 'function') return;
+    cxForm(null);
+    const set = (sel, v) => { const el = document.querySelector(sel); if (el && v != null) el.value = v; };
+    set('#cx-act', s.activityId); set('#cx-title', s.title);
+    set('[name="desc_0"]', `${s.title} (the club’s part)`); set('[name="date_0"]', s.date);
+    toast('Type the club’s part of the bill, and add the receipt photo.');
+  },
+});
+Object.assign(FORMS, {
+  async 'sb-save'(form, fd, btn) {
+    const F = S.sbF; if (!F || !sbCanCreate()) return;
+    const old = F.keep || null;
+    if (old && !sbIsPayer(old)) return formErr(form, 'Only the person who paid can change it.');
+    const title = str(F.title).replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (title.length < 2) return formErr(form, 'Say what the bill was for.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(F.date) || F.date > todayStr()) return formErr(form, 'Pick the date (not later than today).');
+    if (isCrew() && !F.activityId) return formErr(form, 'Choose your event.');
+    const c = sbCalc(F); if (c.err) return formErr(form, c.err);
+    const total = (F.mode === 'items' ? c.total : sbSen(F.total));
+    if (!(total > 0) || total > 10000000) return formErr(form, 'Check the total.');
+    const t = now(), shares = {};
+    F.people.forEach(p => {
+      const was = old && (old.shares || {})[p.key], amount = (c.res[p.key] || 0) / 100;
+      const same = was && sbSen(was.amount) === c.res[p.key];
+      shares[p.key] = { name: p.name.slice(0, 80), email: p.email, uid: p.uid, amount, self: !!p.self,
+        sentAt: same ? num(was.sentAt) : 0, confirmedAt: p.self ? (was ? num(was.confirmedAt) : t) || t : same ? num(was.confirmedAt) : 0 };
+    });
+    const emails = [...new Set([sbMyEmail(), ...F.people.map(p => p.email).filter(Boolean)])];
+    const id = old ? old.id : Backend.newId('splits');
+    const settled = Object.values(shares).every(x => x.self || x.confirmedAt);
+    const data = { title, activityId: str(F.activityId), date: F.date, total: total / 100, payerUid: S.me.uid, payerEmail: sbMyEmail(), payerName: str(S.me.name).slice(0, 120), payerRole: sbRole(),
+      mode: F.mode, items: F.mode === 'items' ? F.items.filter(i => sbSen(i.amount) > 0).map(i => ({ desc: str(i.desc).slice(0, 80) || 'Item', amount: sbSen(i.amount) / 100, who: i.who.slice() })) : [],
+      extra: F.mode === 'items' ? sbSen(F.extra) / 100 : 0, shares, emails, status: settled ? 'settled' : 'open', last: '', note: str(F.note).replace(/\s+/g, ' ').trim().slice(0, 300),
+      receipts: [...(old ? arr(old.receipts) : []), ...F.files.map((f, i) => ({ id: 'r' + (t + i).toString(36), name: f.name, w: f.w, h: f.h, bytes: f.bytes, ...(f.read ? { read: f.read } : {}) }))].slice(0, SB_MAX_RECEIPTS),
+      createdAt: old ? old.createdAt : t, updatedAt: t };
+    const newRecs = data.receipts.slice(old ? arr(old.receipts).length : 0);
+    const ops = [{ op: 'set', col: 'splits', id, data },
+      ...newRecs.map((r, i) => { const f = F.files[i]; return { op: 'set', col: `splits/${id}/receipts`, id: r.id, data: { type: f.type, data: f.data, w: f.w, h: f.h, name: f.name, at: t } }; }),
+      ...(old ? [] : noteOps(F.people.filter(p => !p.self && p.uid && arr(S.data.members).some(m => m.id === p.uid)).map(p => p.uid), `Split bill: ${title}`, `${S.me.name} paid RM ${money(total / 100)}. Your share is in the Hub.`, { view: 'split', id }))];
+    await withBusy(btn, async () => {
+      try { await Backend.batch(ops); S.sbF = null; closeModal(); toast(old ? 'Saved' : 'Bill split: everyone in it can see their share'); sbOpen(id); }
+      catch (e) { formErr(form, friendlyError(e)); }
+    });
+  },
+});
+
+/* ---------------- demo ---------------- */
+HOOKS.seed.push((ctx) => {
+  const { t, D, put } = ctx, P_ = (r) => ctx.people.find(p => p.role === r) || ctx.people[0];
+  const pub = P_('Publicity Exco'), sec = P_('Secretary'), mm = P_('Multimedia Exco');
+  const cm = (typeof DEMO_CLUB !== 'undefined' && DEMO_CLUB[0]) || { uid: 'demo-cm', name: 'Club member', email: 'cm@example.edu' };
+  const day = (n) => toDateStr(new Date(t - n * D));
+  put('splits', 'sb-demo-1', { title: 'Lunch at the poster shop', activityId: 'act-openmic', date: day(2), total: 54.6, payerUid: pub.uid, payerEmail: pub.email, payerName: pub.name, payerRole: 'Publicity Exco',
+    mode: 'equal', items: [], extra: 0, emails: [pub.email, sec.email, mm.email, cm.email], status: 'open', last: '', note: 'DuitNow to my phone number is fine.', receipts: [], createdAt: t - 2 * D, updatedAt: t - D,
+    shares: { p0: { name: pub.name, email: pub.email, uid: pub.uid, amount: 13.65, self: true, sentAt: 0, confirmedAt: t - 2 * D },
+      p1: { name: sec.name, email: sec.email, uid: sec.uid, amount: 13.65, self: false, sentAt: t - D, confirmedAt: t - D },
+      p2: { name: mm.name, email: mm.email, uid: mm.uid, amount: 13.65, self: false, sentAt: t - D / 2, confirmedAt: 0 },
+      p3: { name: cm.name, email: cm.email, uid: '', amount: 13.65, self: false, sentAt: 0, confirmedAt: 0 } } });
+});
+
+/* =====================================================================
+   CASH ADVANCES (module "adv", since 8.0): cash someone took for the club before it was recorded (from the cash box,
+   the bank or the Student Affairs fund). The Treasurer (or an Advisor) records who took how much, when, from where and
+   for what: it is posted at once (Dr 1160 Cash advances to members, Cr the cash account). Later the person hands in what
+   they spent, with receipt photos (or the Treasurer does it for them), and returns the change; the Treasurer settles it,
+   in one go or in parts. Settling posts the spending (an activity's to 1150, cleared when the activity is posted, as for
+   claims; a club expense to its expense account), the change back into cash, and clears 1160. If they spent more than
+   they took, the extra is paid to them in the same settlement.
+     advances/{id} = { personName, personEmail, personUid, personRole, activityId, purpose, amount, takenOn, account, status:
+       open|settled|void, journalId, recordedBy, recordedByName, items: [{ desc, date, amount, by, byName, at }] (handed in,
+       not settled yet), receipts: [{ id, name, w, h, bytes, read }], settlements: [{ at, by, byName, date, spent, returned,
+       extra, cleared, account, journalId, items }], voidReason, history, createdAt, updatedAt }
+     advances/{id}/receipts/{rid}: receipt photos.  Rules: src/rules/44-advances.rules.
+   ===================================================================== */
+const ADV_ACCT = '1160', ADV_OVERDUE_DAYS = 14, ADV_MAX_RECEIPTS = 12;
+HOOKS.data.advances = () => [];
+HOOKS.watch.push(({ w, me }) => {
+  if (me.type === 'admin' || me.type === 'member') w('advances', 'advances', null, { quiet: true });
+  else if (me.type === 'crew' && str(me.email)) w('advances', 'advances', [['personEmail', '==', str(me.email).toLowerCase()]], { quiet: true });
+});
+const advAll = () => arr(S.data.advances);
+const advById = (id) => advAll().find(a => a.id === id) || null;
+const advSen = (x) => Math.round(num(x) * 100);
+const advCanRecord = () => !!S.me && !S.viewAs && (isAdmin() || myRole() === 'Treasurer');
+const advMine = (a) => !!S.me && !!a.personEmail && a.personEmail === str(S.me.email).toLowerCase();
+const advCleared = (a) => arr(a.settlements).reduce((t, s) => t + advSen(s.cleared), 0);
+const advOutstanding = (a) => Math.max(0, advSen(a.amount) - advCleared(a));   // sen
+const advPendingSen = (a) => arr(a.items).reduce((t, i) => t + advSen(i.amount), 0);
+const advDays = (a) => Math.floor((Date.now() - new Date(a.takenOn + 'T00:00:00').getTime()) / 864e5);
+const advOverdue = (a) => a.status === 'open' && advDays(a) > ADV_OVERDUE_DAYS;
+// What an activity spent through cash advances (sen), settled with a live journal entry: c-accounts.js takes it from 1150.
+function advSpentSen(actId) {
+  return advAll().filter(a => a.activityId === actId && a.status !== 'void').reduce((t, a) => t + arr(a.settlements)
+    .filter(s => S.data.journal.some(j => j.id === s.journalId && j.status !== 'void')).reduce((u, s) => u + advSen(s.spent), 0), 0);
+}
+// To do: the Treasurer settles what's been handed in, and follows up overdue ones; the holder hands in receipts.
+const advTodo = () => advAll().filter(a => a.status === 'open' && ((advCanRecord() && (arr(a.items).length || advOverdue(a))) || (advMine(a) && !arr(a.items).length)));
+function advOpen(id) { S.advId = id; S.view = 'advance'; advWatchReceipts(id); window.scrollTo(0, 0); render(); }
+HOOKS.views.advances = { title: 'Cash advances', render: advRenderList, parent: 'claims' };
+HOOKS.views.advance = { title: 'Cash advance', render: advRenderOne, parent: 'claims' };
+// The Claims menu item counts these too (and split bills to settle).
+(() => { const n = HOOKS.nav.find(x => x.v === 'claims'); if (!n) return; const b = n.badge; n.badge = () => (b ? b() : 0) + advTodo().length + (typeof sbTodo === 'function' ? sbTodo().length : 0); })();
+
+/* ---------------- Claims · Cash advances · Split bills ---------------- */
+function mnyTabs(cur) {
+  if (!S.me || isClubMember() || isFormer()) return '';
+  const tabs = [['claims', 'Claims', typeof cxTodo === 'function' ? cxTodo().length : 0], ['advances', 'Cash advances', advTodo().length], ['splits', 'Split bills', typeof sbTodo === 'function' ? sbTodo().length : 0]];
+  return `<div class="seg mny-tabs" role="tablist" aria-label="Money">${tabs.map(([v, l, n]) => `<button class="${cur === v ? 'on' : ''}" data-act="nav" data-view="${v}" role="tab" aria-selected="${cur === v}">${l}${n ? ` <span class="nav-badge">${n}</span>` : ''}</button>`).join('')}</div>`;
+}
+if (HOOKS.views.claims) { const _cl = HOOKS.views.claims.render; HOOKS.views.claims.render = function () { return mnyTabs('claims') + _cl.apply(this, arguments); }; }
+
+/* ---------------- receipts ---------------- */
+const ADV_W = {};
+function advWatchReceipts(id) {
+  if (ADV_W[id] || !id) return;
+  S.advRec = S.advRec || {};
+  ADV_W[id] = Backend.watchCol(`advances/${id}/receipts`, (l) => { S.advRec[id] = l; scheduleRender(); }, null, () => { S.advRec[id] = S.advRec[id] || []; scheduleRender(); });
+  watchers.push(() => { try { ADV_W[id](); } catch (_) {} delete ADV_W[id]; });
+}
+
+/* ---------------- the list ---------------- */
+function advRow(a) {
+  const out = advOutstanding(a);
+  const chip = a.status === 'void' ? '<span class="chip chip-draft plain">Voided</span>' : a.status === 'settled' ? '<span class="chip chip-approved plain">Settled</span>'
+    : `<span class="chip ${advOverdue(a) ? 'chip-rejected' : 'chip-pending'} plain">RM ${money(out / 100)} to account for${advOverdue(a) ? ' · overdue' : ''}</span>`;
+  const act = a.activityId && typeof actById === 'function' ? actById(a.activityId) : null;
+  return `<div class="li" data-adv="${esc(a.id)}"><div class="li-main"><div class="li-title"><button class="link-btn" data-act="adv-open" data-id="${esc(a.id)}">${esc(a.personName)}: RM ${money(num(a.amount))}</button></div>
+    <div class="li-sub">${esc(a.purpose)} · ${act ? esc(act.title) + ' · ' : ''}taken ${esc(fmtDate(a.takenOn))}${a.status === 'open' ? ` (${advDays(a)} day${advDays(a) === 1 ? '' : 's'} ago)` : ''}${arr(a.items).length ? ` · RM ${money(advPendingSen(a) / 100)} of receipts handed in` : ''}</div></div>
+    <div class="li-side">${chip}</div></div>`;
+}
+function advRenderList() {
+  if (!S.me) return '';
+  const tab = S.advTab || 'open', all = advAll().slice().sort((a, b) => str(b.takenOn).localeCompare(str(a.takenOn)) || num(b.createdAt) - num(a.createdAt));
+  const sets = { open: all.filter(a => a.status === 'open'), settled: all.filter(a => a.status === 'settled'), void: all.filter(a => a.status === 'void') };
+  const outSen = sets.open.reduce((t, a) => t + advOutstanding(a), 0);
+  const head = mnyTabs('advances') + pageHead('Cash advances', 'Cash someone took for the club before it was recorded. The Treasurer records it; they hand in the receipts and any change, and the Treasurer settles it into the accounts.',
+    advCanRecord() ? `<button class="btn btn-primary" data-act="adv-new">${ic('plus', 16)} Record cash taken</button>` : '');
+  const stats = `<div class="agm-stats clm-stats" data-adv-totals><div><b>RM ${money(outSen / 100)}</b><span>still to account for (${sets.open.length})</span></div><div><b>${sets.open.filter(advOverdue).length}</b><span>over ${ADV_OVERDUE_DAYS} days</span></div><div><b>${advTodo().length}</b><span>for you to do</span></div></div>`;
+  const list = sets[tab] || [];
+  return head + stats + `<div class="seg" style="margin-bottom:12px">${[['open', 'Open'], ['settled', 'Settled'], ['void', 'Voided']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="adv-tab" data-k="${k}">${l} <span class="muted">${sets[k].length}</span></button>`).join('')}</div>
+    <div class="card"><div class="list" data-adv-list>${list.length ? list.map(advRow).join('') : emptyState('wallet', tab === 'open' ? 'No cash out' : 'None', advCanRecord() && tab === 'open' ? 'Someone took cash for the club? Press Record cash taken.' : '')}</div></div>`;
+}
+
+/* ---------------- one advance ---------------- */
+function advRenderOne() {
+  const a = advById(S.advId), back = `<button class="btn btn-ghost" data-act="adv-back">${ic('chevL', 16)} Cash advances</button>`;
+  if (!a) return mnyTabs('advances') + pageHead('Cash advance', '', back) + `<div class="card"><div class="empty">This advance isn’t here (it may not be yours to see).</div></div>`;
+  advWatchReceipts(a.id);
+  const out = advOutstanding(a), pend = advPendingSen(a), recs = (S.advRec || {})[a.id];
+  const act = a.activityId && typeof actById === 'function' ? actById(a.activityId) : null;
+  const canAdd = a.status === 'open' && !S.viewAs && (advCanRecord() || advMine(a));
+  const st = a.status === 'void' ? `<span class="chip chip-draft plain" style="margin-left:0">Voided</span> ${esc(a.voidReason || '')}` : a.status === 'settled' ? '<span class="chip chip-approved plain" style="margin-left:0">Settled</span>'
+    : `<span class="chip ${advOverdue(a) ? 'chip-rejected' : 'chip-pending'} plain" style="margin-left:0">RM ${money(out / 100)} to account for</span> taken ${advDays(a)} day${advDays(a) === 1 ? '' : 's'} ago`;
+  const pending = arr(a.items).length ? `<table class="tbl cx-items"><thead><tr><th>Handed in, not settled yet</th><th>Date</th><th class="num">RM</th></tr></thead><tbody>${arr(a.items).map(i => `<tr><td>${esc(i.desc)} <span class="small muted">· ${esc(i.byName)}</span></td><td>${i.date ? esc(fmtDate(i.date)) : ''}</td><td class="num">${money(num(i.amount))}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><th colspan="2">Spent so far</th><th class="num">${money(pend / 100)}</th></tr><tr><th colspan="2">${pend <= out ? 'Change still to return' : 'Spent more than the advance'}</th><th class="num">${money(Math.abs(out - pend) / 100)}</th></tr></tfoot></table>` : `<p class="small muted" style="margin:0">No receipts handed in yet.${advMine(a) ? ' Add what you spent, with the receipts.' : ''}</p>`;
+  const setts = arr(a.settlements).length ? `<div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Settled</h3></div></div><div class="list">${arr(a.settlements).map(s => `<div class="li"><div class="li-main"><div class="li-title">${esc(fmtDate(s.date))}: spent RM ${money(num(s.spent))}${num(s.returned) ? `, RM ${money(num(s.returned))} returned` : ''}${num(s.extra) ? `, RM ${money(num(s.extra))} paid to ${esc(a.personName)}` : ''}</div><div class="li-sub">${esc(s.byName)} · ${arr(s.items).map(i => esc(i.desc)).join(', ')}${typeof acctCanView === 'function' && acctCanView() && s.journalId ? ` · <button class="link-btn small" data-act="acct-open-jv" data-id="${esc(s.journalId)}">in the journal</button>` : ''}</div></div></div>`).join('')}</div></div>` : '';
+  const btns = [
+    canAdd ? `<button class="btn ${advMine(a) ? 'btn-primary' : 'btn-ghost'}" data-act="adv-add" data-id="${esc(a.id)}">${ic('upload', 15)} Hand in receipts</button>` : '',
+    a.status === 'open' && advCanRecord() ? `<button class="btn ${pend ? 'btn-primary' : 'btn-ghost'}" data-act="adv-settle" data-id="${esc(a.id)}">${ic('check', 15)} Settle</button>` : '',
+    a.status === 'open' && advCanRecord() && !arr(a.settlements).length ? `<button class="btn btn-subtle" data-act="adv-void" data-id="${esc(a.id)}">Void</button>` : '',
+    `<button class="btn btn-ghost" data-act="adv-print" data-id="${esc(a.id)}">${ic('printer', 15)} Record</button>`,
+  ].filter(Boolean).join('');
+  return mnyTabs('advances') + pageHead(`${esc(a.personName)}: RM ${money(num(a.amount))}`, `${esc(a.purpose)}${act ? ` · <button class="link-btn" data-act="open-activity" data-id="${esc(act.id)}">${esc(act.title)}</button>` : ' · club expense'}`, back)
+    + `<div class="card"><div class="card-head"><div><h3>Taken ${esc(fmtDate(a.takenOn))} from ${esc(acctInfo(a.account).name)}</h3><div class="sub">${st}</div></div></div>
+      <div class="card-body">${pending}${typeof cxReadCheck === 'function' && arr(a.receipts).some(r => r.read) && advCanRecord() ? cxReadCheck({ receipts: a.receipts.filter(r => r.read), items: arr(a.items).concat(...arr(a.settlements).map(s => arr(s.items))) }) : ''}
+        <p class="small muted" style="margin:10px 0 0">Recorded by ${esc(a.recordedByName)} · ${esc(fmtStamp(a.createdAt))}${typeof acctCanView === 'function' && acctCanView() && a.journalId ? ` · <button class="link-btn small" data-act="acct-open-jv" data-id="${esc(a.journalId)}">in the journal</button>` : ''}</p>
+        <div class="row row-wrap" style="gap:8px;margin-top:14px">${btns}</div></div></div>${setts}
+    ${arr(a.receipts).length ? `<div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Receipts</h3><div class="sub">${arr(a.receipts).length} photo${arr(a.receipts).length === 1 ? '' : 's'}</div></div></div><div class="card-body">${recs === undefined ? '<div class="small muted">Loading…</div>' : `<div class="cx-recs">${arr(recs).map(r => `<button class="cx-rec" data-act="adv-rec" data-id="${esc(a.id)}" data-rid="${esc(r.id)}"><img alt="${esc(r.name || 'Receipt')}" src="data:${esc(r.type)};base64,${r.data}"></button>`).join('')}</div>`}</div></div>` : ''}
+    <div class="card" style="margin-top:16px"><div class="card-head"><div><h3>History</h3></div></div><div class="list">${arr(a.history).slice().reverse().map(h => `<div class="li"><div class="li-main"><div class="li-title" style="white-space:normal">${esc(h.what)}${h.note ? ': ' + esc(h.note) : ''}</div><div class="li-sub">${esc(h.name)} · ${esc(fmtStamp(h.at))}</div></div></div>`).join('')}</div></div>`;
+}
+const advHist = (a, what, note = '') => [...arr(a && a.history), { at: now(), by: S.me.uid, name: str(S.me.name).slice(0, 120), what, note: str(note).slice(0, 300) }].slice(-60);
+
+/* ---------------- recording cash taken ---------------- */
+function advPeople() {
+  const out = [], seen = new Set();
+  const add = (g, name, email, uid, role) => { const e = str(email).toLowerCase(); if (!name || (e && seen.has(e))) return; if (e) seen.add(e); out.push({ g, name: str(name), email: e, uid: str(uid), role: str(role) }); };
+  arr(S.data.members).forEach(m => add('Committee', m.name, m.email || m.inviteEmail, m.id, m.role));
+  arr(S.data.activities).forEach(a => arr(a.crew).forEach(c => add('Event crew', c.name, c.email, '', 'Event crew')));
+  return out;
+}
+ACTS['adv-new'] = () => {
+  if (!advCanRecord()) return;
+  const ppl = advPeople(), groups = [...new Set(ppl.map(p => p.g))], cash = acctCash();
+  const acts = S.data.activities.filter(a => a.legacy || ['approved', 'director', 'planning', 'held', 'closed'].includes(a.stage)).slice().sort((x, y) => actDate(y).localeCompare(actDate(x)));
+  openModal(`${modalHead('Record cash taken')}<form data-form="adv-new" novalidate><div class="modal-body"><div class="form-grid">
+    <p class="full small" style="margin:0">For cash someone already took for the club. It’s posted to the accounts now, and settled when they hand in the receipts and any change.</p>
+    <div class="field full"><label for="adv-who">Who took it<span class="req">*</span></label><select class="input" id="adv-who" name="who" data-change="adv-who"><option value="">Choose…</option>${groups.map(g => `<optgroup label="${esc(g)}">${ppl.filter(p => p.g === g).map(p => `<option value="${esc(p.email)}|${esc(p.uid)}|${esc(p.role)}|${esc(p.name)}">${esc(p.name)}${p.role && p.role !== 'Event crew' ? ' · ' + esc(p.role) : ''}</option>`).join('')}</optgroup>`).join('')}<option value="other">Someone else…</option></select></div>
+    <div class="field" data-adv-other hidden><label for="adv-oname">Their name</label><input class="input" id="adv-oname" name="oname" maxlength="80"></div>
+    <div class="field" data-adv-other hidden><label for="adv-oemail">Their sign-in email (optional)</label><input class="input" id="adv-oemail" name="oemail" type="email" maxlength="120"><span class="help">So they can hand in the receipts themselves.</span></div>
+    <div class="field"><label for="adv-amt">Amount (RM)<span class="req">*</span></label><input class="input num" id="adv-amt" name="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+    <div class="field"><label for="adv-date">Taken on<span class="req">*</span></label><input class="input" id="adv-date" name="date" type="date" max="${todayStr()}" value="${todayStr()}"></div>
+    <div class="field"><label for="adv-from">From</label><select class="input" id="adv-from" name="account">${cash.map(c => `<option value="${esc(c.code)}">${esc(c.code)} ${esc(c.name)}</option>`).join('')}</select></div>
+    <div class="field"><label for="adv-act">For</label><select class="input" id="adv-act" name="act"><option value="">Club expense (not for an activity)</option>${acts.map(a => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('')}</select></div>
+    <div class="field full"><label for="adv-purpose">What for<span class="req">*</span></label><input class="input" id="adv-purpose" name="purpose" maxlength="200" placeholder="e.g. Props and decorations for the concert"></div>
+    <div class="form-error full" data-err hidden></div></div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Record and post</button></div></form>`);
+};
+CHANGES['adv-who'] = (el) => { document.querySelectorAll('[data-adv-other]').forEach(x => { x.hidden = el.value !== 'other'; }); };
+// 1150 and 1160 are in the default chart; a saved chart gets them when first used.
+function advAcctOps(codes) {
+  const s = S.data.accounts; if (!s || !Array.isArray(s.accounts) || !s.accounts.length) return [];
+  const want = { 1150: 'Claims paid, to post with their activity', 1160: 'Cash advances to members' };
+  const add = codes.filter(c => !acctKnown(c) && want[c]).map(c => ({ code: c, name: want[c], type: 'asset', cash: false }));
+  return add.length ? [{ op: 'update', col: 'settings', id: 'accounts', data: { accounts: [...s.accounts, ...add], updatedAt: now(), updatedBy: S.me.uid, updatedByName: S.me.name } }] : [];
+}
+Object.assign(FORMS, {
+  async 'adv-new'(form, fd, btn) {
+    if (!advCanRecord()) return formErr(form, 'Only the Treasurer or an Advisor records cash advances.');
+    const who = val(fd, 'who');
+    let name = '', email = '', uid = '', role = '';
+    if (who === 'other') { name = val(fd, 'oname').replace(/\s+/g, ' ').trim().slice(0, 80); email = val(fd, 'oemail').trim().toLowerCase(); role = ''; }
+    else if (who) { const [e, u, r, ...n] = who.split('|'); email = e; uid = u; role = r; name = n.join('|'); }
+    if (!name) return formErr(form, 'Choose who took the cash.');
+    if (email && !validEmail(email)) return formErr(form, 'That email doesn’t look right.');
+    const amount = Math.round(num(val(fd, 'amount')) * 100) / 100, date = val(fd, 'date'), account = val(fd, 'account'), purpose = val(fd, 'purpose').replace(/\s+/g, ' ').trim().slice(0, 200), actId = val(fd, 'act');
+    if (!(amount > 0) || amount > 100000) return formErr(form, 'Type the amount taken.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > todayStr()) return formErr(form, 'Pick the date it was taken (not later than today).');
+    if (!acctCash().some(c => c.code === account)) return formErr(form, 'Choose the cash or bank account it came from.');
+    if (purpose.length < 3) return formErr(form, 'Say what it was for.');
+    const id = Backend.newId('advances'), jid = Backend.newId('journal'), ref = acctNextRef(), t = now(), sen = Math.round(amount * 100);
+    const entry = acctNewEntry({ date, memo: `Cash advance to ${name}: ${purpose}`.slice(0, 300), ref, source: { kind: 'advance', id, title: `${name}: ${purpose}`.slice(0, 150) },
+      lines: [{ account: ADV_ACCT, debit: sen / 100, credit: 0, note: `Advance to ${name}`.slice(0, 120) }, { account, debit: 0, credit: sen / 100, note: purpose.slice(0, 120) }] });
+    const data = { personName: name, personEmail: email, personUid: uid, personRole: role, activityId: actId, purpose, amount, takenOn: date, account, status: 'open', journalId: jid,
+      recordedBy: S.me.uid, recordedByName: str(S.me.name).slice(0, 120), items: [], receipts: [], settlements: [], voidReason: '', history: advHist(null, `Recorded (${ref})`), createdAt: t, updatedAt: t };
+    const ops = [...advAcctOps([ADV_ACCT]), { op: 'set', col: 'journal', id: jid, data: entry }, { op: 'set', col: 'advances', id, data },
+      ...noteOps([...(uid && arr(S.data.members).some(m => m.id === uid) ? [uid] : []), 'admins'], `Cash advance: ${name}, RM ${money(amount)}`, `${purpose}. Hand in the receipts and any change to the Treasurer.`, { view: 'advance', id })];
+    await withBusy(btn, async () => { try { await Backend.batch(ops); closeModal(); toast(`Recorded and posted as ${ref}`); advOpen(id); } catch (e) { formErr(form, friendlyError(e)); } });
+  },
+});
+
+/* ---------------- handing in receipts ---------------- */
+ACTS['adv-add'] = (d) => {
+  const a = advById(d.id); if (!a || a.status !== 'open' || !(advCanRecord() || advMine(a))) return;
+  S.advFiles = [];
+  openModal(`${modalHead('Hand in receipts')}<form data-form="adv-add" data-id="${esc(a.id)}" novalidate><div class="modal-body"><div class="form-grid">
+    <p class="full small" style="margin:0">What was spent from the RM ${money(num(a.amount))} (RM ${money(advOutstanding(a) / 100)} still to account for). The Treasurer settles it.</p>
+    <div class="field full"><label for="adv-files">Receipt photos or PDF invoices</label><input class="input" id="adv-files" type="file" accept="image/*,application/pdf,.pdf" multiple data-change="adv-files"><span class="help" data-adv-read>The Hub reads them on this phone and fills in the lines below for you to check.</span></div>
+    <div class="field full"><span class="label">What was spent</span><div class="cx-items-ed" data-cx-items>${cxItemRow(0)}</div>
+      <button type="button" class="btn btn-subtle btn-sm" data-act="cx-additem" style="margin-top:6px">${ic('plus', 13)} Another item</button></div>
+    <div class="form-error full" data-err hidden></div></div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Hand in</button></div></form>`, { wide: true });
+};
+CHANGES['adv-files'] = async (el) => {
+  const files = [...(el.files || [])], note = document.querySelector('[data-adv-read]');
+  for (const f of files) {
+    if (arr(S.advFiles).length >= ADV_MAX_RECEIPTS) break;
+    if (note) note.textContent = `Reading ${f.name}… (the first time takes longer)`;
+    try {
+      const prep = await cxPrepare(f);
+      let read = null; try { read = cxParse(prep.text || await cxOcr(prep.canvas)); } catch (_) { read = null; }
+      S.advFiles.push({ ...prep.enc, read: read ? { vendor: read.vendor, date: read.date, total: read.total, items: read.items.length } : null });
+      cxFillFromRead(read, S.advFiles.length - 1);
+      if (note) note.textContent = read && read.total ? `Read ${f.name}: ${read.vendor ? read.vendor + ' · ' : ''}RM ${money(read.total)}. Check the lines below.` : `${f.name}: couldn’t read the total. Type it in.`;
+    } catch (e) { toast(`${f.name}: ${e.message}`, true); }
+  }
+};
+FORMS['adv-add'] = async function (form, fd, btn) {
+  const a = advById(form.dataset.id); if (!a || a.status !== 'open' || !(advCanRecord() || advMine(a))) return formErr(form, 'This advance can’t take receipts now.');
+  const items = [];
+  for (let i = 0; i < 20; i++) {
+    if (!form.querySelector(`[name="desc_${i}"]`)) break;
+    const desc = val(fd, 'desc_' + i).replace(/\s+/g, ' ').trim().slice(0, 120), date = val(fd, 'date_' + i), amt = Math.round(num(val(fd, 'amt_' + i)) * 100) / 100;
+    if (!desc && !amt) continue;
+    if (!desc) return formErr(form, `Say what item ${i + 1} was.`);
+    if (!(amt > 0) || amt > 100000) return formErr(form, `Type the amount for “${desc}”.`);
+    items.push({ desc, date: /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= todayStr() ? date : '', amount: amt, by: S.me.uid, byName: str(S.me.name).slice(0, 120), at: now() });
+  }
+  if (!items.length) return formErr(form, 'Add what was spent: at least one line with its amount.');
+  if (arr(a.items).length + items.length > 40) return formErr(form, 'Too many lines waiting: ask the Treasurer to settle what’s there first.');
+  const files = arr(S.advFiles);
+  if (arr(a.receipts).length + files.length > ADV_MAX_RECEIPTS) return formErr(form, `Up to ${ADV_MAX_RECEIPTS} receipt photos for one advance.`);
+  const t = now(), recs = files.map((f, i) => ({ id: 'r' + (t + i).toString(36), ...f }));
+  const sum = items.reduce((s, i) => s + advSen(i.amount), 0);
+  const ops = [{ op: 'update', col: 'advances', id: a.id, data: { items: [...arr(a.items), ...items], receipts: [...arr(a.receipts), ...recs.map(r => ({ id: r.id, name: r.name, w: r.w, h: r.h, bytes: r.bytes, ...(r.read ? { read: r.read } : {}) }))], history: advHist(a, `Receipts handed in: RM ${money(sum / 100)}`), updatedAt: t } },
+    ...recs.map(r => ({ op: 'set', col: `advances/${a.id}/receipts`, id: r.id, data: { type: r.type, data: r.data, w: r.w, h: r.h, name: r.name, at: t } })),
+    ...(advCanRecord() ? [] : noteOps(holderUids(['Treasurer']), `Receipts for a cash advance: ${a.personName}`, `RM ${money(sum / 100)} handed in. Settle it in the Hub.`, { view: 'advance', id: a.id }))];
+  await withBusy(btn, async () => { try { await Backend.batch(ops); S.advFiles = []; closeModal(); toast('Handed in. The Treasurer settles it.'); } catch (e) { formErr(form, friendlyError(e)); } });
+};
+
+/* ---------------- settling ---------------- */
+ACTS['adv-settle'] = (d) => {
+  const a = advById(d.id); if (!a || a.status !== 'open' || !advCanRecord()) return;
+  const out = advOutstanding(a), spent = advPendingSen(a), cash = acctCash();
+  openModal(`${modalHead('Settle the cash advance')}<form data-form="adv-settle" data-id="${esc(a.id)}" novalidate><div class="modal-body"><div class="form-grid">
+    <p class="full" style="margin:0">${esc(a.personName)} has <b>RM ${money(out / 100)}</b> to account for. Receipts handed in: <b>RM ${money(spent / 100)}</b>${spent ? ` (${arr(a.items).length} line${arr(a.items).length === 1 ? '' : 's'})` : ''}.</p>
+    <div class="field"><label for="adv-ret">Change returned (RM)</label><input class="input num" id="adv-ret" name="returned" type="number" min="0" step="0.01" inputmode="decimal" value="${spent < out ? ((out - spent) / 100).toFixed(2) : '0.00'}"><span class="help">${spent < out ? `RM ${money((out - spent) / 100)} would settle it in full. Less: the rest stays open.` : spent > out ? `They spent RM ${money((spent - out) / 100)} more than the advance: it’s paid to them now.` : 'Spent exactly the advance.'}</span></div>
+    <div class="field"><label for="adv-sdate">Date</label><input class="input" id="adv-sdate" name="date" type="date" max="${todayStr()}" value="${todayStr()}"></div>
+    <div class="field"><label for="adv-sacct">${spent > out ? 'Paid from' : 'Returned into'}</label><select class="input" id="adv-sacct" name="account">${cash.map(c => `<option value="${esc(c.code)}" ${c.code === (spent > out || !cash.some(x => x.code === '1000') ? a.account : '1000') ? 'selected' : ''}>${esc(c.code)} ${esc(c.name)}</option>`).join('')}</select></div>
+    <p class="full small muted" style="margin:0">Posted to the club accounts: the spending ${a.activityId ? `held for <b>${esc((typeof actById === 'function' && actById(a.activityId) || {}).title || 'the activity')}</b> until it’s posted (as for claims)` : 'as club expenses'}, the change back into cash, and the advance cleared.</p>
+    <div class="form-error full" data-err hidden></div></div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Settle and post</button></div></form>`);
+};
+FORMS['adv-settle'] = async function (form, fd, btn) {
+  const a = advById(form.dataset.id); if (!a || a.status !== 'open' || !advCanRecord()) return formErr(form, 'This advance can’t be settled now.');
+  const out = advOutstanding(a), spent = advPendingSen(a), returned = Math.round(num(val(fd, 'returned')) * 100), date = val(fd, 'date'), account = val(fd, 'account');
+  if (!(returned >= 0)) return formErr(form, 'Type the change returned (0 if none).');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > todayStr()) return formErr(form, 'Pick the date (not later than today).');
+  if (!acctCash().some(c => c.code === account)) return formErr(form, 'Choose the cash or bank account.');
+  if (!spent && !returned) return formErr(form, 'Nothing to settle: no receipts handed in and no change returned.');
+  if (returned > Math.max(0, out - spent)) return formErr(form, `They can return at most RM ${money(Math.max(0, out - spent) / 100)}: that settles it in full.`);
+  const extra = Math.max(0, spent - out), cleared = spent + returned - extra;
+  const lines = [];
+  if (spent) {
+    if (a.activityId) lines.push({ account: '1150', debit: spent / 100, credit: 0, note: `Spent from the advance: ${a.purpose}`.slice(0, 120) });
+    else arr(a.items).forEach(i => lines.push({ account: acctGuess(i.desc, 'expense'), debit: advSen(i.amount) / 100, credit: 0, note: str(i.desc).slice(0, 120) }));
+  }
+  if (returned) lines.push({ account, debit: returned / 100, credit: 0, note: `Change returned by ${a.personName}`.slice(0, 120) });
+  if (cleared) lines.push({ account: ADV_ACCT, debit: 0, credit: cleared / 100, note: `Advance to ${a.personName} accounted for`.slice(0, 120) });
+  if (extra) lines.push({ account, debit: 0, credit: extra / 100, note: `Paid to ${a.personName}: spent more than the advance`.slice(0, 120) });
+  if (lines.length > 60) return formErr(form, 'Too many lines for one entry. Settle in two goes.');
+  const jid = Backend.newId('journal'), ref = acctNextRef(), t = now();
+  const entry = acctNewEntry({ date, memo: `Cash advance settled: ${a.personName}, ${a.purpose}`.slice(0, 300), lines, ref, source: { kind: 'advance', id: a.id, title: `${a.personName}: ${a.purpose}`.slice(0, 150) } });
+  const done = cleared >= out;
+  const sett = { at: t, by: S.me.uid, byName: str(S.me.name).slice(0, 120), date, spent: spent / 100, returned: returned / 100, extra: extra / 100, cleared: cleared / 100, account, journalId: jid, items: arr(a.items).map(i => ({ desc: i.desc, date: i.date, amount: i.amount })) };
+  const ops = [...advAcctOps(a.activityId ? ['1150', ADV_ACCT] : [ADV_ACCT]), { op: 'set', col: 'journal', id: jid, data: entry },
+    { op: 'update', col: 'advances', id: a.id, data: { items: [], settlements: [...arr(a.settlements), sett], status: done ? 'settled' : 'open', history: advHist(a, `${done ? 'Settled' : 'Part settled'} (${ref})`, `spent RM ${money(spent / 100)}${returned ? `, RM ${money(returned / 100)} returned` : ''}${extra ? `, RM ${money(extra / 100)} paid to them` : ''}`), updatedAt: t } },
+    ...noteOps(a.personUid && arr(S.data.members).some(m => m.id === a.personUid) ? [a.personUid] : [], `Cash advance ${done ? 'settled' : 'part settled'}`, `${a.purpose}: ${done ? 'all accounted for' : `RM ${money((out - cleared) / 100)} still to account for`}.`, { view: 'advance', id: a.id })];
+  await withBusy(btn, async () => { try { await Backend.batch(ops); closeModal(); toast(`${done ? 'Settled' : 'Part settled'} and posted as ${ref}`); } catch (e) { formErr(form, friendlyError(e)); } });
+};
+ACTS['adv-void'] = (d) => {
+  const a = advById(d.id); if (!a || a.status !== 'open' || !advCanRecord() || arr(a.settlements).length) return;
+  openModal(`${modalHead('Void this cash advance')}<form data-form="adv-void" data-id="${esc(a.id)}" novalidate><div class="modal-body"><div class="form-grid">
+    <p class="full" style="margin:0">For a mistake: it was recorded wrongly, or the cash wasn’t taken. Its journal entry is voided too.</p>
+    <div class="field full"><label for="adv-vr">Why<span class="req">*</span></label><input class="input" id="adv-vr" name="reason" maxlength="300"></div>
+    <div class="form-error full" data-err hidden></div></div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-danger" type="submit">Void</button></div></form>`);
+};
+FORMS['adv-void'] = async function (form, fd, btn) {
+  const a = advById(form.dataset.id); if (!a || a.status !== 'open' || !advCanRecord() || arr(a.settlements).length) return formErr(form, 'It can’t be voided now.');
+  const reason = val(fd, 'reason').replace(/\s+/g, ' ').trim().slice(0, 300); if (reason.length < 3) return formErr(form, 'Say why.');
+  const t = now();
+  await withBusy(btn, async () => {
+    try { await Backend.batch([{ op: 'update', col: 'journal', id: a.journalId, data: { status: 'void', voidReason: `Cash advance voided: ${reason}`.slice(0, 300), voidedBy: S.me.uid, voidedByName: S.me.name, voidedAt: t } },
+      { op: 'update', col: 'advances', id: a.id, data: { status: 'void', voidReason: reason, history: advHist(a, 'Voided', reason), updatedAt: t } }]); closeModal(); toast('Voided'); }
+    catch (e) { formErr(form, friendlyError(e)); }
+  });
+};
+Object.assign(ACTS, {
+  'adv-tab': (d) => { S.advTab = d.k; render(); },
+  'adv-open': (d) => advOpen(d.id),
+  'adv-back': () => { S.view = 'advances'; render(); },
+  'adv-rec': (d) => {
+    const r = arr((S.advRec || {})[d.id]).find(x => x.id === d.rid); if (!r) return;
+    openModal(`${modalHead(esc(r.name || 'Receipt'))}<div class="modal-body clq-center"><img class="cx-big" alt="${esc(r.name || 'Receipt')}" src="data:${esc(r.type)};base64,${r.data}"></div>`, { wide: true });
+  },
+  async 'adv-print'(d) {
+    const a = advById(d.id); if (!a) return;
+    let recs = (S.advRec || {})[a.id]; if (!recs) { try { recs = await Backend.query(`advances/${a.id}/receipts`, []); } catch (_) { recs = []; } }
+    const act = a.activityId && typeof actById === 'function' ? actById(a.activityId) : null;
+    const sheet = `<h1 class="t">CASH ADVANCE RECORD</h1>
+      <table class="f"><tr><td class="b" style="width:30%">Club &amp; Society</td><td>${P(CLUB_FULL)}</td></tr><tr><td class="b">Taken by</td><td>${P(a.personName)}${a.personRole ? ' (' + P(a.personRole) + ')' : ''}</td></tr>
+        <tr><td class="b">Amount</td><td>RM ${money(num(a.amount))}</td></tr><tr><td class="b">Taken on</td><td>${P(fmtDate(a.takenOn))} from ${P(acctInfo(a.account).name)}</td></tr>
+        <tr><td class="b">For</td><td>${P(a.purpose)}${act ? ' · ' + P(act.title) : ' · club expense'}</td></tr><tr><td class="b">Recorded by</td><td>${P(a.recordedByName)}, ${P(fmtStamp(a.createdAt))}</td></tr>
+        <tr><td class="b">Status</td><td>${a.status === 'settled' ? 'Settled' : a.status === 'void' ? 'Voided: ' + P(a.voidReason) : `RM ${money(advOutstanding(a) / 100)} still to account for`}</td></tr></table>
+      <table class="f"><tr><td class="b">Settled on</td><td class="b">Spent</td><td class="b" style="text-align:right">Returned</td><td class="b" style="text-align:right">Paid to them</td><td class="b">By</td></tr>
+        ${arr(a.settlements).map(s => `<tr><td>${P(fmtDate(s.date))}</td><td>${arr(s.items).map(i => `${P(i.desc)} (${money(num(i.amount))})`).join('; ')}</td><td style="text-align:right">${money(num(s.returned))}</td><td style="text-align:right">${money(num(s.extra))}</td><td>${P(s.byName)}</td></tr>`).join('') || '<tr><td colspan="5">Not settled yet.</td></tr>'}</table>
+      <div class="signs" style="grid-template-columns:1fr 1fr"><div><b>Taken by:</b><div class="line"></div>${P(a.personName)}</div><div><b>Treasurer:</b><div class="line"></div></div></div>`;
+    const recSheets = arr(recs).map((r, k) => `<h2 class="part">Receipt ${k + 1}${r.name ? ': ' + P(r.name) : ''}</h2><img alt="Receipt ${k + 1}" style="max-width:100%;max-height:235mm;display:block;margin:0 auto" src="data:${P(r.type)};base64,${r.data}">`);
+    openPrintPreview(printShell(`Cash advance - ${a.personName}`, [sheet, ...recSheets]), { title: 'Cash advance record' });
+  },
+});
+
+/* ---------------- the activity ---------------- */
+HOOKS.actCards.push((a, tab) => {
+  if (tab !== 'overview' || !a || !S.me || isClubMember() || isFormer()) return '';
+  const list = advAll().filter(x => x.activityId === a.id && x.status !== 'void' && (S.me.type !== 'crew' || advMine(x)));
+  if (!list.length) return '';
+  return `<div class="card" style="margin-top:16px" data-adv-card><div class="card-head"><div><h3>Cash advances</h3><div class="sub">RM ${money(list.reduce((t, x) => t + advSen(x.amount), 0) / 100)} taken · RM ${money(list.reduce((t, x) => t + (x.status === 'open' ? advOutstanding(x) : 0), 0) / 100)} still to account for</div></div></div>
+    <div class="list">${list.map(advRow).join('')}</div></div>`;
+});
+
+/* ---------------- demo: one advance out, one settled ---------------- */
+HOOKS.seed.push((ctx) => {
+  const { t, D, put } = ctx, P_ = (r) => ctx.people.find(p => p.role === r) || ctx.people[0];
+  const mm = P_('Multimedia Exco'), tre = P_('Treasurer');
+  const day = (n) => toDateStr(new Date(t - n * D));
+  const jv = (id, ref, date, memo, lines, src, ago) => put('journal', id, { date, ref, memo, lines, totalDebit: lines.reduce((s, l) => s + l.debit, 0), totalCredit: lines.reduce((s, l) => s + l.credit, 0), source: src, status: 'posted', createdBy: tre.uid, createdByName: tre.name, createdAt: t - ago });
+  // The demo books (c-accounts.js) have JV-0001 to JV-0004, the last 12 days ago: this is the next one, from the bank
+  // (the cash box holds RM 53). One open advance; settle it to see the rest.
+  jv('jv-adv-1', 'JV-0005', day(5), `Cash advance to ${mm.name}: props and decorations`, [{ account: '1160', debit: 200, credit: 0, note: `Advance to ${mm.name}` }, { account: '1010', debit: 0, credit: 200, note: 'Withdrawn for the advance' }], { kind: 'advance', id: 'adv-demo-1', title: `${mm.name}: props and decorations` }, 5 * D);
+  put('advances', 'adv-demo-1', { personName: mm.name, personEmail: mm.email, personUid: mm.uid, personRole: 'Multimedia Exco', activityId: 'act-openmic', purpose: 'Props and decorations', amount: 200, takenOn: day(5), account: '1010', status: 'open', journalId: 'jv-adv-1',
+    recordedBy: tre.uid, recordedByName: tre.name, items: [{ desc: 'Fairy lights x 4', date: day(3), amount: 64, by: mm.uid, byName: mm.name, at: t - 2 * D }, { desc: 'Backdrop cloth', date: day(3), amount: 85.5, by: mm.uid, byName: mm.name, at: t - 2 * D }],
+    receipts: [], settlements: [], voidReason: '', history: [{ at: t - 5 * D, by: tre.uid, name: tre.name, what: 'Recorded (JV-0005)', note: '' }, { at: t - 2 * D, by: mm.uid, name: mm.name, what: 'Receipts handed in: RM 149.50', note: '' }], createdAt: t - 5 * D, updatedAt: t - 2 * D });
+});
 
 /* =====================================================================
    PHOTOS & VIDEOS — straight to the club's Google Drive
@@ -10098,6 +11104,9 @@ const holderUids = (roles) => S.data.members.filter(m => roles.includes(m.role))
 // Ops that tell each recipient (uids and/or 'admins') about something. Never notifies yourself.
 function noteOps(to, title, body, link = {}) {
   const me = S.me || {};
+  // Only committee members and Advisors write notifications (70-notifications.rules): from anyone else, none (since 8.0;
+  // before, event crew's claims carried one and the whole write was refused).
+  if (me.type !== 'admin' && me.type !== 'member') return [];
   const list = [...new Set((Array.isArray(to) ? to : [to]).filter(Boolean))].filter(x => x !== me.uid);
   return list.map(t => ({ op: 'set', col: 'notifications', id: Backend.newId('notifications'), data: {
     to: t, title: str(title).slice(0, 140), body: str(body).slice(0, 600), view: link.view || '', refId: link.id || '',
@@ -10139,6 +11148,9 @@ Object.assign(ACTS, {
     if (n.view === 'meeting' && n.refId) return openMeeting(n.refId);
     if (n.view === 'doc' && n.refId) return openDocEditor(n.refId);
     if (n.view === 'claim' && n.refId && typeof cxOpen === 'function') return cxOpen(n.refId);   // claims (since 7.0)
+    if (n.view === 'wall') { S.view = 'wall'; if (n.refId) S.wlOpen = { ...(S.wlOpen || {}), [n.refId]: true }; render(); return; }   // brainstorm wall (8.0)
+    if (n.view === 'split' && n.refId && typeof sbOpen === 'function') return sbOpen(n.refId);   // split bills (8.0)
+    if (n.view === 'advance' && n.refId && typeof advOpen === 'function') return advOpen(n.refId);   // cash advances (8.0)
     if (n.view && viewTitle(n.view)) { S.view = n.view; render(); window.scrollTo(0, 0); }
   },
   async 'notes-read-all'(dd, el) {
