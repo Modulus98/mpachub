@@ -1,0 +1,8 @@
+/* ---- sending finished documents (q2-docsend.js): the signature preview and the review pop-up ---- */
+.dsend-sig{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#ffffff;color:#222222;overflow-wrap:anywhere;max-width:100%}
+.dsend-sig a{color:#1155cc}
+.dsend-foot{flex-wrap:wrap;gap:8px}
+.ds-check{display:flex;flex-direction:row;gap:8px;align-items:flex-start;font-size:13.5px}
+.ds-check input{margin-top:3px}
+.ds-sent{margin:0}
+@media (max-width:600px){ .dsend-foot .btn{flex:1 1 auto} }

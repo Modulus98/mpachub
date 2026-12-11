@@ -1,0 +1,108 @@
+/* ---- venues & maps (n-venues.js) and change password (o-password.js) ---- */
+.ven-after{margin-top:16px}
+.ven-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;align-items:start}
+.ven-map{position:relative;height:240px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--surface-2);min-width:0}
+.ven-map iframe{display:block;width:100%;height:100%;border:0}
+.ven-ph{display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:28px 28px}
+.ven-ph > div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 16px;border-radius:10px;background:var(--surface);border:1px solid var(--line);max-width:calc(100% - 24px);overflow-wrap:anywhere}
+.ven-ph b{color:var(--ink)}
+.ven-ph svg{color:var(--accent)}
+.ven-info{display:flex;flex-direction:column;gap:12px;min-width:0}
+.ven-info .detail-meta{margin:0}
+.ven-info .detail-meta dd{overflow-wrap:anywhere;min-width:0}
+.ven-info p svg{vertical-align:-2px;color:var(--muted)}
+.ven-btns{display:flex;flex-wrap:wrap;gap:8px}
+.ven-online .ven-btns .small{overflow-wrap:anywhere;min-width:0}
+.ven-li{flex-wrap:wrap}
+.ven-li .li-title,.ven-li .li-sub{white-space:normal;overflow-wrap:anywhere}
+.ven-tips{display:flex;gap:6px;align-items:flex-start;color:var(--ink-2);margin-top:5px}
+.ven-tips svg{margin-top:2px;color:var(--muted)}
+.ven-pick-tip{display:flex;gap:6px;align-items:flex-start;overflow-wrap:anywhere}
+.ven-pick-tip svg{margin-top:2px}
+#vn-pin-hint{overflow-wrap:anywhere}
+#vn-pin-hint svg{vertical-align:-2px;color:var(--approved)}
+#vn-pin-hint.ven-bad{color:var(--rejected)}
+.ven-steps{margin:0;padding-left:20px;line-height:1.7;color:var(--ink-2)}
+.ven-steps .mono{overflow-wrap:anywhere}
+/* holder that keeps map iframes loaded while the page re-renders */
+.ven-park{position:fixed;left:-10000px;top:0;width:640px;height:400px;overflow:hidden;visibility:hidden;pointer-events:none}
+.pw-show{display:inline-flex;align-items:center;gap:6px}
+@media (max-width:560px){
+  .ven-map{height:200px}
+  .ven-li .li-side{width:100%;justify-content:flex-start;padding-left:48px}
+}
+
+/* ---- club map (n2-clubmap.js): custom pins on a styled Google map, or a sketch in demo mode ---- */
+.vmap{position:relative;height:240px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#f4f2ee;min-width:0}
+.vmap-club{height:380px;border-radius:0;border:0;border-top:1px solid var(--line)}
+.vmap-pick{height:260px;cursor:crosshair}
+.vmap-canvas{position:absolute;inset:0}
+.vmap-empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
+.vmap-pin{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:0;cursor:pointer;font:inherit;z-index:1}
+.vmap-pin:focus-visible{outline:none}
+.vmap-pin:focus-visible .vmap-dot{outline:2px solid var(--ink);outline-offset:2px}
+.vmap-dot{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#5B3FD9;display:grid;place-items:center;color:#fff;box-shadow:0 2px 6px rgba(23,21,31,.35);border:2px solid #fff;transition:transform .12s}
+.vmap-dot svg{transform:rotate(45deg)}
+.vmap-pin.out .vmap-dot{background:#E86AA6}
+.vmap-lbl{max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;font-weight:600;color:#17151F;background:rgba(255,255,255,.95);padding:2px 7px;border-radius:6px;box-shadow:0 1px 3px rgba(23,21,31,.2)}
+.vmap-pin:hover,.vmap-pin:focus-visible{z-index:4}
+.vmap-pin.on{z-index:3}
+.vmap-pin.on .vmap-dot{background:#17151F;transform:rotate(-45deg) scale(1.15)}
+.vmap-pin.on .vmap-lbl{background:#17151F;color:#fff}
+.vmap-pin.drop .vmap-dot{background:#E8A33D}
+.vmap-pin.drop .vmap-lbl{background:#E8A33D;color:#17151F}
+.vmap-pin.faint{opacity:.45;pointer-events:none}
+.vmap-pin.faint .vmap-lbl{display:none}
+.vmap-sketch{background-color:#f4f2ee;background-image:linear-gradient(rgba(91,63,217,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(91,63,217,.06) 1px,transparent 1px);background-size:32px 32px}
+.vmap-sk-bg{position:absolute;inset:0;width:100%;height:100%}
+.vmap-sk-road{fill:none;stroke:#fff;stroke-width:14;stroke-linecap:round}
+.vmap-sk-road.thin{stroke-width:7}
+.vmap-note{position:absolute;left:8px;bottom:8px;font-size:11px;background:rgba(255,255,255,.92);padding:3px 8px;border-radius:6px;color:var(--muted);pointer-events:none;max-width:calc(100% - 16px)}
+.vmap-seg{flex-shrink:0}
+.vmap-info{padding:14px 20px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.vmap-info-h{display:flex;align-items:center;gap:10px}
+.vmap-info-h > div{flex:1}
+.vmap-card .card-head{flex-wrap:wrap;gap:10px}
+@media (max-width:560px){
+  .vmap-club{height:300px}
+  .vmap-pick{height:220px}
+  .vmap-lbl{max-width:110px}
+  .vmap-info{padding:12px 14px}
+}
+
+/* ---- street map (n2-clubmap.js): MapLibre markers, route, place search, campus location ---- */
+.vmap .maplibregl-map{font:inherit}
+.vmap > .vmap-canvas,.vmap .vmap-canvas.maplibregl-map{position:absolute;inset:0;width:100%;height:100%}
+.vmap-mk{display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.vmap-mk.still{pointer-events:none}
+.vmap-mk .vmap-pin{position:relative;left:auto;top:auto;transform:none}
+.vmap-pin.site .vmap-dot{background:#17151F}
+.vmap-pin.site .vmap-lbl{background:#17151F;color:#fff}
+.vmap-pin.start .vmap-dot{background:#2E9E6A}
+.vmap-pin.start .vmap-lbl{background:#2E9E6A;color:#fff}
+.vmap-pin.faint.site{opacity:.6}
+.vmap-route{height:340px;margin-top:12px}
+.vmap-route-body .vmap-route{border-radius:12px}
+.vmap-route-sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.vmap-route-sum > b{font-family:var(--font-display);font-size:24px;line-height:1}
+.vmap-route-foot{margin:10px 0 0}
+.vmap-sk-route{stroke:#5B3FD9;stroke-width:5;stroke-dasharray:10 8;stroke-linecap:round;fill:none}
+.vmap-search{display:flex;gap:8px;margin-bottom:8px}
+.vmap-search .input{flex:1;min-width:0}
+.vmap-results{margin-bottom:8px}
+.vmap-results:empty{display:none}
+.vmap-res-list{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.vmap-res{width:100%;text-align:left;background:var(--surface);border:0;border-top:1px solid var(--line);font:inherit;cursor:pointer;display:flex;gap:10px;align-items:center;padding:8px 12px}
+.vmap-res:first-child{border-top:0}
+.vmap-res:hover{background:var(--surface-2)}
+.vmap-res .li-title,.vmap-res .li-sub{display:block;white-space:normal;overflow-wrap:anywhere}
+.ven-site-row{display:flex;gap:10px;align-items:center}
+@media (max-width:560px){
+  .vmap-route{height:280px}
+  .vmap-search{flex-wrap:wrap}
+}
+/* the route's "where you start" search */
+.vmap-start .vmap-search{margin-bottom:0}
+.vmap-start .vmap-results:not(:empty){margin-top:8px}
+.vmap-start .vmap-res-list{max-height:220px;overflow:auto}

@@ -1,0 +1,17 @@
+/* ---------- Club members (v-clubmembers.js) ---------- */
+.clm-stats{margin-bottom:16px}
+.clm-stats b small{font-size:13px;color:var(--muted);font-weight:600;font-family:var(--font)}
+.agm-stats.clm-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.clm-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.clm-tools .clm-q{flex:1 1 220px;min-width:0;width:auto;height:38px}
+.clm-tools select.input.input-sm{min-width:0;height:38px;max-width:100%}
+.clm-row{flex-wrap:wrap}
+.clm-row .li-title{white-space:normal;overflow-wrap:anywhere}
+.clm-row .li-sub{white-space:normal;overflow-wrap:anywhere}
+.clm-exco{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:600;vertical-align:1px;white-space:nowrap}
+.clm-hint{display:block;margin-top:2px}
+@media (max-width:640px){
+  .clm-row .li-side{flex:1 1 100%;justify-content:flex-start;padding-left:48px}
+  .clm-tools .seg{flex:1 1 100%}
+  .clm-tools select.input.input-sm{flex:1 1 140px}
+}

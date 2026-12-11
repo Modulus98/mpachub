@@ -1,0 +1,53 @@
+/* ---- campus map (n3-campusmap.js): the college's own map picture with venue pins ---- */
+.cmap{position:relative;--mh:460px;background:var(--surface-2);min-width:0}
+.cmap-scroll{overflow:auto;max-height:var(--mh);overscroll-behavior:contain}
+.cmap-in{position:relative;width:calc(min(100%, calc(var(--mh) * var(--ar))) * var(--z, 1));aspect-ratio:var(--ar);margin:0 auto}
+.cmap-in > img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+.cmap-wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:var(--muted);
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:28px 28px}
+.cmap-tools{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:6}
+.cmap-tools .btn{background:var(--surface);box-shadow:var(--shadow-sm);border:1px solid var(--line)}
+.cmap-tools .btn:disabled{opacity:.45}
+.cmap .vmap-note{z-index:5}
+.cmap-club{border-top:1px solid var(--line)}
+.cmap-box{--mh:240px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cmap-box .cmap-in{cursor:zoom-in}
+.cmap-pick{--mh:340px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cmap-pick .cmap-in{cursor:crosshair}
+.cmap-lb{--mh:min(68vh,760px);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cmap-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px 20px;border-top:1px solid var(--line)}
+.cmap-pick + .cmap-tabs,.field .cmap-tabs,.cmap-lb-body .cmap-tabs{padding:0 0 10px;border-top:0}
+.cmap-tab{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;max-width:100%}
+.cmap-tab span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cmap-tab.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.cmap-tab-n{font-size:11px;padding:0 6px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
+.cmap-tab.on .cmap-tab-n{background:var(--surface);color:var(--accent)}
+.cmap-miss{display:flex;gap:6px;align-items:flex-start;padding:10px 20px 14px;color:var(--ink-2);border-top:1px solid var(--line)}
+.cmap-miss svg{margin-top:2px;flex-shrink:0;color:var(--muted)}
+.cmap-pstatus{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:var(--ink-2)}
+.cmap-pstatus svg{color:var(--approved)}
+.cmap-lb-info{margin-top:10px;color:var(--ink-2);min-height:20px}
+.cmap-lb-info .ven-tips{margin-top:4px}
+.cmap-li{flex-wrap:wrap}
+.cmap-li .li-title{white-space:normal;overflow-wrap:anywhere}
+.cmap-thumb{width:64px;height:44px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--surface-2);display:grid;place-items:center;flex-shrink:0;color:var(--muted)}
+.cmap-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.cmap-manage .card-head{flex-wrap:wrap;gap:10px}
+.cmap-foot{margin:0;padding:10px 20px 14px;border-top:1px solid var(--line)}
+.cmap-prev{margin-bottom:8px}
+.cmap-prev-img{display:block;max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2)}
+.cmap-prev p{margin:6px 0 0}
+.cmap-busy{display:flex;align-items:center;gap:8px}
+.cmap-file{align-self:flex-start;cursor:pointer}
+@media (max-width:560px){
+  /* a phone at fit size: only the chosen pin is labelled, so labels don't pile up (zoom in to see them all) */
+  .cmap-fit.cmap-club .cmap-pin:not(.on) .vmap-lbl,.cmap-fit.cmap-pick .cmap-pin:not(.drop) .vmap-lbl{display:none}
+  .cmap-li .li-sub{white-space:normal}
+  .cmap-club{--mh:340px}
+  .cmap-box{--mh:200px}
+  .cmap-pick{--mh:280px}
+  .cmap-tabs{padding:10px 14px}
+  .cmap-miss{padding:10px 14px 12px}
+  .cmap-li .li-side{width:100%;justify-content:flex-start;padding-left:76px}
+  .cmap-foot{padding:10px 14px 12px}
+}

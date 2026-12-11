@@ -1,0 +1,30 @@
+/* ---- campus walks (n4-campuswalk.js): walking routes on the campus map picture, and drawing the walkways ---- */
+.cwalk-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
+.cwalk-casing{fill:none;stroke:#ffffff;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.cwalk-line{fill:none;stroke:#5B3FD9;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.cwalk-from{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cwalk-from > span{margin-right:2px}
+.cwalk-view .vmap-pin{pointer-events:none}
+/* the editor */
+.cwalk-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.cwalk-tools{flex-wrap:wrap;max-width:100%}
+.cwalk-help p{margin:0 0 6px;color:var(--ink-2)}
+.cwalk-state{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-weight:600}
+.cwalk-name{width:200px;max-width:100%;height:32px}
+.cwalk-metres{width:110px;height:32px}
+.cwalk-ed .cmap-in{cursor:crosshair}
+.cwalk-layer{position:absolute;inset:0;pointer-events:none;z-index:2}
+.cwalk-layer .vmap-pin{pointer-events:none}
+.cwalk-ed-line{stroke:#5B3FD9;stroke-width:4;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.cwalk-ed-line.sel{stroke:#d4380d;stroke-width:6}
+.cwalk-ed-scale{stroke:#c27a00;stroke-width:3;stroke-dasharray:8 6;vector-effect:non-scaling-stroke}
+.cwalk-dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#ffffff;border:3px solid #5B3FD9;box-sizing:border-box;z-index:3}
+.cwalk-dot.end{background:#5B3FD9;box-shadow:0 0 0 4px rgba(91,63,217,.28)}
+.cwalk-dot.sel{border-color:#d4380d;background:#ffd8cc;width:16px;height:16px;margin:-8px 0 0 -8px}
+.cwalk-dot.lone{border-style:dashed}
+.cwalk-mark{position:absolute;transform:translate(-50%,-50%);min-width:20px;height:20px;padding:0 4px;border-radius:999px;background:#c27a00;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;z-index:4}
+@media (max-width:600px){ .cwalk-name{width:100%} }
+/* the editor: rooms as small faint markers (no labels), so the walkways stay readable */
+.cwalk-layer .vmap-pin.faint{opacity:.5}
+.cwalk-layer .vmap-pin.faint .vmap-lbl{display:none}
+@media (max-width:600px){ .cwalk-layer .vmap-lbl,.cwalk-view .vmap-lbl{font-size:10px;padding:1px 5px} .cwalk-layer .vmap-pin.start:not(.on) .vmap-lbl{display:none} }

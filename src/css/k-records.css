@@ -1,0 +1,62 @@
+/* ---- past records, AGM record, backup & export (k-records.js, l-agm.js, m-export.js) ---- */
+.rec-chip{border-style:dashed;color:var(--ink-2);background:transparent}
+.rec-hide{display:none!important}
+.rec-codes{margin-top:8px}
+.rec-codes summary{cursor:pointer;color:var(--accent);font-weight:600}
+.rec-code-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 14px;margin-top:8px;color:var(--ink-2)}
+.rec-code-list b{display:inline-block;min-width:40px}
+.rec-imp-sum{display:flex;flex-wrap:wrap;gap:10px}
+.rec-imp-sum > div{flex:1 1 110px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.rec-imp-sum b{display:block;font-size:16px;overflow-wrap:anywhere}
+.rec-imp-sum span{font-size:12px;color:var(--muted)}
+.rec-ref{white-space:nowrap}
+.rec-imp-errs.notice{background:var(--rejected-soft);border-color:var(--rejected-line)}
+.rec-imp-errs.notice > svg{color:var(--rejected)}
+
+/* AGM record */
+.agm-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.agm-stats > div{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);min-width:0}
+.agm-stats b{display:block;font-family:var(--font-display);font-size:20px;line-height:1.1}
+.agm-stats span{font-size:11.5px;color:var(--muted)}
+.agm-list .li{padding-left:0;padding-right:0}
+.agm-names summary{cursor:pointer;color:var(--accent);font-weight:600;margin-top:10px}
+.agm-h{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.agm-motion,.agm-pos{padding:10px 0;border-top:1px solid var(--line)}
+.agm-motion:first-of-type,.agm-pos:first-of-type{border-top:0;padding-top:0}
+.agm-row1{display:flex;gap:8px;align-items:center}
+.agm-row1 .n{font-weight:700;color:var(--muted);min-width:16px}
+.agm-row1 .input{flex:1;min-width:0}
+.agm-votes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.6fr);gap:8px;margin-top:8px}
+.agm-vote{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
+.agm-vote .input{width:100%;min-width:0}
+.agm-cand{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.4fr) minmax(64px,.6fr) auto;gap:6px;margin-top:6px;align-items:center}
+.agm-cand .input{min-width:0;width:100%}
+.agm-pos-foot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px}
+.agm-elect{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;min-width:0}
+.agm-tie{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.agm-tie .input{width:auto;max-width:100%}
+@media (max-width:560px){
+  .agm-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .agm-votes{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .agm-votes .agm-vote:last-child{grid-column:1/-1}
+  .agm-cand{grid-template-columns:minmax(0,1fr) 70px auto}
+  .agm-cand input[type=email]{grid-column:1/3;grid-row:2}
+}
+/* AGM record by agenda item (l-agm.js) */
+.agm-items{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:12px}
+.agm-items > li{padding-left:2px}
+.agm-items > li::marker{font-weight:700;color:var(--muted)}
+.agm-item-t{font-weight:600;overflow-wrap:anywhere}
+.agm-item-n{color:var(--ink-2);white-space:pre-wrap;margin-top:3px;overflow-wrap:anywhere}
+.agm-items .agm-list{margin-top:4px}
+.agm-item{padding:12px 0;border-top:1px solid var(--line)}
+.agm-item:first-child{border-top:0;padding-top:0}
+.agm-item-title{font-weight:600}
+.agm-item-body{margin:8px 0 0 24px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.agm-item-body .agm-motion{border:1px solid var(--line);border-radius:10px;padding:10px}
+.agm-item-body .agm-motion:first-of-type{padding-top:10px}
+.agm-item-body .field{margin:0}
+.agm-election{border:1px dashed var(--line);border-radius:10px;padding:10px;background:var(--surface-2);min-width:0}
+section > .agm-election{border:0;padding:0;background:none}
+.agm-empty{border:1px dashed var(--line);border-radius:10px;padding:12px}
+@media (max-width:560px){ .agm-item-body{margin-left:0} }
