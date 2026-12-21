@@ -267,6 +267,8 @@ textarea.input{height:auto;min-height:92px;padding:10px 12px;resize:vertical;lin
 @media (max-width:460px){.checks{grid-template-columns:1fr}}
 .form-error{padding:10px 12px;border-radius:9px;background:var(--rejected-soft);border:1px solid var(--rejected-line);color:var(--rejected);font-size:13px}
 .notice{padding:11px 13px;border-radius:10px;background:var(--pending-soft);border:1px solid var(--pending-line);color:var(--ink);font-size:13px;display:flex;gap:9px;align-items:flex-start}
+/* a notice or a field hidden with the hidden attribute stays hidden (their display:flex would otherwise show it) */
+.notice[hidden],.field[hidden]{display:none}
 .notice > svg{color:var(--pending);width:17px;height:17px;margin-top:1px;flex-shrink:0}
 .notice.info{background:var(--accent-soft);border-color:var(--accent-line)}
 .notice.info > svg{color:var(--accent)}
@@ -1644,6 +1646,143 @@ a.btn.disabled{opacity:.45;pointer-events:none}
   [data-sb-share] .li-side{flex:1 1 100%;justify-content:flex-start;padding-left:42px}}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
+/* Activity chats (c6-chat.js, since 9.0) */
+.cht-page{max-width:880px}
+.cht-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cht-row{width:100%;text-align:left;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
+.cht-row .li-main{min-width:0}
+.cht-row.new .li-title{font-weight:700}
+.cht-row .li-side{display:flex;align-items:center;gap:8px;flex:none}
+.cht-avatar{width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;flex:none}
+.cht-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
+.cht-sum{margin-bottom:12px}
+.cht-sum .card-head h3{display:flex;align-items:center;gap:6px}
+.cht-sum .card-head h3 svg{color:var(--accent)}
+.cht-sum-ov{margin:0 0 6px;color:var(--ink)}
+.cht-sum-h{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:10px 0 4px}
+.cht-sum ul{margin:0 0 4px;padding-left:20px;color:var(--ink-2)}
+.cht-sum li{margin:2px 0}
+.cht-sum-note{margin:8px 0 2px}
+.cht-sum-old{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.cht-sum-old p{margin:4px 0 0;color:var(--ink-2)}
+.cht-list{display:flex;flex-direction:column;gap:2px;padding:4px 0 8px}
+.cht-older{display:flex;justify-content:center;margin:4px 0 10px}
+.cht-empty{display:flex;flex-direction:column;align-items:center;gap:4px;padding:36px 12px;color:var(--muted);text-align:center}
+.cht-empty b{color:var(--ink-2)}
+.cht-day{display:flex;justify-content:center;margin:14px 0 6px}
+.cht-day span{font-size:11.5px;font-weight:600;color:var(--muted);background:var(--surface-3);border-radius:999px;padding:3px 10px}
+.cht-msg{display:flex;flex-direction:column;align-items:flex-start;max-width:min(560px,86%);margin-top:8px}
+.cht-msg.grp{margin-top:2px}
+.cht-msg.me{align-self:flex-end;align-items:flex-end}
+.cht-who{font-size:12px;margin:0 0 2px 10px;color:var(--ink-2)}
+.cht-who span{color:var(--muted);font-weight:500}
+.cht-line{display:flex;align-items:flex-end;gap:4px;max-width:100%}
+.cht-msg.me .cht-line{flex-direction:row-reverse}
+.cht-bubble{background:var(--surface);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:7px 11px 5px;min-width:0;max-width:100%;box-shadow:var(--shadow-sm)}
+.cht-msg.me .cht-bubble{background:var(--accent-soft);border-color:var(--accent-line);border-radius:14px 14px 4px 14px}
+.cht-msg.grp .cht-bubble{border-radius:14px}
+.cht-text{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font-size:14px;line-height:1.45}
+.cht-text a{color:var(--accent);text-decoration:underline}
+.cht-time{font-size:10.5px;color:var(--muted);text-align:right;margin-top:2px}
+.cht-quote{border-left:3px solid var(--accent);background:var(--surface-2);border-radius:6px;padding:4px 8px;margin:2px 0 5px;font-size:12.5px;color:var(--ink-2);display:flex;flex-direction:column;overflow-wrap:anywhere}
+.cht-quote b{font-size:11.5px;color:var(--accent)}
+.cht-more{border:0;background:none;color:var(--muted);padding:2px 6px;border-radius:8px;cursor:pointer;opacity:.6;flex:none;font-size:18px;line-height:1;font-weight:700}
+.cht-more:hover,.cht-more[aria-expanded="true"]{opacity:1;background:var(--surface-3)}
+.cht-menu{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.cht-compose{position:sticky;bottom:0;z-index:5;background:var(--bg);padding:8px 0 calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.cht-compose-row{display:flex;gap:8px;align-items:flex-end}
+.cht-compose textarea{flex:1;min-width:0;resize:none;min-height:40px;max-height:160px;line-height:1.4;padding-top:9px;padding-bottom:9px}
+.cht-send{height:40px;width:44px;padding:0;flex:none}
+.cht-count{text-align:right;margin-top:3px}
+.cht-ro{text-align:center;padding:14px 0}
+.cht-replybar{display:flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:5px 8px;margin-bottom:6px}
+.cht-replybar div{display:flex;flex-direction:column;min-width:0;flex:1;font-size:12.5px}
+.cht-replybar span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cht-card .card-head .sub{overflow-wrap:anywhere}
+@media (max-width:640px){
+  .cht-msg{max-width:92%}
+  .cht-row .li-side .chip{display:none}
+}
+
+/* Reading documents into forms (c7-docread.js) and event committee jobs (c8-jobs.js), since 9.1 */
+.dr-bar{border:1px solid var(--accent-line);background:var(--accent-soft);border-radius:12px;margin:0 0 16px;overflow:hidden}
+.dr-bar-head{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.dr-bar-head > svg:first-child{color:var(--accent);flex:none}
+.dr-bar-head span{flex:1;min-width:0}
+.dr-bar-head .dr-chev{flex:none;color:var(--muted);transition:transform .15s}
+.dr-bar.open .dr-chev{transform:rotate(90deg)}
+.dr-body{padding:2px 12px 12px;background:var(--card, #fff);border-top:1px solid var(--accent-line)}
+.dr-body > :first-child{margin-top:10px}
+.dr-btns{gap:8px}
+.dr-file{cursor:pointer;position:relative}
+.dr-small{margin:8px 0 0}
+.dr-paste{margin-top:10px}
+.dr-pend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;margin:0 0 10px;border-radius:10px;background:var(--surface-2);font-size:13.5px}
+.dr-pend > svg{color:var(--accent);flex:none}
+.dr-pend > span{flex:1;min-width:140px;overflow-wrap:anywhere}
+.dr-busy{display:flex;align-items:center;gap:10px;padding:14px 2px;color:var(--ink-2)}
+.dr-head{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13.5px}
+.dr-head > svg{color:var(--accent);flex:none}
+.dr-head > span{flex:1;min-width:0;overflow-wrap:anywhere}
+.dr-note{margin:0 0 10px}
+.dr-list{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:10px;padding:4px 10px}
+.dr-item{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.dr-item:last-child{border-bottom:0}
+.dr-item.check > span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dr-val{white-space:pre-line;overflow-wrap:anywhere;color:var(--ink);font-size:13.5px}
+.dr-cur{font-size:12px;color:var(--pending);overflow-wrap:anywhere}
+.dr-rows{flex-direction:column;gap:6px}
+.dr-mode{margin-left:26px;max-width:100%}
+.dr-mode select{max-width:100%}
+.dr-rowlist{display:flex;flex-direction:column;gap:6px;margin-left:26px}
+.dr-row{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.dr-row.off{opacity:.55}
+.dr-row > input[type=checkbox]{margin-top:4px;flex:none}
+.dr-cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;flex:1;min-width:0}
+.dr-cells .input{min-width:0}
+.dr-cellro{display:flex;flex-wrap:wrap;gap:2px 14px;flex:1;min-width:0;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+.dr-cellro i{font-style:normal;color:var(--muted);font-size:11.5px;margin-right:4px}
+.dr-warn{grid-column:1/-1;font-size:12px;color:var(--rejected)}
+.dr-foot{gap:8px;margin-top:12px}
+.dr-raw{margin-top:10px}
+.dr-raw summary{cursor:pointer;color:var(--muted)}
+.dr-raw pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font-size:12px;background:var(--surface-2);border-radius:8px;padding:8px 10px;margin:6px 0 0}
+.dr-guess{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent-line);margin:0 0 12px}
+.dr-guess > svg{color:var(--accent);flex:none;margin-top:2px}
+.dr-route{margin:0 0 12px}
+.dr-route .label{margin-bottom:6px}
+.dr-route select{max-width:100%;min-width:0;flex:1 1 220px}
+.dr-guess select{max-width:100%;min-width:0;flex:1 1 200px}
+.dr-tabline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border:1px dashed var(--line-2, var(--line));border-radius:10px;color:var(--ink-2)}
+.dr-tabline > svg{color:var(--accent);flex:none}
+.dr-tabline > span{flex:1;min-width:160px}
+.dr-top{margin-left:auto}
+.dr-top ~ .pa-top, .dr-top ~ .topbar-bell{margin-left:0}
+
+/* jobs */
+.jb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.jb-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;line-height:1.2;text-align:left}
+.jb-chip:hover{border-color:var(--accent-line)}
+.jb-chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.jb-chip.other{border-style:dashed}
+.jb-chip svg{flex:none}
+[data-jb-help].bad{color:var(--rejected)}
+.jb-mine{margin:0 0 8px;color:var(--ink-2);white-space:pre-line}
+.jb-li-scope{margin-top:2px;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.jb-sub{white-space:normal}
+.jb-tabnote{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.jb-offer{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:10px;padding:4px 10px}
+.jb-ot{padding:7px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.jb-ot:last-child{border-bottom:0}
+.jb-ot > span{display:flex;flex-direction:column;gap:1px;min-width:0}
+.jb-trows{display:flex;flex-direction:column;gap:6px}
+.jb-trow{display:grid;grid-template-columns:minmax(0,1fr) 150px 150px auto;gap:6px;align-items:center}
+@media (max-width:560px){
+  .jb-trow{grid-template-columns:1fr 1fr auto;padding-bottom:6px;border-bottom:1px solid var(--line)}
+  .jb-trow input{grid-column:1/-1}
+  .dr-rowlist,.dr-mode{margin-left:0}
+}
+
 </style>
 </head>
 <body>
@@ -1713,7 +1852,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications, 6.0 = event registration, 7.0 = claims) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '8.0 · 9 Dec 2026';
+const HUB_VERSION = '9.1 · 21 Dec 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -1941,6 +2080,7 @@ const HOOKS = {
   banners: [],        // () → html at the top of every page (not for event crew)
   todos: [],          // () → [{ title, sub, act, data, label, hot }] added to "Waiting for you"
   afterRender: [],    // () → called after every app render (e.g. a once-a-week pop-up)
+  modalOpen: [],      // (modalRoot) → called after every pop-up window opens (e.g. the document reader's bar in forms)
   seed: [],           // (ctx) → demo data: ctx.put(col, id, data), ctx.t (now ms), ctx.D (day ms), ctx.T (today 'YYYY-MM-DD'), ctx.get(col, id), ctx.all(col)
 };
 const hookCall = (fn, ...a) => { try { return fn(...a); } catch (e) { console.error('hook', e); return undefined; } };
@@ -2015,8 +2155,12 @@ const FirebaseBackend = {
     }
     return b.commit();
   },
-  watchCol(col, cb, where, onErr) {
-    return this._q(col, where).onSnapshot(s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => onErr && onErr(e));
+  // opts (since 9.0): { order: [field, 'asc'|'desc'], limit: n } for long lists such as a chat's messages.
+  watchCol(col, cb, where, onErr, opts) {
+    let q = this._q(col, where);
+    if (opts && opts.order) q = q.orderBy(opts.order[0], opts.order[1] || 'asc');
+    if (opts && opts.limit) q = q.limit(opts.limit);
+    return q.onSnapshot(s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => onErr && onErr(e));
   },
   watchDoc(col, id, cb, onErr) {
     return this.db.collection(col).doc(id).onSnapshot(s => cb(s.exists ? { id: s.id, ...s.data() } : null), e => onErr && onErr(e));
@@ -2033,7 +2177,13 @@ const DemoBackend = (() => {
   const matches = (d, where) => !where || where.every(([f, op, v]) => op === '==' ? d[f] === v : op === 'array-contains' ? Array.isArray(d[f]) && d[f].includes(v) : true);
   function fire(l) {
     if (l.id) { const d = C(l.col).get(l.id); l.cb(d ? { id: l.id, ...clone(d) } : null); }
-    else l.cb([...C(l.col)].map(([id, d]) => ({ id, ...clone(d) })).filter(d => matches(d, l.where)));
+    else {
+      let list = [...C(l.col)].map(([id, d]) => ({ id, ...clone(d) })).filter(d => matches(d, l.where));
+      const o = l.opts || {};
+      if (o.order) { const [f, dir] = o.order, k = dir === 'desc' ? -1 : 1; list.sort((x, y) => (x[f] > y[f] ? k : x[f] < y[f] ? -k : 0)); }
+      if (o.limit) list = list.slice(0, o.limit);
+      l.cb(list);
+    }
   }
   const notify = (cols) => listeners.forEach(l => { if (cols.includes(l.col)) fire(l); });
   const put = (col, id, data) => C(col).set(id, clone(data));
@@ -2114,7 +2264,7 @@ const DemoBackend = (() => {
       }
       notify([...new Set(ops.map(o => o.col))]);
     },
-    watchCol(col, cb, where) { const l = { col, cb, where }; listeners.add(l); setTimeout(() => listeners.has(l) && fire(l), 0); return () => listeners.delete(l); },
+    watchCol(col, cb, where, onErr, opts) { const l = { col, cb, where, opts }; listeners.add(l); setTimeout(() => listeners.has(l) && fire(l), 0); return () => listeners.delete(l); },
     watchDoc(col, id, cb) { const l = { col, id, cb }; listeners.add(l); setTimeout(() => listeners.has(l) && fire(l), 0); return () => listeners.delete(l); },
   };
 })();
@@ -2487,6 +2637,7 @@ function openModal(inner, opts = {}) {
   if (first && !opts.noFocus) setTimeout(() => first.focus(), 30);
   modalCleanup = opts.onClose || null;
   if (typeof refreshWeekHints === 'function') refreshWeekHints(root);
+  HOOKS.modalOpen.forEach(f => hookCall(f, root));
 }
 function closeModal() {
   $('#modal-root').innerHTML = '';
@@ -2673,7 +2824,7 @@ function renderShell() {
       ${Backend.mode === 'demo' ? `<div class="demo-flag"><b>Demo mode</b>Made-up sample data. Nothing is saved.</div>` : ''}
       <nav class="nav">${nav}</nav>
       <div class="side-foot">
-        ${typeof paSideBtn === 'function' ? paSideBtn() : ''}<button class="nav-item ${S.view === 'account' ? 'active' : ''}" data-act="nav" data-view="account">${ic('user', 18)}<span>Account</span></button>
+        ${typeof drSideBtn === 'function' ? drSideBtn() : ''}${typeof paSideBtn === 'function' ? paSideBtn() : ''}<button class="nav-item ${S.view === 'account' ? 'active' : ''}" data-act="nav" data-view="account">${ic('user', 18)}<span>Account</span></button>
         ${S.viewAs ? '' : Backend.mode === 'demo' ? `<button class="nav-item" data-act="signout">${ic('swap', 18)}<span>Switch person</span></button>` : `<button class="nav-item" data-act="signout">${ic('logout', 18)}<span>Sign out</span></button>`}
         <div class="side-ver">Hub version ${esc(HUB_VERSION)}</div>
       </div>
@@ -2681,7 +2832,7 @@ function renderShell() {
     <div class="scrim" data-act="close-nav"></div>
     <div class="main">
       <header class="topbar"><button class="btn btn-icon btn-sm" style="background:transparent;color:inherit" data-act="open-nav" aria-label="Open menu">${ic('menu', 20)}</button>${brand}
-        ${typeof paTopBtn === 'function' ? paTopBtn() : ''}${isCrew() || isClubMember() ? '' : `<button class="btn btn-icon btn-sm topbar-bell" style="background:transparent;color:inherit" data-act="nav" data-view="inbox" aria-label="Notifications">${ic('bell', 19)}${unreadCount() ? `<span class="dot-badge">${unreadCount()}</span>` : ''}</button>`}</header>
+        ${typeof drTopBtn === 'function' ? drTopBtn() : ''}${typeof paTopBtn === 'function' ? paTopBtn() : ''}${isCrew() || isClubMember() ? '' : `<button class="btn btn-icon btn-sm topbar-bell" style="background:transparent;color:inherit" data-act="nav" data-view="inbox" aria-label="Notifications">${ic('bell', 19)}${unreadCount() ? `<span class="dot-badge">${unreadCount()}</span>` : ''}</button>`}</header>
       <main class="page" id="page">${renderErrorsBanner()}${isCrew() || isClubMember() ? '' : hookHtml(HOOKS.banners)}${renderView()}</main>
     </div>
   </div>`;
@@ -4292,6 +4443,7 @@ function renderDocPage() {
   const tKey = templateKeyFor({ ...d, body: secSrc(d, 'body') }), tUrl = clubLinks()[tKey];
   if (isHttps(tUrl)) acts.push(extLink(tUrl, 'Official template', { cls: 'btn btn-ghost', icon: 'link', size: 16 }));
   acts.push(`<button class="btn btn-ghost" data-act="doc-preview">${ic('printer', 16)} Preview & PDF</button>`);
+  if (anyEdit && typeof drDocBtn === 'function') acts.push(drDocBtn(d));   // read a paper or a file into it (c7-docread.js)
   if (anyEdit) acts.push(`<button class="btn ${S.doc.dirty ? 'btn-primary' : 'btn-ghost'}" data-act="doc-save" data-save-btn>${ic('check', 16)} ${S.doc.dirty ? 'Save changes' : 'Saved'}</button>`);
   if (docCan(d, 'issue')) acts.push(`<button class="btn btn-primary" data-act="doc-issue">${ic('send', 16)} Issue notice</button>`);
   if (docCan(d, 'revise')) acts.push(`<button class="btn btn-ghost" data-act="doc-revise">${ic('undo', 16)} Revise</button>`);
@@ -7044,7 +7196,7 @@ function actCrewTab(a) {
   const crew = arr(a.crew);
   const memberEmails = new Set(S.data.members.map(m => str(m.email).toLowerCase()));
   return `<div class="card"><div class="card-head"><div><h3>Event committee</h3><div class="sub">They sign in to the Hub with this email to see the shared plan and tick off their tasks</div></div>${ed ? `<button class="btn btn-primary btn-sm" data-act="crew-add" data-id="${esc(a.id)}">${ic('userPlus', 14)} Add person</button>` : ''}</div>
-    <div class="list">${crew.length ? crew.map((c, i) => `<div class="li">${avatar(c.name || c.email, 32)}<div class="li-main"><div class="li-title">${esc(c.name || c.email)}${memberEmails.has(str(c.email).toLowerCase()) ? ' <span class="chip chip-accent plain">Exco</span>' : ''}</div><div class="li-sub">${esc(c.job || 'Event committee')} · ${esc(c.email)}</div></div>
+    <div class="list">${crew.length ? crew.map((c, i) => `<div class="li">${avatar(c.name || c.email, 32)}<div class="li-main"><div class="li-title">${esc(c.name || c.email)}${memberEmails.has(str(c.email).toLowerCase()) ? ' <span class="chip chip-accent plain">Exco</span>' : ''}</div><div class="li-sub">${esc(c.job || 'Event committee')} · ${esc(c.email)}</div>${typeof jbScopeOf === 'function' && jbScopeOf(c) ? `<div class="small muted jb-li-scope">${esc(jbScopeOf(c))}</div>` : ''}</div>
       ${ed ? `<div class="li-side"><button class="btn btn-ghost btn-sm btn-icon" data-act="crew-edit" data-id="${esc(a.id)}" data-i="${i}" aria-label="Edit ${esc(c.name || c.email)}">${ic('edit', 14)}</button><button class="btn btn-ghost btn-sm btn-icon" data-act="crew-del" data-id="${esc(a.id)}" data-i="${i}" aria-label="Remove ${esc(c.name || c.email)}">${ic('trash', 14)}</button></div>` : ''}</div>`).join('') : emptyState('users', 'Nobody added yet', ed ? 'Add the people helping with this event: committee members and anyone else, by email.' : '')}</div></div>
     <p class="small muted" style="margin-top:10px">People who aren’t on the Executive Committee only see this event’s Gantt chart and itinerary, and only after the plan is shared. They don’t see anything else in the Hub.</p>`;
 }
@@ -7141,8 +7293,8 @@ function renderCrewHome() {
       const mine = actTasks(a).filter(t => str(t.ownerEmail).toLowerCase() === email);
       const shared = (a.plan || {}).status === 'shared';
       const me = arr(a.crew).find(c => str(c.email).toLowerCase() === email) || {};
-      return `<div class="card"><div class="card-head"><div><h3>${esc(a.title)}</h3><div class="sub">${esc(actWhen(a))}${a.venue ? ' · ' + esc(a.venue) : ''}${a.director ? ' · Director: ' + esc(a.director.name) : ''}</div></div><button class="btn btn-primary btn-sm" data-act="open-activity" data-id="${esc(a.id)}">Open</button></div>
-        <div class="card-body">${me.job ? `<p class="small" style="margin-bottom:8px">Your job: <b>${esc(me.job)}</b></p>` : ''}${!shared ? '<p class="small muted">The plan isn’t shared yet.</p>' : mine.length ? `<div class="label">Your tasks</div>${mine.map(t => `<div class="row" style="gap:10px;padding:6px 0">${a.stage === 'closed' ? `<span class="check-dot ${t.done ? 'on' : ''}">${t.done ? ic('check', 13) : ''}</span>` : `<button class="check-dot ${t.done ? 'on' : ''}" data-act="task-done" data-act-id="${esc(a.id)}" data-id="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}: ${esc(t.name)}">${t.done ? ic('check', 13) : ''}</button>`}<div style="min-width:0"><b>${esc(t.name)}</b><div class="small muted">${t.end ? 'Due ' + esc(fmtDate(t.end)) : ''}</div></div></div>`).join('')}` : '<p class="small muted">No tasks assigned to you.</p>'}</div></div>`;
+      return `<div class="card"><div class="card-head"><div><h3>${esc(a.title)}</h3><div class="sub">${esc(actWhen(a))}${a.venue ? ' · ' + esc(a.venue) : ''}${a.director ? ' · Director: ' + esc(a.director.name) : ''}</div></div><div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${typeof chtBtn === 'function' ? chtBtn(a) : ''}<button class="btn btn-primary btn-sm" data-act="open-activity" data-id="${esc(a.id)}">Open</button></div></div>
+        <div class="card-body">${me.job ? `<p class="small" style="margin-bottom:${typeof jbScopeOf === 'function' && jbScopeOf(me) ? 2 : 8}px">Your job: <b>${esc(me.job)}</b></p>` : ''}${typeof jbScopeOf === 'function' && jbScopeOf(me) ? `<p class="small jb-mine">${esc(jbScopeOf(me))}</p>` : ''}${!shared ? '<p class="small muted">The plan isn’t shared yet.</p>' : mine.length ? `<div class="label">Your tasks</div>${mine.map(t => `<div class="row" style="gap:10px;padding:6px 0">${a.stage === 'closed' ? `<span class="check-dot ${t.done ? 'on' : ''}">${t.done ? ic('check', 13) : ''}</span>` : `<button class="check-dot ${t.done ? 'on' : ''}" data-act="task-done" data-act-id="${esc(a.id)}" data-id="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}: ${esc(t.name)}">${t.done ? ic('check', 13) : ''}</button>`}<div style="min-width:0"><b>${esc(t.name)}</b><div class="small muted">${t.end ? 'Due ' + esc(fmtDate(t.end)) : ''}</div></div></div>`).join('')}` : '<p class="small muted">No tasks assigned to you.</p>'}</div></div>`;
     }).join('')}</div>` : `<div class="card">${emptyState('flag', 'No events yet', 'When a director adds you to an event committee, it shows up here.')}</div>`);
 }
 
@@ -7248,7 +7400,7 @@ function openCrewForm(a, i) {
     <form data-form="crew" data-id="${esc(a.id)}" data-i="${i != null ? i : ''}" novalidate><div class="modal-body"><div class="form-grid">
       <div class="field full"><label for="cr-name">Name<span class="req">*</span></label><input class="input" id="cr-name" name="name" maxlength="80" required value="${esc(c.name)}"></div>
       <div class="field full"><label for="cr-email">Email<span class="req">*</span></label><input class="input" id="cr-email" name="email" type="email" maxlength="120" required value="${esc(c.email)}" placeholder="The email they sign in with"></div>
-      <div class="field full"><label for="cr-job">Job in this event</label><input class="input" id="cr-job" name="job" maxlength="80" value="${esc(c.job)}" placeholder="e.g. Logistics, Emcee, Ushers"></div>
+      ${typeof jbCrewFields === 'function' ? jbCrewFields(a, c) : `<div class="field full"><label for="cr-job">Job in this event</label><input class="input" id="cr-job" name="job" maxlength="80" value="${esc(c.job)}" placeholder="e.g. Logistics, Emcee, Ushers"></div>`}
       <div class="form-error full" data-err hidden></div></div></div>
     <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></form>`);
 }
@@ -7336,7 +7488,7 @@ function crewViewOf(a, stamp) {
   v.plan = p.status === 'shared'
     ? { status: 'shared', sharedAt: p.sharedAt || null, sharedByName: str(p.sharedByName), brief: arr(p.brief), detailed: arr(p.detailed) }
     : { status: str(p.status) || 'draft' };
-  v.crew = arr(a.crew).map(c => ({ name: str(c.name), email: str(c.email), job: str(c.job) }));
+  v.crew = arr(a.crew).map(c => ({ name: str(c.name), email: str(c.email), job: str(c.job), ...(str(c.scope) ? { scope: str(c.scope) } : {}) }));
   v.crewEmails = arr(a.crewEmails);
   return { ...v, ...(stamp || actStampData()) };
 }
@@ -7602,12 +7754,16 @@ Object.assign(FORMS, {
     const c = { name: val(fd, 'name').replace(/\s+/g, ' ').slice(0, 80), email: val(fd, 'email').toLowerCase().slice(0, 120), job: val(fd, 'job').slice(0, 80) };
     if (!c.name) return formErr(form, 'Enter their name.');
     if (!isEmail(c.email)) return formErr(form, 'Enter a valid email address.');
+    if (val(fd, 'job').length > 80) return formErr(form, 'The jobs are too long together: choose fewer, or a shorter name.');
+    // what they do in this event (c8-jobs.js, since 9.1): kept with them, shown on their event page
+    if (fd.has('scope')) { const sc = val(fd, 'scope').slice(0, 600); if (sc) c.scope = sc; }
     const i = form.dataset.i === '' ? null : Number(form.dataset.i);
+    const old = i == null ? null : arr(a.crew)[i] || null;
     const crew = arr(a.crew).slice();
     if (crew.some((x, j) => j !== i && str(x.email).toLowerCase() === c.email)) return formErr(form, 'That email is already on the event committee.');
     if (i == null) crew.push(c); else crew[i] = c;
     if (crew.length > 48) return formErr(form, 'An event committee can have up to 48 people.');
-    await withBusy(btn, async () => { try { await actUpdate(a, { crew, crewEmails: [...new Set(crew.map(x => x.email))] }); closeModal(); toast(i == null ? `${callName(c.name)} added` : 'Saved'); } catch (e) { formErr(form, friendlyError(e)); } });
+    await withBusy(btn, async () => { try { await actUpdate(a, { crew, crewEmails: [...new Set(crew.map(x => x.email))] }); closeModal(); toast(i == null ? `${callName(c.name)} added` : 'Saved'); if (typeof jbAfterCrewSave === 'function') jbAfterCrewSave(a, c, old, fd); } catch (e) { formErr(form, friendlyError(e)); } });
   },
   async feedback(form, fd, btn) {
     const a = actById(form.dataset.id); if (!a) return formErr(form, 'This activity no longer exists.');
@@ -10364,6 +10520,1621 @@ HOOKS.seed.push((ctx) => {
     recordedBy: tre.uid, recordedByName: tre.name, items: [{ desc: 'Fairy lights x 4', date: day(3), amount: 64, by: mm.uid, byName: mm.name, at: t - 2 * D }, { desc: 'Backdrop cloth', date: day(3), amount: 85.5, by: mm.uid, byName: mm.name, at: t - 2 * D }],
     receipts: [], settlements: [], voidReason: '', history: [{ at: t - 5 * D, by: tre.uid, name: tre.name, what: 'Recorded (JV-0005)', note: '' }, { at: t - 2 * D, by: mm.uid, name: mm.name, what: 'Receipts handed in: RM 149.50', note: '' }], createdAt: t - 5 * D, updatedAt: t - 2 * D });
 });
+
+/* ================= Activity chats with AI summaries (since 9.0, prefix cht) =================
+   One chat per activity for the committee, the Advisors and that event's crew. Former committee members read them.
+   chats/{actId}/msgs/{id} = { text ≤ 1000, by, byName, byRole, at, reply?: { id, byName, text ≤ 140 }, edited? }
+   chatMeta/{actId}       = { lastAt, lastBy, lastByName, lastText ≤ 140, lastId }  (written with each message, for the list)
+   chatSums/{actId}       = written only by the Hub's server (api/chat-summary.js, an open model on Groq):
+                            { overview, decisions[], todos[{ who, what, due }], questions[], at, by, byName, model, upTo, n,
+                              newN, omitted, day, dayCount, older[≤ 5] }; Advisors may delete it.
+   Unread: localStorage mpac-chat-seen:<uid> = { actId: newest message time seen }. No inbox notices for messages. */
+const CHT_TEXT = 1000, CHT_PAGE = 150, CHT_OPEN = ['idea', 'recommended', 'approved', 'director', 'planning', 'held'];
+const CHT = { act: '', me: null, unsub: [], metaW: {}, limit: CHT_PAGE, menu: '', reply: null, stick: true, count: -1, restore: null, tab: 'open', sumFull: false, older: false };
+
+/* ---------------- who ---------------- */
+const chtStaff = () => isAdmin() || (S.me && S.me.type === 'member');
+const chtRole = () => (isAdmin() ? 'Advisor' : S.me.type === 'member' ? (myRole() || 'Committee') : 'Event crew');
+const chtCanPost = (a) => !!a && !S.viewAs && (chtStaff() || isCrew()) && CHT_OPEN.includes(a.stage);
+const chtCanSum = (a) => !!a && !S.viewAs && (chtStaff() || isCrew());
+const chtIsMod = (a) => isAdmin() || PLANNER_ROLES.includes(myRole()) || (!!a && S.me.type === 'member' && !!a.director && a.director.uid === S.me.uid);
+// the activities whose chats I see: all but withdrawn ideas and past records (crew: their events, from crewViews)
+const chtActs = () => arr(S.data.activities).filter(a => a.stage !== 'withdrawn' && !a.legacy);
+const chtAct = () => (S.chatId ? chtActs().find(a => a.id === S.chatId) || null : null);
+const chtMeta = (id) => arr(S.data.chatMeta).find(m => m.id === id) || null;
+
+/* ---------------- loading ---------------- */
+HOOKS.watch.push(({ w, me }) => {
+  CHT.metaW = {}; CHT.act = ''; CHT.unsub = [];
+  if (me.type === 'clubmember') return;
+  if (me.type !== 'crew') { w('chatMeta', 'chatMeta', null, { quiet: true }); return; }
+  S.data.chatMeta = [];   // crew: one watcher per event of theirs (chtCrewMeta, after each render)
+});
+function chtCrewMeta() {
+  if (!isCrew()) return;
+  chtActs().forEach(a => {
+    if (CHT.metaW[a.id]) return;
+    const off = Backend.watchDoc('chatMeta', a.id, (d) => {
+      const rest = arr(S.data.chatMeta).filter(m => m.id !== a.id);
+      S.data.chatMeta = d ? rest.concat([d]) : rest; scheduleRender();
+    }, () => {});
+    CHT.metaW[a.id] = off; watchers.push(off);
+  });
+}
+function chtStop() { CHT.unsub.forEach(f => { try { f(); } catch (_) {} }); CHT.unsub = []; CHT.act = ''; }
+function chtStart(id) {
+  chtStop();
+  CHT.act = id; CHT.me = S.me; CHT.count = -1;
+  S.data.chatMsgs = null; S.data.chatSum = null; CHT.err = '';
+  const off1 = Backend.watchCol(`chats/${id}/msgs`, (list) => { if (CHT.act !== id) return; S.data.chatMsgs = list.slice().reverse(); CHT.err = ''; scheduleRender(); }, null,
+    (e) => { if (CHT.act !== id) return; S.data.chatMsgs = []; CHT.err = friendlyError(e); scheduleRender(); }, { order: ['at', 'desc'], limit: CHT.limit });
+  const off2 = Backend.watchDoc('chatSums', id, (d) => { if (CHT.act !== id) return; S.data.chatSum = d; scheduleRender(); }, () => {});
+  CHT.unsub = [off1, off2]; watchers.push(off1, off2);
+}
+function chtOpen(id) {
+  S.chatId = id; CHT.limit = CHT_PAGE; CHT.reply = null; CHT.menu = ''; CHT.stick = true; CHT.sumFull = false; CHT.older = false;
+  if (CHT.act === id) CHT.count = -1;
+  S.view = 'chat'; closeModal(); render();
+}
+
+/* ---------------- unread ---------------- */
+const chtSeenKey = () => `mpac-chat-seen:${(S.me || {}).uid}`;
+function chtSeen() { try { return JSON.parse(localStorage.getItem(chtSeenKey()) || '{}') || {}; } catch (_) { return {}; } }
+function chtSetSeen(id, at) { const s = chtSeen(); if (num(s[id]) >= at) return false; s[id] = at; try { localStorage.setItem(chtSeenKey(), JSON.stringify(s)); } catch (_) {} return true; }
+const chtIsNew = (id, seen) => { const m = chtMeta(id); return !!m && m.lastBy !== (S.me || {}).uid && num(m.lastAt) > num((seen || chtSeen())[id]); };
+function chtUnreadN() { if (!S.me || S.me.type === 'clubmember') return 0; const seen = chtSeen(); return chtActs().filter(a => !(S.view === 'chat' && S.chatId === a.id) && chtIsNew(a.id, seen)).length; }
+
+HOOKS.afterRender.push(() => {
+  if (!S.me) return;
+  chtCrewMeta();
+  if (S.view !== 'chat') { if (CHT.act) chtStop(); return; }
+  if (S.chatId && (CHT.act !== S.chatId || CHT.me !== S.me)) { chtStart(S.chatId); return; }
+  const msgs = S.data.chatMsgs; if (!msgs) return;
+  const m = chtMeta(S.chatId), last = Math.max(num(m && m.lastAt), ...msgs.map(x => num(x.at)), 0);
+  if (last && chtSetSeen(S.chatId, last)) scheduleRender();   // clears the menu's count
+  const H = () => document.documentElement.scrollHeight;
+  if (CHT.restore != null) { window.scrollTo(0, H() - CHT.restore); CHT.restore = null; }
+  else if (CHT.count !== msgs.length && (CHT.stick || CHT.count < 0)) window.scrollTo(0, H());
+  CHT.count = msgs.length;
+});
+document.addEventListener('scroll', () => {
+  if (S.view === 'chat') CHT.stick = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 140;
+}, { passive: true });
+
+/* ---------------- the Chats list ---------------- */
+HOOKS.nav.push({ v: 'chats', icon: 'chat', who: 'both', after: 'wall', crew: true, former: true, badge: () => chtUnreadN() });
+HOOKS.views.chats = { title: 'Chats', render: chtListRender };
+HOOKS.views.chat = { title: 'Chat', render: chtRender, parent: 'chats' };
+
+function chtListRender() {
+  const seen = chtSeen(), all = chtActs();
+  const open = all.filter(a => CHT_OPEN.includes(a.stage)), done = all.filter(a => !CHT_OPEN.includes(a.stage) && chtMeta(a.id));
+  const list = (CHT.tab === 'closed' ? done : open).slice().sort((a, b) => {
+    const ma = chtMeta(a.id), mb = chtMeta(b.id);
+    return (num(mb && mb.lastAt) - num(ma && ma.lastAt)) || str(actDate(b)).localeCompare(str(actDate(a)));
+  });
+  const row = (a) => {
+    const m = chtMeta(a.id), fresh = chtIsNew(a.id, seen);
+    return `<button class="li li-click cht-row ${fresh ? 'new' : ''}" data-act="cht-open" data-id="${esc(a.id)}" data-cht-row="${esc(a.id)}">
+      <span class="cht-avatar">${ic('chat', 17)}</span>
+      <div class="li-main"><div class="li-title">${esc(a.title)}</div>
+        <div class="li-sub">${m ? `<b>${esc(m.lastByName || '')}:</b> ${esc(m.lastText || '')}` : 'No messages yet'}</div></div>
+      <div class="li-side">${m ? `<span class="small muted">${esc(chtWhen(m.lastAt))}</span>` : ''}${fresh ? '<span class="cht-dot" aria-label="New messages"></span>' : ''}${actChip(a)}</div></button>`;
+  };
+  const sub = isCrew() ? 'One chat for each event you help with: the committee, the Advisors and the event’s crew.'
+    : 'One chat for each activity: the committee, the Advisors and that event’s crew. An AI summary is made when someone asks for one.';
+  return pageHead('Chats', sub) +
+    (isCrew() ? '' : `<div class="row row-wrap" style="margin-bottom:14px"><div class="seg" role="tablist">
+      <button class="${CHT.tab !== 'closed' ? 'on' : ''}" data-act="cht-tab" data-k="open">Active <span class="muted">${open.length}</span></button>
+      <button class="${CHT.tab === 'closed' ? 'on' : ''}" data-act="cht-tab" data-k="closed">Closed <span class="muted">${done.length}</span></button></div></div>`) +
+    `<div class="card">${list.length ? `<div class="list">${list.map(row).join('')}</div>`
+      : emptyState('chat', CHT.tab === 'closed' ? 'No closed chats' : 'No activities to chat about yet', CHT.tab === 'closed' ? 'Chats of closed activities stay here to read.' : 'Each activity gets its own chat once it’s proposed.')}</div>`;
+}
+function chtWhen(ms) {
+  if (!ms) return '';
+  const d = new Date(ms), day = toDateStr(d), t = fmtTime(pad2(d.getHours()) + ':' + pad2(d.getMinutes()));
+  if (day === todayStr()) return t;
+  if (day === addDays(todayStr(), -1)) return 'Yesterday';
+  return `${d.getDate()} ${MON3[d.getMonth()]}`;
+}
+
+/* ---------------- one chat ---------------- */
+function chtLinkify(h) {
+  // h is already escaped: only plain https links become links (opened in a new tab)
+  return h.replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+}
+function chtMsgHtml(m, prev, a) {
+  const mine = m.by === S.me.uid, d = new Date(num(m.at)), day = toDateStr(d);
+  const pday = prev ? toDateStr(new Date(num(prev.at))) : '';
+  const sep = day !== pday ? `<div class="cht-day"><span>${day === todayStr() ? 'Today' : day === addDays(todayStr(), -1) ? 'Yesterday' : esc(fmtDate(day))}</span></div>` : '';
+  const grouped = !sep && prev && prev.by === m.by && num(m.at) - num(prev.at) < 5 * 60e3;
+  const t = fmtTime(pad2(d.getHours()) + ':' + pad2(d.getMinutes()));
+  const canEdit = mine && chtCanPost(a), canDel = !S.viewAs && ((mine && (chtStaff() || isCrew())) || chtIsMod(a));
+  const menu = CHT.menu === m.id ? `<div class="cht-menu" role="menu">
+      ${chtCanPost(a) ? `<button class="btn btn-ghost btn-sm" data-act="cht-reply" data-id="${esc(m.id)}">${ic('undo', 13)} Reply</button>` : ''}
+      ${canEdit ? `<button class="btn btn-ghost btn-sm" data-act="cht-edit" data-id="${esc(m.id)}">${ic('edit', 13)} Edit</button>` : ''}
+      ${canDel ? `<button class="btn btn-ghost btn-sm" data-act="cht-del" data-id="${esc(m.id)}">${ic('trash', 13)} Delete</button>` : ''}
+      <button class="btn btn-ghost btn-sm" data-act="cht-copy" data-id="${esc(m.id)}">${ic('copy', 13)} Copy</button></div>` : '';
+  return `${sep}<div class="cht-msg ${mine ? 'me' : ''} ${grouped ? 'grp' : ''}" data-cht-msg="${esc(m.id)}">
+    ${!grouped && !mine ? `<div class="cht-who"><b>${esc(m.byName || '')}</b> <span>${esc(m.byRole || '')}</span></div>` : ''}
+    <div class="cht-line"><div class="cht-bubble">
+      ${m.reply ? `<div class="cht-quote"><b>${esc(m.reply.byName || '')}</b>${esc(m.reply.text || '')}</div>` : ''}
+      <div class="cht-text">${chtLinkify(esc(m.text))}</div>
+      <div class="cht-time">${esc(t)}${m.edited ? ' · edited' : ''}</div></div>
+      <button class="cht-more" data-act="cht-menu" data-id="${esc(m.id)}" aria-label="Message options" aria-expanded="${CHT.menu === m.id}"><span aria-hidden="true">⋯</span></button></div>
+    ${menu}</div>`;
+}
+function chtSumCard(a, msgs) {
+  const s = S.data.chatSum, n = msgs.length;
+  const fresh = s ? msgs.filter(m => num(m.at) > num(s.upTo)).length : n;
+  const can = chtCanSum(a);
+  const btn = !can ? '' : s
+    ? (fresh ? `<button class="btn btn-primary btn-sm" data-act="cht-sum">${ic('sparkle', 14)} Update summary (${fresh} new)</button>` : `<span class="chip">${ic('check', 12)} Up to date</span>`)
+    : `<button class="btn btn-primary btn-sm" data-act="cht-sum" ${n < 2 ? 'disabled' : ''}>${ic('sparkle', 14)} Summarize this chat</button>`;
+  if (!s) return `<div class="card cht-sum" data-cht-sum><div class="card-head"><div><h3>${ic('sparkle', 16)} AI summary</h3>
+    <div class="sub">The decisions, to-dos and open questions so far, for anyone catching up. Messages go to an open AI model (on Groq) only when someone presses Summarize.</div></div>${btn}</div></div>`;
+  const li = (xs) => `<ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const todos = arr(s.todos).map(t => `${t.who ? t.who + ': ' : ''}${t.what}${t.due ? ' (' + t.due + ')' : ''}`);
+  const parts = [
+    arr(s.decisions).length ? `<div class="cht-sum-h">Decisions</div>${li(arr(s.decisions))}` : '',
+    todos.length ? `<div class="cht-sum-h">To-dos</div>${li(todos)}` : '',
+    arr(s.questions).length ? `<div class="cht-sum-h">Open questions</div>${li(arr(s.questions))}` : '',
+  ].join('');
+  const older = arr(s.older);
+  const demo = str(s.model).startsWith('demo');
+  return `<div class="card cht-sum" data-cht-sum><div class="card-head"><div><h3>${ic('sparkle', 16)} AI summary</h3>
+      <div class="sub">${num(s.n)} message${num(s.n) === 1 ? '' : 's'} up to ${esc(fmtStamp(s.upTo))} · asked by ${esc(s.byName || '')}</div></div>${btn}</div>
+    <div class="card-body"><p class="cht-sum-ov">${esc(s.overview || '')}</p>
+      ${parts ? (CHT.sumFull ? parts : '') + `<button class="link-btn small" data-act="cht-sum-full">${CHT.sumFull ? 'Show less' : 'Show decisions, to-dos and questions'}</button>` : ''}
+      ${num(s.omitted) ? `<p class="small muted">${num(s.omitted)} older message${num(s.omitted) === 1 ? ' was' : 's were'} too many to include.</p>` : ''}
+      <p class="small muted cht-sum-note">${demo ? 'Demo: made in your browser by simple rules, not by the AI.' : `Made by an AI model (${esc(s.model || 'open model')}); it can be wrong, so check before acting.`}</p>
+      ${older.length ? `<button class="link-btn small" data-act="cht-older">${CHT.older ? 'Hide' : 'Show'} earlier summaries (${older.length})</button>${CHT.older ? older.map(o => `<div class="cht-sum-old"><div class="small muted">Up to ${esc(fmtStamp(o.upTo))} · ${esc(o.byName || '')}</div><p>${esc(o.overview || '')}</p></div>`).join('') : ''}` : ''}
+      ${isAdmin() && !S.viewAs ? `<div><button class="link-btn small" data-act="cht-sum-del">Remove the summary</button></div>` : ''}</div></div>`;
+}
+function chtRender() {
+  const a = chtAct();
+  if (!a) return pageHead('Chat not found', 'The activity may have been withdrawn or deleted.', `<button class="btn btn-ghost" data-act="nav" data-view="chats">${ic('chevL', 16)} Chats</button>`);
+  const msgs = S.data.chatMsgs;
+  const crewN = arr(a.crew).length;
+  const head = `<div class="doc-top cht-top"><button class="link-btn small" data-act="nav" data-view="chats">${ic('chevL', 14)} Chats</button>
+      ${isCrew() ? '' : `<button class="link-btn small" data-act="open-activity" data-id="${esc(a.id)}">Open the activity ${ic('chevR', 14)}</button>`}</div>
+    <div class="page-head" style="margin-bottom:12px"><div><div class="row row-wrap" style="gap:8px;margin-bottom:6px"><span class="kind-tag">Chat</span>${actChip(a)}</div>
+      <h1>${esc(a.title)}</h1><p>The committee, the Advisors${crewN ? ` and ${crewN} event crew` : ''} · ${esc(actWhen(a))}</p></div></div>`;
+  if (!msgs) return `<div class="cht-page">${head}<div class="card">${emptyState('chat', 'Loading the chat…')}</div></div>`;
+  const more = msgs.length >= CHT.limit ? `<div class="cht-older"><button class="btn btn-ghost btn-sm" data-act="cht-more">Show earlier messages</button></div>` : '';
+  const list = msgs.length ? msgs.map((m, i) => chtMsgHtml(m, msgs[i - 1], a)).join('')
+    : `<div class="cht-empty">${ic('chat', 28)}<b>No messages yet</b><span>Say hello, or ask what needs doing.</span></div>`;
+  const draft = str((S.chtDraft || {})[a.id]);
+  const compose = chtCanPost(a) ? `<div class="cht-compose" data-cht-compose>
+      ${CHT.reply ? `<div class="cht-replybar"><div><b>Replying to ${esc(CHT.reply.byName)}</b><span>${esc(CHT.reply.text)}</span></div><button class="icon-btn" data-act="cht-reply-x" aria-label="Cancel the reply">${ic('x', 14)}</button></div>` : ''}
+      <div class="cht-compose-row"><textarea class="input" id="cht-text" data-cht-draft rows="${Math.min(6, Math.max(1, draft.split('\n').length))}" maxlength="${CHT_TEXT}" placeholder="Message" aria-label="Message">${esc(draft)}</textarea>
+      <button class="btn btn-primary cht-send" data-act="cht-send" aria-label="Send">${ic('send', 16)}</button></div>
+      <div class="small muted cht-count" data-cht-count ${draft.length > CHT_TEXT - 200 ? '' : 'hidden'}>${draft.length}/${CHT_TEXT}</div></div>`
+    : `<div class="cht-compose cht-ro small muted">${isFormer() || S.viewAs ? 'View only.' : 'This activity is ' + esc((ACT_STAGES[a.stage] || { label: a.stage }).label.toLowerCase()) + ': the chat stays here to read.'}</div>`;
+  return `<div class="cht-page">${head}${CHT.err ? `<div class="banner" role="alert">${ic('alert', 17)}<div>${esc(CHT.err)}</div></div>` : ''}` +
+    chtSumCard(a, msgs) + `<div class="cht-list" data-cht-list>${more}${list}</div>${compose}</div>`;
+}
+
+/* ---------------- typing ---------------- */
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (!(t.matches && t.matches('[data-cht-draft]')) || !S.chatId) return;
+  S.chtDraft = S.chtDraft || {}; S.chtDraft[S.chatId] = t.value;
+  t.rows = Math.min(6, Math.max(1, t.value.split('\n').length));
+  const c = document.querySelector('[data-cht-count]'); if (c) { c.textContent = `${t.value.length}/${CHT_TEXT}`; c.hidden = t.value.length <= CHT_TEXT - 200; }
+});
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (!(t.matches && t.matches('[data-cht-draft]')) || e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  // a keyboard sends with Enter (Shift+Enter for a new line); on a phone Enter is a new line and the button sends
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
+  e.preventDefault(); chtSend();
+});
+const chtClean = (s) => str(s).replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, CHT_TEXT);
+async function chtSend() {
+  const a = chtAct(); if (!chtCanPost(a)) return;
+  const text = chtClean((S.chtDraft || {})[a.id]); if (!text) return;
+  const id = Backend.newId(`chats/${a.id}/msgs`);
+  const msg = { text, by: S.me.uid, byName: str(S.me.name).slice(0, 120) || myEmail(), byRole: chtRole(), at: now() };
+  if (CHT.reply) msg.reply = { id: CHT.reply.id, byName: str(CHT.reply.byName).slice(0, 120), text: str(CHT.reply.text).slice(0, 140) };
+  const meta = { lastAt: msg.at, lastBy: msg.by, lastByName: msg.byName, lastText: text.replace(/\s+/g, ' ').slice(0, 140), lastId: id };
+  const keepReply = CHT.reply;
+  S.chtDraft[a.id] = ''; CHT.reply = null; CHT.stick = true; render();
+  try { await Backend.batch([{ op: 'set', col: `chats/${a.id}/msgs`, id, data: msg }, { op: 'set', col: 'chatMeta', id: a.id, data: meta }]); }
+  catch (e) { S.chtDraft[a.id] = text; CHT.reply = keepReply; render(); toast(friendlyError(e), true); }
+}
+const chtMsg = (id) => arr(S.data.chatMsgs).find(m => m.id === id) || null;
+
+/* ---------------- the AI summary ---------------- */
+const CHT_SUM_ERR = {
+  'no-ai-key': 'AI summaries aren’t set up yet: an Advisor adds the Groq key (GROQ_API_KEY) in Vercel. See the README.',
+  'not-configured': 'The Hub’s server has no Firebase key yet (FIREBASE_SERVICE_ACCOUNT in Vercel).',
+  'daily-limit': 'This chat has had its summaries for today. Try again tomorrow.',
+  'ai-busy': 'The free AI service is busy or at its limit. Try again in a few minutes.',
+  'ai-failed': 'The AI couldn’t make a summary this time. Try again.',
+  'ai-key-bad': 'Groq refused the key: check GROQ_API_KEY in Vercel, then redeploy.',
+  'not-allowed': 'Only people in this chat can summarize it.',
+  'too-few': 'Write a few messages first.',
+  'no-answer': 'The Hub’s server didn’t answer: deploy from GitHub so api/chat-summary.js is on the site.',
+  'sign-in-required': 'Sign in again, then try once more.',
+};
+async function chtSummarize(el) {
+  const a = chtAct(); if (!chtCanSum(a)) return;
+  if (Backend.mode !== 'firebase') return withBusy(el, async () => { await new Promise(r => setTimeout(r, 400)); await chtDemoSummary(a); toast('Summary updated (demo)'); });
+  await withBusy(el, async () => {
+    let r;
+    try {
+      const tok = await Backend.idToken();
+      const res = await fetch('/api/chat-summary', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ actId: a.id }) });
+      r = await res.json().catch(() => ({ error: 'no-answer' }));
+    } catch (_) { r = { error: 'no-answer' }; }
+    if (r && r.ok) { CHT.sumFull = true; toast(r.note === 'nothing-new' ? 'Nothing new to summarize' : r.note === 'recent' ? 'It was summarized a moment ago' : 'Summary updated'); return; }
+    toast(CHT_SUM_ERR[r && r.error] || 'The summary didn’t work: ' + str(r && r.error), true);
+  });
+}
+// Demo mode has no server: a rough summary by simple rules, clearly labelled, so the page can be tried.
+async function chtDemoSummary(a) {
+  const prev = S.data.chatSum, msgs = arr(S.data.chatMsgs).filter(m => num(m.at) > num(prev && prev.upTo));
+  if (!msgs.length) return;
+  const cut = (s, n = 160) => { s = str(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  const people = [...new Set(msgs.map(m => m.byName))];
+  const decisions = msgs.filter(m => /\b(decided|agreed|confirmed?|final|booked|let'?s go with|we'?ll (use|go with))\b/i.test(m.text)).map(m => `${cut(m.text)} (${m.byName})`);
+  const firstNames = Object.fromEntries(chtPeople(a).map(p => [str(p.name).split(' ')[0].toLowerCase(), p.name]));
+  const todos = msgs.filter(m => /\b(i'?ll|i will|i can|can you|could you|please|need to|will do)\b/i.test(m.text)).map(m => {
+    const tag = /^(\w+)[,:]/.exec(m.text) || /\b(\w+), can you\b/i.exec(m.text);
+    const who = /\b(i'?ll|i will|i can|will do)\b/i.test(m.text) ? m.byName : (tag && firstNames[tag[1].toLowerCase()]) || (/please/i.test(m.text) ? 'Everyone' : '');
+    const due = (/\bby ((?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|tonight|\d{1,2}(?:[.:]\d{2})? ?(?:am|pm))\b/i.exec(m.text) || [])[1] || '';
+    return { who, what: cut(m.text, 140), due };
+  });
+  const answered = new Set(msgs.filter(m => m.reply).map(m => m.reply.id));
+  const questions = msgs.filter(m => /\?\s*$/.test(m.text) && !answered.has(m.id)).map(m => `${cut(m.text)} (${m.byName})`);
+  const sum = {
+    overview: `${prev ? 'Since the last summary: ' : ''}${msgs.length} message${msgs.length === 1 ? '' : 's'} from ${people.slice(0, 4).join(', ')}${people.length > 4 ? ' and others' : ''} about ${a.title}.`,
+    decisions: arr(prev && prev.decisions).concat(decisions).slice(-8),
+    todos: arr(prev && prev.todos).concat(todos).slice(-10),
+    questions: questions.slice(-6),
+    at: now(), by: S.me.uid, byName: S.me.name, model: 'demo (in the browser)',
+    upTo: num(msgs[msgs.length - 1].at), n: num(prev && prev.n) + msgs.length, newN: msgs.length, omitted: 0,
+    older: prev ? [{ overview: prev.overview, upTo: prev.upTo, byName: prev.byName, at: prev.at }].concat(arr(prev.older)).slice(0, 5) : [],
+  };
+  await Backend.setDoc('chatSums', a.id, sum);
+}
+// everyone in an activity's chat (for names): the committee, the Advisors and the crew
+function chtPeople(a) {
+  const out = arr(S.data.members).map(m => ({ name: m.name })).concat(arr(S.data.admins).map(x => ({ name: x.name })), arr(a && a.crew).map(c => ({ name: c.name })));
+  return out.filter(p => p.name);
+}
+
+/* ---------------- actions ---------------- */
+Object.assign(ACTS, {
+  'cht-open'(d) { chtOpen(d.id); },
+  'cht-tab'(d) { CHT.tab = d.k === 'closed' ? 'closed' : 'open'; render(); },
+  'cht-send'() { chtSend(); },
+  'cht-menu'(d) { CHT.menu = CHT.menu === d.id ? '' : d.id; render(); },
+  'cht-reply'(d) {
+    const m = chtMsg(d.id); if (!m) return;
+    CHT.reply = { id: m.id, byName: m.byName, text: str(m.text).replace(/\s+/g, ' ').slice(0, 140) }; CHT.menu = '';
+    render(); const t = document.getElementById('cht-text'); if (t) t.focus();
+  },
+  'cht-reply-x'() { CHT.reply = null; render(); },
+  async 'cht-copy'(d) { const m = chtMsg(d.id); CHT.menu = ''; render(); try { await navigator.clipboard.writeText(str(m && m.text)); toast('Copied'); } catch (_) { toast('Couldn’t copy', true); } },
+  'cht-edit'(d) {
+    const m = chtMsg(d.id); CHT.menu = ''; if (!m) return render();
+    openModal(`${modalHead('Edit your message')}<form data-form="cht-edit" data-id="${esc(m.id)}"><div class="modal-body">
+      <textarea class="input" name="text" id="cht-edit-text" rows="5" maxlength="${CHT_TEXT}" required>${esc(m.text)}</textarea></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></form>`);
+  },
+  async 'cht-del'(d) {
+    const a = chtAct(), m = chtMsg(d.id); CHT.menu = ''; if (!a || !m) return render();
+    const ok = await confirmDialog({ title: 'Delete this message?', body: m.by === S.me.uid ? 'It’s removed for everyone in the chat.' : `${esc(m.byName)}’s message is removed for everyone in the chat.`, confirm: 'Delete', danger: true });
+    if (!ok) return render();
+    try { await Backend.deleteDoc(`chats/${a.id}/msgs`, m.id); toast('Deleted'); } catch (e) { toast(friendlyError(e), true); }
+  },
+  'cht-more'() {
+    CHT.limit += CHT_PAGE; CHT.restore = document.documentElement.scrollHeight - window.scrollY;
+    if (CHT.act) { const id = CHT.act; CHT.act = ''; chtStart(id); }
+  },
+  async 'cht-sum'(d, el) { await chtSummarize(el); },
+  'cht-sum-full'() { CHT.sumFull = !CHT.sumFull; render(); },
+  'cht-older'() { CHT.older = !CHT.older; render(); },
+  async 'cht-sum-del'() {
+    const a = chtAct(); if (!a || !isAdmin()) return;
+    if (!(await confirmDialog({ title: 'Remove the summary?', body: 'The AI summary and the earlier ones are removed for everyone. The messages stay.', confirm: 'Remove', danger: true }))) return;
+    try { await Backend.deleteDoc('chatSums', a.id); toast('Removed'); } catch (e) { toast(friendlyError(e), true); }
+  },
+});
+FORMS['cht-edit'] = async (form, fd, btn) => {
+  const a = chtAct(), m = chtMsg(form.dataset.id); if (!a || !m) return closeModal();
+  const text = chtClean(fd.get('text')); if (!text) return formErr(form, 'Write something, or delete the message instead.');
+  if (text === m.text) return closeModal();
+  await withBusy(btn, async () => {
+    try { await Backend.updateDoc(`chats/${a.id}/msgs`, m.id, { text, edited: now() }); closeModal(); toast('Saved'); }
+    catch (e) { formErr(form, friendlyError(e)); }
+  });
+};
+
+/* ---------------- on the activity page, and for the crew ---------------- */
+HOOKS.actCards.push((a, tab) => {
+  if (tab !== 'overview' || isCrew() || !a || a.legacy || a.stage === 'withdrawn' || !(chtStaff() || isFormer())) return '';
+  const m = chtMeta(a.id), fresh = chtIsNew(a.id);
+  return `<div class="card cht-card"><div class="card-head"><div><h3>${ic('chat', 16)} Chat</h3>
+    <div class="sub">${m ? `<b>${esc(m.lastByName || '')}:</b> ${esc(m.lastText || '')} · ${esc(chtWhen(m.lastAt))}` : 'The committee, the Advisors and the event crew talk it through here. Nothing yet.'}</div></div>
+    <button class="btn ${fresh ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="cht-open" data-id="${esc(a.id)}">${fresh ? 'New messages' : 'Open the chat'}</button></div></div>`;
+});
+function chtBtn(a) {
+  if (!a || a.stage === 'withdrawn') return '';
+  const fresh = chtIsNew(a.id);
+  return `<button class="btn ${fresh ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="cht-open" data-id="${esc(a.id)}">${ic('chat', 14)} Chat${fresh ? ' · new' : ''}</button>`;
+}
+
+/* ---------------- Club settings: is the AI set up? ---------------- */
+HOOKS.settingsCards.push(() => `<div class="card"><div class="card-head"><div><h3>${ic('sparkle', 16)} AI: chat summaries and reading documents</h3>
+  <div class="sub">An open AI model on Groq (free tier) summarizes each activity’s chat, and sorts a document read with <b>Read a document</b> into the form. Set up once in Vercel: <b>GROQ_API_KEY</b> (from console.groq.com → API Keys), then redeploy. Messages are sent only when someone presses Summarize; a document’s text (never the picture) only when someone reads one. Without it, documents are still read and matched by their labels.</div></div>
+  <button class="btn btn-ghost btn-sm" data-act="cht-check">${ic('check', 14)} Check the setup</button></div></div>`);
+ACTS['cht-check'] = async (d, el) => {
+  if (Backend.mode !== 'firebase') return toast('Demo: summaries are made in the browser by simple rules.');
+  await withBusy(el, async () => {
+    let r;
+    try { const tok = await Backend.idToken(); const res = await fetch('/api/chat-summary', { headers: { Authorization: 'Bearer ' + tok } }); r = await res.json().catch(() => ({ error: 'no-answer' })); }
+    catch (_) { r = { error: 'no-answer' }; }
+    if (!r || !r.ok) return toast(CHT_SUM_ERR[r && r.error] || 'The check didn’t work: ' + str(r && r.error), true);
+    const yes = (b, t) => b ? `<span class="good">${ic('check', 12)} ${t}</span>` : `<span class="bad">Not set: see the README</span>`;
+    openModal(`${modalHead('AI chat summaries')}<div class="modal-body"><dl class="kv" style="margin:0">
+      <dt>Firebase key (FIREBASE_SERVICE_ACCOUNT)</dt><dd>${yes(r.configured.serviceAccount, 'Set')}</dd>
+      <dt>Groq key (GROQ_API_KEY)</dt><dd>${yes(r.configured.groqKey, 'Set')}</dd>
+      <dt>Models, in order</dt><dd>${esc(arr(r.models).join(', '))}</dd></dl></div>
+      <div class="modal-foot"><button class="btn btn-primary" data-act="close-modal">OK</button></div>`);
+  });
+};
+
+/* ---------------- demo: chats on two events ---------------- */
+HOOKS.seed.push((ctx) => {
+  const { t, put } = ctx, H = 3600e3, M = 60e3;
+  const P = (uid) => ctx.people.find(p => p.uid === uid) || { uid, name: uid, role: '' };
+  const who = (uid) => uid === 'demo-crew' ? { by: uid, byName: DEMO_CREW[0].name, byRole: 'Event crew' }
+    : uid.startsWith('demo-adv') ? { by: uid, byName: (ctx.admins.find(a => a.uid === uid) || {}).name || 'Advisor', byRole: 'Advisor' }
+    : { by: uid, byName: P(uid).name, byRole: P(uid).role };
+  const chat = (act, rows) => {
+    let last = null;
+    rows.forEach(([id, uid, at, text, re]) => {
+      const m = { text, ...who(uid), at };
+      if (re) { const r = rows.find(x => x[0] === re); m.reply = { id: re, byName: who(r[1]).byName, text: r[3].slice(0, 140) }; }
+      put(`chats/${act}/msgs`, id, m); last = { id, ...m };
+    });
+    put('chatMeta', act, { lastAt: last.at, lastBy: last.by, lastByName: last.byName, lastText: last.text.slice(0, 140), lastId: last.id });
+  };
+  const d2 = t - 2 * 24 * H, d1 = t - 24 * H;
+  chat('act-openmic', [
+    ['om1', 'demo-mm', d2, 'Hi all, this is the chat for Open Mic Night. Sign-ups so far: 9 performers. Target is 12.'],
+    ['om2', 'demo-pub', d2 + 12 * M, 'Poster goes up tomorrow morning. Can someone confirm the start time is 7.30 pm?'],
+    ['om3', 'demo-mm', d2 + 20 * M, 'Yes, 7.30 pm start, doors open at 7.', 'om2'],
+    ['om4', 'demo-crew', d2 + 41 * M, 'I can handle the sign-up table at the door.'],
+    ['om5', 'demo-pres', d2 + 3 * H, 'Decided: we’ll use the Student Lounge, not the cafeteria. Booking confirmed with Student Affairs.'],
+    ['om6', 'demo-tre', d2 + 4 * H, 'Snack budget is RM 150. Please keep the receipts and claim in the Hub.'],
+    ['om7', 'demo-mm', d1, 'Arjun, can you borrow two mic stands from the music room by Thursday?'],
+    ['om8', 'demo-pr', d1 + 25 * M, 'Will do, I’ll collect them on Thursday after class.', 'om7'],
+    ['om9', 'demo-crew', d1 + 2 * H, 'Do we need a sound check before 7? What time should the crew arrive?'],
+    ['om10', 'demo-mm', d1 + 2 * H + 15 * M, 'Crew please arrive by 6 pm for the sound check.', 'om9'],
+    ['om11', 'demo-pub', d1 + 5 * H, 'Instagram post is scheduled for Friday 9 am.'],
+    ['om12', 'demo-sec', t - 5 * H, 'Should we collect the performers’ song lists in advance for the MC script?'],
+    ['om13', 'demo-adv1', t - 3 * H, 'Please end by 10 pm, as the venue rules say.'],
+    ['om14', 'demo-mm', t - 2 * H, 'Noted, the last performer goes on at 9.40 pm.', 'om13'],
+  ]);
+  const c0 = t - 9 * 24 * H;
+  const crows = [
+    ['cc1', 'demo-vp', c0, 'Run-through on Saturday at 2 pm in the hall. All performers please come.'],
+    ['cc2', 'demo-mm', c0 + H, 'I’ll record the full show for the club’s YouTube.'],
+    ['cc3', 'demo-sec', c0 + 3 * H, 'The programme booklet draft is in the shared folder. Please check your names are spelled right.'],
+    ['cc4', 'demo-vp', c0 + 5 * H, 'Agreed: 8 performances, 10 minutes each.'],
+    ['cc5', 'demo-tre', c0 + 24 * H, 'Ticket money so far: RM 640.'],
+    ['cc6', 'demo-mm', t - 5 * 24 * H, 'Photos and videos are uploaded to Drive.'],
+    ['cc7', 'demo-vp', t - 5 * 24 * H + 2 * H, 'Thanks everyone! Please send your feedback in the Hub by Friday.'],
+  ];
+  chat('act-concert', crows);
+  put('chatSums', 'act-concert', {
+    overview: 'Final preparations for the Mid-term Acoustic Concert: the run-through, recording the show, checking the programme booklet and ticket sales.',
+    decisions: ['8 performances of 10 minutes each (Muhammad Irfan)', 'Run-through on Saturday at 2 pm in the hall'],
+    todos: [{ who: P('demo-mm').name, what: 'Record the full show for the club’s YouTube', due: 'Concert day' }, { who: 'Everyone', what: 'Check names in the programme booklet draft', due: '' }],
+    questions: [], at: crows[4][2] + H, by: 'demo-sec', byName: P('demo-sec').name, model: 'openai/gpt-oss-120b',
+    upTo: crows[4][2], n: 5, newN: 5, omitted: 0, day: '', dayCount: 1, older: [],
+  });
+});
+
+/* =====================================================================
+   READ A DOCUMENT (since 9.1): fill the Hub's forms from paper or a file, so nothing is typed twice
+   =====================================================================
+   A photo or a scan is read on the phone or computer (Tesseract.js, the same reader as the claims' receipts); a PDF, a
+   Word file (.docx), a spreadsheet (.xlsx, .xls, .csv) or a text file gives its own text. Only that text goes to the Hub's
+   server (api/doc-read.js), which asks an open AI model on Groq to sort it into the boxes of the form; the picture never
+   leaves the device. When the AI isn't set up, is busy or at today's limit (and in the demo), the Hub matches the labels
+   it knows ("Venue:", "Date:", an "Agenda" list, table headings …) instead. Either way the person sees what was found
+   and ticks what to use before anything is filled in, and a box that already holds something is only replaced when
+   they tick it. Nothing is saved until they press the form's own Save.
+
+   Where it is: a bar at the top of every form it can fill (propose an idea, call a meeting, past activity, past meeting),
+   "Read a document" on a notice, minutes, proposal or report, "Read a list" on an event committee, the itinerary and the
+   Gantt chart, option 4 of the club member import, and "Read a document" in the menu (any page), which asks where it goes.
+   Who: the committee and the Advisors (the forms are theirs).                                                       */
+
+const DR_JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+const DR_ACCEPT = 'image/*,application/pdf,.pdf,.docx,.xlsx,.xls,.csv,.tsv,.txt,.md';
+const DR_MAX_TEXT = 16000, DR_PDF_PAGES = 12, DR_OCR_PAGES = 6, DR_MAX_FILES = 8, DR_KEEP_MS = 20 * 60 * 1000;
+const drCan = () => !!S.me && !S.viewAs && (isAdmin() || S.me.type === 'member');
+
+/* ---------------- 1. getting the text out ---------------- */
+const drExt = (f) => ((/\.([a-z0-9]{1,5})$/i.exec(str(f && f.name)) || [])[1] || '').toLowerCase();
+function drKindOf(f) {
+  const x = drExt(f), t = str(f && f.type).toLowerCase();
+  if (/^image\//.test(t) || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif'].includes(x)) return 'photo';
+  if (t === 'application/pdf' || x === 'pdf') return 'pdf';
+  if (x === 'docx' || /wordprocessingml/.test(t)) return 'word';
+  if (['xlsx', 'xls', 'xlsm', 'ods'].includes(x) || /spreadsheetml|ms-excel/.test(t)) return 'sheet';
+  if (['csv', 'tsv'].includes(x) || t === 'text/csv') return 'csv';
+  if (['txt', 'md', 'text'].includes(x) || /^text\//.test(t)) return 'text';
+  if (['doc', 'ppt', 'pptx', 'pages', 'key', 'numbers', 'rtf', 'odt'].includes(x)) return 'other';
+  return '';
+}
+async function drPhotoText(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error(/heic|heif/i.test(file.name + file.type) ? 'This phone photo format (HEIC) can’t be opened here. Take a screenshot of it, or set the camera to “Most Compatible” (iPhone: Settings → Camera → Formats).' : 'That picture couldn’t be opened.')); im.src = url; });
+    return await cxOcr(cxReadCanvas(img, img.naturalWidth, img.naturalHeight));
+  } finally { URL.revokeObjectURL(url); }
+}
+// A PDF's own text, page by page in reading order; pages with no text (a scan) are read like a photo.
+async function drPdfText(file, step) {
+  if (file.size > 30 * 1024 * 1024) throw new Error('That PDF is over 30 MB.');
+  if (typeof pdfjsLib === 'undefined') { try { await loadScript(CAL_PDF_URL); } catch (_) { throw new Error('Couldn’t load the PDF reader. Check the connection and try again.'); } }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = CAL_PDF_WORKER;
+  let doc;
+  try { doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; }
+  catch (e) { throw new Error(/password/i.test(String(e && e.name)) ? 'That PDF is password-protected. Save a copy without the password.' : 'That PDF couldn’t be opened.'); }
+  const n = Math.min(doc.numPages, DR_PDF_PAGES), out = []; let scans = 0;
+  for (let i = 1; i <= n; i++) {
+    step(`Reading page ${i} of ${n}…`);
+    const page = await doc.getPage(i);
+    const tc = await page.getTextContent(), rows = new Map();
+    tc.items.forEach(it => { if (!str(it.str).trim()) return; const y = Math.round(it.transform[5] / 3); const r = rows.get(y) || []; r.push([it.transform[4], it.str, it.width || 0]); rows.set(y, r); });
+    // words on one line; a wide gap (a table column) becomes a tab
+    let text = [...rows.entries()].sort((x, y) => y[0] - x[0]).map(([, r]) => { r.sort((a, b) => a[0] - b[0]); let s = '', end = null; r.forEach(([x, w, wd]) => { s += end == null ? w : (x - end > 18 ? '\t' : (x - end > 1.5 && !/\s$/.test(s) ? ' ' : '')) + w; end = x + wd; }); return s; }).join('\n');
+    if (text.replace(/\s/g, '').length < 25 && scans < DR_OCR_PAGES) {
+      scans++; step(`Reading page ${i} of ${n} (a scan)…`);
+      const v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: Math.min(3, 1800 / Math.max(v1.width, v1.height)) });
+      const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      text = await cxOcr(cxReadCanvas(cv, cv.width, cv.height));
+    }
+    out.push(text);
+  }
+  return out.join('\n\n') + (doc.numPages > n ? `\n\n(Only the first ${n} of ${doc.numPages} pages were read.)` : '');
+}
+// A Word file: paragraphs as lines, tables as rows with the cells split by tabs, list items with a dash.
+async function drDocxText(file) {
+  if (typeof JSZip === 'undefined') { try { await loadScript(DR_JSZIP); } catch (_) { throw new Error('Couldn’t load the Word reader. Check the connection and try again.'); } }
+  let zip; try { zip = await JSZip.loadAsync(await file.arrayBuffer()); } catch (_) { throw new Error('That Word file couldn’t be opened. Save it again as .docx or PDF.'); }
+  const xml = zip.file('word/document.xml'); if (!xml) throw new Error('That isn’t a Word document (.docx).');
+  const doc = new DOMParser().parseFromString(await xml.async('string'), 'application/xml');
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const kids = (el, name) => [...el.childNodes].filter(n => n.nodeType === 1 && n.localName === name && n.namespaceURI === W);
+  const para = (p) => {
+    let s = '';
+    p.querySelectorAll('*').forEach(n => { if (n.namespaceURI !== W) return; if (n.localName === 't') s += n.textContent; else if (n.localName === 'tab') s += '\t'; else if (n.localName === 'br' || n.localName === 'cr') s += '\n'; });
+    const list = p.getElementsByTagNameNS(W, 'numPr').length > 0;
+    return (list && s.trim() ? '- ' : '') + s;
+  };
+  const lines = [];
+  const walk = (el) => {
+    [...el.childNodes].forEach(n => {
+      if (n.nodeType !== 1 || n.namespaceURI !== W) return;
+      if (n.localName === 'p') lines.push(para(n));
+      else if (n.localName === 'tbl') kids(n, 'tr').forEach(tr => lines.push(kids(tr, 'tc').map(tc => kids(tc, 'p').map(para).join(' ').replace(/\s+/g, ' ').trim()).join('\t')));
+      else if (n.localName === 'sdt' || n.localName === 'sdtContent' || n.localName === 'body') walk(n);
+    });
+  };
+  const body = doc.getElementsByTagNameNS(W, 'body')[0]; if (body) walk(body);
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+async function drSheetText(file) {
+  if (typeof XLSX === 'undefined') { try { await loadScript(CAL_XLSX_URL); } catch (_) { throw new Error('Couldn’t load the spreadsheet reader. Check the connection and try again.'); } }
+  let wb; try { wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array', cellDates: true }); } catch (_) { throw new Error('That spreadsheet couldn’t be opened.'); }
+  const names = wb.SheetNames.slice(0, 4);
+  return names.map(n => (names.length > 1 ? `Sheet: ${n}\n` : '') + XLSX.utils.sheet_to_csv(wb.Sheets[n], { FS: '\t', blankrows: false, dateNF: 'yyyy-mm-dd' }).split('\n').filter(l => l.replace(/\t/g, '').trim()).join('\n')).join('\n\n');
+}
+// Files → { text, parts: [{ name, how }], clipped, table }. step(msg) shows how far it has got.
+async function drExtract(files, step = () => {}) {
+  const list = [...files].slice(0, DR_MAX_FILES), parts = [], texts = [];
+  for (const [i, f] of list.entries()) {
+    const k = drKindOf(f), label = list.length > 1 ? ` (${i + 1} of ${list.length})` : '';
+    if (!k) throw new Error(`“${f.name}” isn’t a file the Hub can read. Use a photo, a PDF, a Word file (.docx), a spreadsheet or a text file.`);
+    if (k === 'other') throw new Error(`“${f.name}”: save it as PDF or .docx first (the Hub reads Word as .docx, not .doc or slides).`);
+    if (f.size > 40 * 1024 * 1024) throw new Error(`“${f.name}” is over 40 MB.`);
+    step(k === 'photo' ? `Reading the photo${label}… (the first time takes a little longer)` : `Opening ${f.name}${label}…`);
+    let t = '';
+    if (k === 'photo') t = await drPhotoText(f);
+    else if (k === 'pdf') t = await drPdfText(f, (m) => step(m + label));
+    else if (k === 'word') t = await drDocxText(f);
+    else if (k === 'sheet') t = await drSheetText(f);
+    else { t = await f.text(); if (k === 'csv') t = drCsvToTabs(t); }
+    parts.push({ name: str(f.name).slice(0, 80), how: k });
+    texts.push((list.length > 1 ? `[${f.name}]\n` : '') + str(t).trim());
+  }
+  let text = texts.join('\n\n').replace(/\u00a0/g, ' ').replace(/[ \u2000-\u200b]+\n/g, '\n').trim();
+  const clipped = text.length > DR_MAX_TEXT; if (clipped) text = text.slice(0, DR_MAX_TEXT);
+  return { text, parts, clipped, table: parts.length > 0 && parts.every(p => p.how === 'sheet' || p.how === 'csv') };
+}
+// CSV → lines with tabs between cells (quotes understood), so tables read the same whichever way they came.
+function drCsvToTabs(s) {
+  const src = str(s).replace(/^\ufeff/, ''); const first = src.split(/\r?\n/)[0] || '';
+  const sep = first.includes('\t') ? '\t' : (first.split(';').length > first.split(',').length ? ';' : ',');
+  if (sep === '\t') return src;
+  const out = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (q) { if (c === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && src[i + 1] === '\n') i++; row.push(cell); out.push(row.map(x => x.replace(/[\t\n]+/g, ' ').trim()).join('\t')); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); out.push(row.map(x => x.replace(/[\t\n]+/g, ' ').trim()).join('\t')); }
+  return out.join('\n');
+}
+
+/* ---------------- 2. understanding values (used by the label matcher, and to check what the AI gives back) ---------------- */
+const DR_MON = { jan: 1, januari: 1, january: 1, feb: 2, februari: 2, february: 2, mar: 3, mac: 3, march: 3, apr: 4, april: 4, may: 5, mei: 5, jun: 6, june: 6, jul: 7, julai: 7, july: 7, aug: 8, ogos: 8, august: 8, ogo: 8, sep: 9, sept: 9, september: 9, oct: 10, okt: 10, oktober: 10, october: 10, nov: 11, november: 11, dec: 12, dis: 12, disember: 12, december: 12 };
+function drYmd(y, m, d) {
+  y = Number(y); m = Number(m); d = Number(d); if (y < 100) y += 2000;
+  if (!(y >= 2000 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return '';
+  const s = `${y}-${pad2(m)}-${pad2(d)}`, dt = new Date(s + 'T00:00:00');
+  return !isNaN(dt) && dt.getDate() === d ? s : '';
+}
+// The first date in a piece of text (day first, as in Malaysia: 05/10/2026 is 5 October).
+function drDate(s) {
+  const t = str(s);
+  let m = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b/.exec(t); if (m) { const r = drYmd(m[1], m[2], m[3]); if (r) return r; }
+  m = /\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})\b/.exec(t); if (m) { const r = drYmd(m[3], m[2], m[1]); if (r) return r; }
+  const mon = Object.keys(DR_MON).sort((a, b) => b.length - a.length).join('|');
+  m = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:of\\s+)?(${mon})\\.?,?\\s+(\\d{4})\\b`, 'i').exec(t); if (m) { const r = drYmd(m[3], DR_MON[m[2].toLowerCase()], m[1]); if (r) return r; }
+  m = new RegExp(`\\b(${mon})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})\\b`, 'i').exec(t); if (m) { const r = drYmd(m[3], DR_MON[m[1].toLowerCase()], m[2]); if (r) return r; }
+  return '';
+}
+// Times in a piece of text → ['HH:MM', …] (7.30 pm, 7:30pm, 19:30, 1930 hrs, 7 pm).
+function drTimes(s) {
+  const out = [], t = str(s).replace(/\b(a|p)\.\s?m\.?/gi, '$1m');
+  const re = /\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|hrs?|h)\b|\b([01]?\d|2[0-3])[:.]([0-5]\d)\b|\b([01]\d|2[0-3])([0-5]\d)\s*(?:hrs?|h)\b/gi;
+  let m;
+  while ((m = re.exec(t)) && out.length < 4) {
+    let h, mi;
+    if (m[1] != null) { h = Number(m[1]); mi = Number(m[2] || 0); const ap = m[3].toLowerCase(); if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0; if (/^h/.test(ap) && !m[2] && h > 23) continue; }
+    else if (m[4] != null) { h = Number(m[4]); mi = Number(m[5]); }
+    else { h = Number(m[6]); mi = Number(m[7]); }
+    if (h > 23 || mi > 59) continue;
+    out.push(`${pad2(h)}:${pad2(mi)}`);
+  }
+  return out;
+}
+const drNum = (s) => { const m = /(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?/.exec(str(s).replace(/\s(?=\d{3}\b)/g, '')); return m ? m[1].replace(/,/g, '') + (m[2] || '') : ''; };
+const drNorm = (s) => str(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9@. ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const drEmailIn = (s) => (/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.exec(str(s).replace(/\s*@\s*/g, '@')) || [''])[0].toLowerCase();
+// Is this the same person? (names are written in many ways: "Lim Jun Hao", "Jun Hao Lim", "Lim J. H.")
+function drSameName(a, b) {
+  const A = drNorm(a).replace(/\b(bin|binti|bt|b|a\/l|a\/p|al|ap|mr|ms|mrs|dr|encik|cik|puan)\b/g, ' ').split(' ').filter(w => w.length > 1);
+  const B = drNorm(b).replace(/\b(bin|binti|bt|b|a\/l|a\/p|al|ap|mr|ms|mrs|dr|encik|cik|puan)\b/g, ' ').split(' ').filter(w => w.length > 1);
+  if (!A.length || !B.length) return false;
+  if (A.join(' ') === B.join(' ')) return true;
+  const sa = new Set(A), common = B.filter(w => sa.has(w)).length;
+  return common >= 2 || (common === 1 && (A.length === 1 || B.length === 1));
+}
+// The value a field should hold, from what was found (AI or labels): trimmed, in the box's own format.
+function drTidy(f, v) {
+  if (f.type === 'list') return arr(v).map(x => str(x).replace(/^\s*(\d+[.)]|[a-z][.)]|[-*•●▪◦])\s*/i, '').replace(/\s+/g, ' ').trim().slice(0, 300)).filter(Boolean).slice(0, 40);
+  if (f.type === 'rows') return arr(v).filter(r => r && typeof r === 'object').map(r => Object.fromEntries(f.cols.map(c => [c.name, drTidyCell(c, r[c.name])]))).filter(r => Object.values(r).some(Boolean)).slice(0, 80);
+  const s = str(v).replace(/\r/g, '').trim();
+  if (f.type === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : drDate(s);
+  if (f.type === 'time') return /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : (drTimes(s)[0] || '');
+  if (f.type === 'number') return drNum(s);
+  if (f.type === 'email') return drEmailIn(s);
+  if (f.type === 'choice') return f.options.includes(s) ? s : (f.options.find(o => drNorm(o) === drNorm(s)) || '');
+  if (f.type === 'long') return s.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').slice(0, f.max || 3000);
+  const one = s.replace(/\s+/g, ' ').slice(0, f.max || 200);
+  return f.caps && one.length > 6 && one === one.toUpperCase() && /[A-Z]{3}/.test(one) ? drTitle(one) : one;
+}
+// "EXECUTIVE COMMITTEE MEETING 5/2026" → "Executive Committee Meeting 5/2026" (short words and codes kept).
+const drTitle = (s) => s.toLowerCase().replace(/[a-z][a-z'’]*/g, (w, i) => (i > 0 && ['of', 'and', 'the', 'for', 'to', 'in', 'on', 'at', 'a', 'an', 'with'].includes(w)) ? w : ['agm', 'egm', 'mpac', 'vc', 'exco', 'ajk', 'pa', 'mc', 'vip', 'sdg'].includes(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1));
+function drTidyCell(c, v) {
+  const s = str(v).trim();
+  if (c.type === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : drDate(s);
+  if (c.type === 'time') return /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : (drTimes(s)[0] || '');
+  if (c.type === 'number') return drNum(s);
+  if (c.type === 'email') return drEmailIn(s);
+  return c.type === 'long' ? s.replace(/[ \t]+/g, ' ').slice(0, 3000) : s.replace(/\s+/g, ' ').slice(0, c.max || 200);
+}
+
+/* ---------------- 3. the label matcher (no AI) ---------------- */
+const drEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
+const drKeys = (f) => (f.keys || []).concat(f.label ? [f.label] : []).filter(Boolean);
+function drLabelRe(keys) { return new RegExp(`^[\\s\\d.)(*•-]*(?:${keys.map(drEsc).join('|')})\\s*(?:\\([^)]{0,40}\\))?\\s*(?:[:：=]|\\s[-–—]\\s|\\t|$)\\s*(.*)$`, 'i'); }
+function drRules(text, fields) {
+  const lines = str(text).split(/\r?\n/).map(l => l.replace(/\s+$/, ''));
+  const allRe = drLabelRe(fields.filter(f => f.type !== 'rows').flatMap(drKeys));
+  const v = {};
+  const valueAt = (f) => {
+    const re = drLabelRe(drKeys(f)), pre = f.pre ? new RegExp(`^\\s*(?:${f.pre.map(drEsc).join('|')})\\s+(.{2,})$`, 'i') : null;
+    for (let i = 0; i < lines.length; i++) {
+      const m = re.exec(lines[i].trim()) || (pre && pre.exec(lines[i].trim())); if (!m) continue;
+      let rest = str(m[1]).replace(/^\t+/, '').trim();
+      if (f.type === 'long' || f.type === 'list') {
+        const more = []; let blank = 0;
+        for (let j = i + 1; j < lines.length && more.length < 40; j++) {
+          const l = lines[j].trim();
+          if (!l) { if (++blank >= 2 && (rest || more.length)) break; continue; }
+          if (allRe.test(l) && !(f.type === 'list' && /^\s*(\d+[.)]|[-*•●▪])\s/.test(lines[j]))) break;
+          blank = 0; more.push(l);
+        }
+        if (f.type === 'list') {
+          // a numbered or bulleted list ends at the first line that isn't an item ("Thank you.")
+          // (and at a line marked another way: a dashed list stops at "1. Matters arising")
+          const all = (rest ? [rest] : []).concat(more), mark = (l) => { const m = /^\s*(?:(\d+)[.)]|([a-z])[.)]|([-*•●▪◦]))\s+/i.exec(l); return !m ? '' : m[1] ? 'n' : m[2] ? 'a' : 'b'; };
+          const k = all.findIndex(l => mark(l)); if (k < 0) return all.slice(0, 20);
+          const kind = mark(all[k]), out = all.slice(0, k); for (const l of all.slice(k)) { if (mark(l) !== kind) break; out.push(l); }
+          return out;
+        }
+        return [rest].concat(more).filter(Boolean).join('\n');
+      }
+      if (!rest) { for (let j = i + 1; j < Math.min(lines.length, i + 3); j++) { const l = lines[j].trim(); if (l && !allRe.test(l)) { rest = l; break; } if (l) break; } }
+      if (rest) return rest;
+    }
+    return f.type === 'list' ? [] : '';
+  };
+  fields.forEach(f => {
+    if (f.type === 'rows') { v[f.name] = drRulesRows(lines, f); return; }
+    let raw = valueAt(f);
+    if (f.type === 'time' && f.alt && !drTimes(raw).length) raw = valueAt({ ...f, keys: f.alt, label: '' });   // "Date & time: Monday, 5 October, 7.30 pm"
+    if (f.type === 'time' && f.end) { const ts = drTimes(raw); v[f.name] = ts[0] || ''; if (ts[1] && !v[f.end]) v['__' + f.end] = ts[1]; return; }
+    if (f.type === 'choice' && f.find) { v[f.name] = f.find(text) || ''; return; }
+    if (f.type === 'date' && !raw && f.main) raw = drDate(text);
+    if (f.type === 'email' && !raw && f.main) raw = drEmailIn(text);
+    v[f.name] = drTidy(f, raw);
+  });
+  fields.forEach(f => { if (f.type === 'time' && !v[f.name] && v['__' + f.name]) v[f.name] = v['__' + f.name]; });
+  Object.keys(v).forEach(k => { if (k.startsWith('__')) delete v[k]; });
+  return v;
+}
+// A table (tabs, " | ", or the cells of a spreadsheet) with a heading row → rows; minutes → numbered items.
+function drRulesRows(lines, f) {
+  if (f.sections) return drRulesSections(lines, f);
+  const cellsOf = (l) => (l.includes('\t') ? l.split('\t') : l.includes('|') ? l.split('|') : l.split(/\s{3,}/)).map(c => c.trim());
+  const colRe = f.cols.map(c => new RegExp(`^(?:${(c.keys || [c.label]).map(drEsc).join('|')})\\b`, 'i'));
+  let head = -1, map = null;
+  for (let i = 0; i < Math.min(lines.length, 60) && head < 0; i++) {
+    const cells = cellsOf(lines[i]); if (cells.length < 2) continue;
+    const m = {}; let hits = 0;
+    cells.forEach((c, j) => { const k = colRe.findIndex((re, ci) => re.test(c.replace(/^[^A-Za-z]+/, '')) && !Object.values(m).includes(ci)); if (k >= 0) { m[j] = k; hits++; } });
+    if (hits >= Math.min(2, f.cols.length)) { head = i; map = m; }
+  }
+  if (head < 0) return [];
+  const out = [];
+  for (let i = head + 1; i < lines.length && out.length < 80; i++) {
+    const cells = cellsOf(lines[i]); if (cells.length < 2 && !cells[0]) continue;
+    if (cells.length < 2 && out.length) break;
+    const r = {}; f.cols.forEach(c => { r[c.name] = ''; });
+    cells.forEach((c, j) => { if (map[j] != null) r[f.cols[map[j]].name] = c; });
+    const t = Object.fromEntries(f.cols.map(c => [c.name, drTidyCell(c, r[c.name])]));
+    if (Object.values(t).some(Boolean)) out.push(t);
+  }
+  return out;
+}
+// Minutes: "1. President's address" then what was said, with "Action by: …".
+function drRulesSections(lines, f) {
+  const out = []; let cur = null;
+  const stop = /^\s*(meeting adjourned|adjourn|next meeting|prepared by|disediakan oleh|in attendance|absent)/i;
+  for (const raw of lines) {
+    const l = raw.trim(); if (!l) continue;
+    const m = /^(\d{1,2})[.)]\s+(.{2,200})$/.exec(l);
+    if (m && !/^\d{1,2}[.)]\d/.test(l)) { cur = { agenda: m[2].replace(/\s*[:：]\s*$/, '').trim(), details: [], actionBy: '' }; out.push(cur); continue; }
+    if (!cur) continue;
+    if (stop.test(l)) { cur = null; continue; }
+    const a = /^(?:action(?:\s*by)?|tindakan)\s*[:：-]\s*(.+)$/i.exec(l.replace(/^[-*•]\s*/, ''));
+    if (a) { cur.actionBy = a[1].trim().slice(0, 120); continue; }
+    cur.details.push(l.replace(/^[-*•●▪]\s*/, ''));
+  }
+  const person = (a) => /\((president|vice|secretary|treasurer|advisor|exco|member|committee)[^)]*\)\s*$/i.test(a) || S.data.members.some(m => drSameName(m.name, a) && drNorm(a).split(' ').length <= 4);
+  return out.filter(r => !person(r.agenda) || r.details.length).slice(0, 40).map(r => ({ agenda: r.agenda.slice(0, 200), details: r.details.join('\n').slice(0, 3000), actionBy: r.actionBy }));
+}
+
+/* ---------------- 4. the forms it can fill ---------------- */
+// Field: { name, label, type: text|long|date|time|number|email|choice|list|rows, hint, keys (labels on paper), options,
+//          cols (rows: [{ name, label, keys, type }]), main (look anywhere for it), end (a time range's end field) }
+const drF = (name, label, type = 'text', o = {}) => ({ name, label, type, ...o });
+const DR_K = {
+  title: ['activity name', 'name of activity', 'event name', 'event', 'programme name', 'program name', 'title', 'nama aktiviti', 'nama program', 'activity'],
+  summary: ['what is it', 'description', 'about', 'summary', 'synopsis', 'details', 'overview', 'what happened', 'keterangan'],
+  objectives: ['objectives', 'objective', 'aims', 'aim', 'goals', 'objektif', 'purpose'],
+  date: ['date', 'tarikh', 'event date', 'proposed date', 'day and date', 'date and time', 'date & time'],
+  venue: ['venue', 'location', 'place', 'tempat', 'where'],
+  audience: ['target audience', 'target participants', 'participants', 'audience', 'for', 'peserta'],
+  budget: ['budget', 'estimated budget', 'total budget', 'estimated cost', 'total cost', 'cost', 'bajet', 'peruntukan'],
+  time: ['time', 'masa', 'start time', 'starts', 'from'],
+  endTime: ['end time', 'ends', 'until', 'to'],
+  agenda: ['agenda', 'meeting agenda', 'agenda mesyuarat', 'aturcara'],
+  meeting: ['meeting', 'name of the meeting', 'call letter for', 'meeting name', 'mesyuarat', 'title'],
+};
+function drMeetingType(text) {
+  const t = str(text);
+  const pick = /extraordinary general meeting|\begm\b/i.test(t) ? 'egm' : /annual general meeting|\bagm\b/i.test(t) ? 'agm' : /first (committee )?meeting after/i.test(t) ? 'first-after-agm' : /committee meeting|exco meeting|mesyuarat/i.test(t) ? 'regular' : '';
+  return pick ? meetingTypeOf(pick).label : '';
+}
+const drMtLabels = () => Object.values(MEETING_TYPES).map(t => t.label);
+const drMtKey = (label) => (Object.entries(MEETING_TYPES).find(([, t]) => t.label === label) || [''])[0];
+
+const DR_KINDS = {
+  idea: {
+    label: 'Activity idea', where: 'form',
+    fields: () => [drF('title', 'Activity name', 'text', { keys: DR_K.title, max: 120, caps: true }), drF('summary', 'What is it?', 'long', { keys: DR_K.summary, max: 2000, hint: 'what happens, who it is for, why' }),
+      drF('objectives', 'Objectives', 'long', { keys: DR_K.objectives, max: 1000 }), drF('proposedDate', 'Proposed date', 'date', { keys: DR_K.date, main: true }),
+      drF('proposedVenue', 'Venue', 'text', { keys: DR_K.venue, max: 120 }), drF('audience', 'For (target audience)', 'text', { keys: DR_K.audience, max: 120 }),
+      drF('estBudget', 'Rough budget (RM)', 'number', { keys: DR_K.budget, hint: 'the total in ringgit' })],
+  },
+  meeting: {
+    label: 'Notice of a meeting', where: 'form',
+    fields: () => [drF('title', 'Title of the meeting', 'text', { keys: DR_K.meeting, pre: ['call letter for', 'notice of', 'minutes of the', 'minutes of'], max: 120, caps: true }), drF('meetingType', 'Meeting type', 'choice', { options: drMtLabels(), find: drMeetingType }),
+      drF('date', 'Date', 'date', { keys: DR_K.date, main: true }), drF('time', 'Start time', 'time', { keys: DR_K.time, end: 'endTime', alt: DR_K.date }), drF('endTime', 'End time', 'time', { keys: DR_K.endTime }),
+      drF('venue', 'Venue', 'text', { keys: DR_K.venue, max: 200, hint: 'a room, or a Meet/Zoom link' }), drF('agenda', 'Agenda', 'list', { keys: DR_K.agenda, hint: 'the agenda items in order' })],
+  },
+  'rec-act': {
+    label: 'Past activity (held before the Hub)', where: 'form',
+    fields: () => [drF('title', 'Activity name', 'text', { keys: DR_K.title, max: 120, caps: true }), drF('summary', 'What happened', 'long', { keys: DR_K.summary, max: 2000 }),
+      drF('objectives', 'Objectives', 'long', { keys: DR_K.objectives, max: 1000 }), drF('audience', 'For (participants)', 'text', { keys: DR_K.audience, max: 120 }),
+      drF('estBudget', 'Budget (RM)', 'number', { keys: DR_K.budget }), drF('date', 'Date (first day)', 'date', { keys: DR_K.date, main: true }),
+      drF('endDate', 'Last day, if more than one day', 'date', { keys: ['end date', 'last day', 'until'] }), drF('startTime', 'Start time', 'time', { keys: DR_K.time, end: 'endTime', alt: DR_K.date }),
+      drF('endTime', 'End time', 'time', { keys: DR_K.endTime }), drF('venue', 'Venue', 'text', { keys: DR_K.venue, max: 120 }),
+      drF('directorName', 'Event director’s name', 'text', { keys: ['event director', 'director', 'project director', 'programme director', 'pengarah program', 'pengarah'], max: 120 })],
+  },
+  'rec-mt': {
+    label: 'Past meeting (held before the Hub)', where: 'form',
+    fields: () => [drF('title', 'Title of the meeting', 'text', { keys: DR_K.meeting, pre: ['call letter for', 'notice of', 'minutes of the', 'minutes of'], max: 120, caps: true }), drF('meetingType', 'Meeting type', 'choice', { options: drMtLabels(), find: drMeetingType }),
+      drF('date', 'Date', 'date', { keys: DR_K.date, main: true }), drF('time', 'Start time', 'time', { keys: DR_K.time, end: 'endTime', alt: DR_K.date }), drF('endTime', 'End time', 'time', { keys: DR_K.endTime }),
+      drF('venue', 'Venue', 'text', { keys: DR_K.venue, max: 200 }), drF('agenda', 'Agenda', 'list', { keys: DR_K.agenda })],
+  },
+  notice: {
+    label: 'Notice of meeting (call letter)', where: 'doc',
+    fields: () => [drF('body.recipient', 'Addressed to (Dear …)', 'text', { keys: ['dear', 'to', 'kepada'] }), drF('body.meetingName', 'Name of the meeting', 'text', { keys: DR_K.meeting, pre: ['call letter for', 'notice of', 'panggilan mesyuarat'], caps: true }),
+      drF('body.date', 'Date', 'date', { keys: DR_K.date, main: true }), drF('body.time', 'Start time', 'time', { keys: DR_K.time, end: 'body.endTime', alt: DR_K.date }), drF('body.endTime', 'End time', 'time', { keys: DR_K.endTime }),
+      drF('body.venue', 'Venue', 'text', { keys: DR_K.venue }), drF('body.agenda', 'Meeting agenda', 'list', { keys: DR_K.agenda })],
+  },
+  minutes: {
+    label: 'Minutes of meeting', where: 'doc',
+    fields: (d) => [drF('body.meetingName', 'Name of the meeting', 'text', { keys: DR_K.meeting, pre: ['minutes of the', 'minutes of', 'minit'], caps: true }), drF('body.date', 'Date', 'date', { keys: DR_K.date, main: true }),
+      drF('body.time', 'Time', 'time', { keys: DR_K.time, alt: DR_K.date }), drF('body.venue', 'Venue', 'text', { keys: DR_K.venue }),
+      ...(meetingTypeOf((S.doc && S.doc.draft.body || {}).meetingType).committee ? [] : [drF('body.activeMembers', 'Active members in the club', 'number', { keys: ['active members', 'total members'] }), drF('body.membersPresent', 'Members present', 'number', { keys: ['members present', 'no. of members present', 'attendance'] })]),
+      drF('present', 'Names of people present', 'list', { keys: ['present', 'in attendance', 'hadir', 'attendees'], hint: 'committee members marked present' }),
+      drF('apologies', 'Names of people absent with apologies', 'list', { keys: ['absent with apologies', 'apologies', 'absent with apology', 'tidak hadir dengan maaf'] }),
+      drF('absent', 'Names of people absent (no apology)', 'list', { keys: ['absent', 'tidak hadir'] }),
+      drF('body.extras', 'Others in attendance (Advisor, guests)', 'rows', { cols: [{ name: 'name', label: 'Name', keys: ['name', 'nama'] }, { name: 'position', label: 'Position', keys: ['position', 'designation', 'jawatan'] }] }),
+      drF('body.rows', 'Agenda and discussion', 'rows', { sections: true, hint: 'one row per agenda item: the item, what was said or decided (one point per line), and who acts on it', cols: [{ name: 'agenda', label: 'Agenda item' }, { name: 'details', label: 'Details and decisions', type: 'long' }, { name: 'actionBy', label: 'Action by', max: 120 }] }),
+      drF('body.adjournedAt', 'Meeting adjourned at', 'time', { keys: ['meeting adjourned at', 'adjourned at', 'adjourned', 'mesyuarat ditangguhkan'], pre: ['the meeting was adjourned at', 'meeting adjourned at', 'meeting was adjourned at', 'adjourned at', 'mesyuarat ditangguhkan pada'] }),
+      drF('body.nextMeeting', 'Next meeting on', 'text', { keys: ['next meeting', 'next meeting on', 'mesyuarat akan datang'] })],
+  },
+  proposal: {
+    label: 'Student activity proposal', where: 'doc',
+    fields: () => [drF('body.activityName', 'Activity name', 'text', { keys: DR_K.title, caps: true }), drF('body.dateTime', 'Date & time (as written)', 'text', { keys: ['date & time', 'date and time', 'date', 'tarikh dan masa'], hint: 'for example Monday, 5 October 2026, 7:30 pm – 10:00 pm' }),
+      drF('body.venue', 'Venue', 'text', { keys: DR_K.venue }), drF('body.purpose', 'Purpose', 'long', { keys: ['purpose', 'objectives', 'objective', 'tujuan'] }),
+      drF('body.outcome', 'Expected outcome', 'long', { keys: ['expected outcome', 'outcome', 'expected outcomes', 'hasil'] }), drF('body.audience', 'Target participants / audience', 'text', { keys: DR_K.audience }),
+      drF('body.estimate', 'Estimated no. of persons involved', 'text', { keys: ['estimated no. of persons involved', 'estimated number of participants', 'estimated no', 'no. of participants', 'number of participants'], max: 40 }),
+      drF('body.guests', 'Guests (VIPs, speakers)', 'rows', { cols: [{ name: 'name', label: 'Name', keys: ['name', 'guest', 'nama'] }, { name: 'org', label: 'Organisation', keys: ['organisation', 'organization', 'company', 'from'] }, { name: 'position', label: 'Position', keys: ['position', 'designation', 'jawatan'] }] }),
+      drF('body.liaison.name', 'Liaison person: name', 'text', { keys: ['liaison person', 'person in charge', 'contact person', 'name of liaison'] }), drF('body.liaison.email', 'Liaison person: email', 'email', { keys: ['email', 'e-mail'] }),
+      drF('body.liaison.contact', 'Liaison person: contact number', 'text', { keys: ['contact no', 'contact number', 'phone', 'tel', 'h/p'] }), drF('body.liaison.position', 'Liaison person: position', 'text', { keys: ['position'] }),
+      drF('finance.expenses', 'Budget: expenses', 'rows', { hint: 'each cost line: the item, the price of one, how many', cols: [{ name: 'item', label: 'Item', keys: ['item', 'description', 'particulars', 'perkara'] }, { name: 'unit', label: 'Price of one (RM)', type: 'number', keys: ['unit price', 'price', 'rate', 'unit cost', 'cost', 'harga'] }, { name: 'qty', label: 'Quantity', type: 'number', keys: ['qty', 'quantity', 'kuantiti', 'units', 'no'] }] }),
+      drF('finance.income', 'Budget: income', 'rows', { hint: 'each income line (fees, sponsors, college funding)', cols: [{ name: 'item', label: 'Item', keys: ['item', 'source', 'description'] }, { name: 'unit', label: 'Amount of one (RM)', type: 'number', keys: ['unit price', 'amount', 'price', 'rate'] }, { name: 'qty', label: 'Quantity', type: 'number', keys: ['qty', 'quantity', 'no'] }] })],
+  },
+  report: {
+    label: 'Student activity report', where: 'doc',
+    fields: () => [drF('body.activityName', 'Activity name', 'text', { keys: DR_K.title, caps: true }), drF('body.dateTime', 'Date & time (as written)', 'text', { keys: ['date & time', 'date and time', 'date'] }),
+      drF('body.venue', 'Venue', 'text', { keys: DR_K.venue }), drF('body.objective', 'Objective', 'long', { keys: ['objective', 'objectives', 'purpose'] }),
+      drF('body.overview', 'Overview', 'long', { keys: ['overview', 'summary', 'activity overview', 'description'] }), drF('body.highlights', 'Highlights', 'long', { keys: ['highlights', 'highlight', 'achievements'] }),
+      drF('body.challenge', 'Challenges', 'long', { keys: ['challenges', 'challenge', 'problems', 'issues faced'] }), drF('body.solution', 'Solutions', 'long', { keys: ['solutions', 'solution', 'how we solved'] }),
+      drF('body.comments', 'Additional comments', 'long', { keys: ['additional comments', 'comments', 'remarks'] }), drF('body.skills', 'Skills gained', 'long', { keys: ['skills', 'skills gained', 'skills learnt', 'skills learned'] }),
+      drF('body.lessons', 'Lessons learnt', 'long', { keys: ['lessons learnt', 'lessons learned', 'lessons', 'what we learnt'] }),
+      drF('media.participants', 'Number of participants', 'text', { keys: ['participants', 'no. of participants', 'number of participants', 'turnout', 'attendance'] }), drF('media.guests', 'Guests', 'text', { keys: ['guests', 'vip', 'guest of honour'] }),
+      drF('media.elaboration', 'About the photos', 'long', { keys: ['elaboration', 'photo description', 'pictures'] }),
+      drF('finance.expenses', 'Actual expenses', 'rows', { cols: [{ name: 'item', label: 'Item', keys: ['item', 'description', 'particulars'] }, { name: 'unit', label: 'Price of one (RM)', type: 'number', keys: ['unit price', 'price', 'rate', 'cost'] }, { name: 'qty', label: 'Quantity', type: 'number', keys: ['qty', 'quantity', 'no'] }] }),
+      drF('finance.income', 'Actual income', 'rows', { cols: [{ name: 'item', label: 'Item', keys: ['item', 'source', 'description'] }, { name: 'unit', label: 'Amount of one (RM)', type: 'number', keys: ['unit price', 'amount', 'price'] }, { name: 'qty', label: 'Quantity', type: 'number', keys: ['qty', 'quantity', 'no'] }] })],
+  },
+  'crew-list': {
+    label: 'List of event committee members (crew)', where: 'modal', edit: true,
+    fields: () => [drF('crew', 'People', 'rows', { hint: 'one row per person: their name, email and job in this event', cols: [{ name: 'name', label: 'Name', keys: ['name', 'nama', 'full name', 'student name'], max: 80 }, { name: 'email', label: 'Email', type: 'email', keys: ['email', 'e-mail', 'emel', 'email address'] }, { name: 'job', label: 'Job', keys: ['job', 'role', 'position', 'duty', 'task', 'unit', 'jawatan', 'tugas', 'ajk', 'bahagian'], max: 80 }] })],
+  },
+  itinerary: {
+    label: 'Itinerary (run sheet) of an event', where: 'modal',
+    fields: () => [drF('detailed', 'Slots', 'rows', { hint: 'one row per slot, in order: date, start and end time, what happens, who is in charge, notes', cols: [{ name: 'date', label: 'Date', type: 'date', keys: ['date', 'tarikh', 'day'] }, { name: 'start', label: 'Start', type: 'time', keys: ['start', 'time', 'from', 'masa'] }, { name: 'end', label: 'End', type: 'time', keys: ['end', 'to', 'until'] }, { name: 'item', label: 'What happens', keys: ['activity', 'item', 'programme', 'event', 'aktiviti', 'agenda', 'description'] }, { name: 'pic', label: 'Person in charge', keys: ['person in charge', 'pic', 'in charge', 'by', 'ajk'], max: 120 }, { name: 'notes', label: 'Notes', keys: ['notes', 'remarks', 'catatan'], max: 300 }] })],
+  },
+  tasks: {
+    label: 'Task list for an event (Gantt chart)', where: 'modal', edit: true,
+    fields: () => [drF('tasks', 'Tasks', 'rows', { hint: 'one row per task: what to do, who does it (name or email), start date and due date', cols: [{ name: 'name', label: 'Task', keys: ['task', 'item', 'activity', 'what', 'tugas', 'description'], max: 120 }, { name: 'who', label: 'Who', keys: ['who', 'person in charge', 'pic', 'owner', 'assigned to', 'by'], max: 120 }, { name: 'start', label: 'Start', type: 'date', keys: ['start', 'start date', 'from'] }, { name: 'end', label: 'Due', type: 'date', keys: ['due', 'due date', 'deadline', 'end', 'by when', 'end date'] }] })],
+  },
+  members: {
+    label: 'List of club members', where: 'modal',
+    fields: () => [drF('people', 'Members', 'rows', { hint: 'one row per member', cols: [{ name: 'name', label: 'Name', keys: ['name', 'nama', 'full name', 'student name'], max: 120 }, { name: 'studentId', label: 'Student ID', keys: ['student id', 'student no', 'matric', 'id no', 'id'], max: 30 }, { name: 'email', label: 'Email', type: 'email', keys: ['email', 'e-mail'] }, { name: 'programme', label: 'Programme', keys: ['programme', 'program', 'course'], max: 80 }, { name: 'section', label: 'Section or instrument', keys: ['section', 'instrument', 'interest'], max: 80 }, { name: 'joined', label: 'Joined', type: 'date', keys: ['joined', 'date joined', 'join date'] }] })],
+  },
+};
+
+/* ---------------- 5. reading → what was found ---------------- */
+const DR_ERR = {
+  'no-ai-key': 'The AI isn’t set up on this Hub yet (Club settings → AI), so the Hub matched the labels it knows.',
+  'not-configured': 'The Hub’s server isn’t set up, so the Hub matched the labels it knows.',
+  'daily-limit': 'You’ve used today’s AI reads (60 a day), so the Hub matched the labels it knows.',
+  'ai-busy': 'The free AI service is busy just now, so the Hub matched the labels it knows.',
+  'ai-failed': 'The AI couldn’t sort it this time, so the Hub matched the labels it knows.',
+  'ai-key-bad': 'Groq refused the AI key (check GROQ_API_KEY in Vercel), so the Hub matched the labels it knows.',
+  'no-answer': 'The Hub’s server didn’t answer, so the Hub matched the labels it knows.',
+  'not-allowed': 'Only the committee and the Advisors use the AI, so the Hub matched the labels it knows.',
+};
+const drWire = (f) => ({ name: f.name, label: f.label, type: f.type === 'email' ? 'text' : f.type, hint: f.hint || '', ...(f.options ? { options: f.options } : {}), ...(f.cols ? { cols: f.cols.map(c => ({ name: c.name, label: c.label })) } : {}) });
+async function drSort(kind, fields, text, table) {
+  // A spreadsheet's columns are matched by their headings first: often that is all it needs, without the AI.
+  if (table) { const r = drRules(text, fields); if (fields.some(f => f.type === 'rows') && fields.filter(f => f.type === 'rows').some(f => arr(r[f.name]).length)) return { values: r, src: 'table' }; }
+  if (Backend.mode !== 'firebase') return { values: drRules(text, fields), src: 'rules', note: 'Demo: the boxes were matched by the labels the Hub knows. On the live Hub the AI sorts them.' };
+  let r;
+  try {
+    const tok = await Backend.idToken();
+    const res = await fetch('/api/doc-read', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ kind, kindLabel: DR_KINDS[kind].label, fields: fields.map(drWire), text }) });
+    r = await res.json().catch(() => ({ error: 'no-answer' }));
+  } catch (_) { r = { error: 'no-answer' }; }
+  if (r && r.ok && r.values) { const v = {}; fields.forEach(f => { v[f.name] = drTidy(f, r.values[f.name]); }); return { values: v, src: 'ai', model: r.model }; }
+  return { values: drRules(text, fields), src: 'rules', note: DR_ERR[r && r.error] || 'The AI didn’t answer, so the Hub matched the labels it knows.' };
+}
+const drEmpty = (f, v) => f.type === 'list' || f.type === 'rows' ? !arr(v).length : !str(v).trim();
+
+/* ---------------- 6. the reader's state and panel ---------------- */
+// S.dr = { kind, where: 'form'|'modal', ctx, step: 'pick'|'busy'|'check'|'route', status, err, paste, text, name, parts,
+//          clipped, table, src, note, values, pick: { name: bool }, rows: { name: [bool] }, mode: { name: 'replace'|'add' } }
+// S.drPending = { text, name, parts, table, files, at }: the last document read, for the next form (20 minutes).
+function drPending() { const p = S.drPending; if (p && Date.now() - p.at > DR_KEEP_MS) S.drPending = null; return S.drPending; }
+function drStart(kind, where, ctx = {}) { S.dr = { kind, where, ctx, step: 'pick', status: '', err: '', paste: false, values: null }; return S.dr; }
+function drFields(R) {
+  const K = DR_KINDS[R.kind]; if (!K) return [];
+  let fs = K.fields(R.ctx);
+  if (K.where === 'doc') { const d = docById(R.ctx.docId); fs = fs.filter(f => ['present', 'apologies', 'absent'].includes(f.name) ? d && docCan(d, 'body') && arr((S.doc.draft.body || {}).attendance).length : d && docCan(d, f.name.split('.')[0])); }
+  if (K.where === 'form') { const form = drForm(); if (form) fs = fs.filter(f => form.elements[f.name]); }
+  return fs;
+}
+const drForm = () => $('#modal-root form[data-form]');
+const drRowFilled = (f, r) => !!r && f.cols.some(c => str(r[c.name]).trim() && !(c.name === 'qty' && Number(r[c.name]) === 1));
+// What a box holds now (to show what would be replaced).
+function drCurrent(R, f) {
+  const K = DR_KINDS[R.kind];
+  if (K.where === 'form') { const el = drForm() && drForm().elements[f.name]; if (!el) return ''; if (el.tagName === 'SELECT') return el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : ''; return f.type === 'list' ? str(el.value).split('\n').filter(x => x.trim()) : str(el.value); }
+  if (K.where === 'doc') {
+    if (['present', 'apologies', 'absent'].includes(f.name)) return [];
+    const v = getPath(S.doc.draft, f.name);
+    if (f.type === 'rows') return arr(v).filter(r => drRowFilled(f, r));
+    return f.type === 'list' ? arr(v).filter(x => str(x).trim()) : str(v);
+  }
+  return f.type === 'rows' ? [] : '';
+}
+function drAfterSort(R, res) {
+  R.values = res.values; R.src = res.src; R.note = res.note || ''; R.model = res.model || '';
+  R.pick = {}; R.rows = {}; R.mode = {};
+  drFields(R).forEach(f => {
+    const v = R.values[f.name], cur = drCurrent(R, f);
+    if (f.type === 'rows') {
+      R.rows[f.name] = arr(v).map(() => true); R.pick[f.name] = arr(v).length > 0;
+      R.mode[f.name] = arr(cur).length ? 'add' : 'replace';
+      // minutes: the notice's agenda items with nothing typed under them are replaced when the paper's items differ
+      if (f.name === 'body.rows' && arr(cur).length) {
+        const typed = arr(cur).some(r => str(r.details).trim() || str(r.actionBy).trim());
+        const hits = arr(v).filter(r => arr(cur).some(x => drNorm(x.agenda) && drNorm(x.agenda) === drNorm(r.agenda))).length;
+        if (!typed && hits * 2 < arr(v).length) R.mode[f.name] = 'replace';
+      }
+      return;
+    }
+    const same = f.type === 'list' ? JSON.stringify(arr(cur)) === JSON.stringify(arr(v)) : drNorm(cur) === drNorm(v);
+    // A new form's starting values (a meeting's suggested date and time, the usual meeting type) count as empty.
+    const init = R.ctx.init && R.ctx.isNew && Object.prototype.hasOwnProperty.call(R.ctx.init, f.name) && JSON.stringify(R.ctx.init[f.name]) === JSON.stringify(cur);
+    // tick what was found when the box is empty; a box with something else in it is replaced only if ticked
+    R.pick[f.name] = !drEmpty(f, v) && !same && (drEmpty(f, cur) || init);
+  });
+  R.step = 'check';
+}
+async function drRunFiles(files) {
+  const R = S.dr; if (!R) return;
+  R.err = ''; R.step = 'busy'; R.status = 'Opening…'; drPaint();
+  try {
+    const x = await drExtract(files, (m) => { R.status = m; drPaintStatus(); });
+    if (x.text.replace(/\s/g, '').length < 10) throw new Error('No writing was found in it. For a photo: flat, in good light, the whole page in the picture.');
+    S.drPending = { text: x.text, name: x.parts.map(p => p.name).join(', '), parts: x.parts, table: x.table, clipped: x.clipped, files: [...files].slice(0, DR_MAX_FILES), at: Date.now() };
+    await drRunText(S.drPending);
+  } catch (e) { R.step = 'pick'; R.err = (e && e.message) || 'That couldn’t be read.'; drPaint(); }
+}
+async function drRunText(p) {
+  const R = S.dr; if (!R) return;
+  R.text = p.text; R.name = p.name; R.parts = p.parts || []; R.clipped = !!p.clipped; R.table = !!p.table;
+  if (R.kind === 'auto') { R.step = 'route'; R.err = ''; drPaint(); return; }
+  if (R.kind === 'members' && p.table) { drMembersUse(p.text, p.name); return; }   // a spreadsheet goes straight to the import's own check
+  R.step = 'busy'; R.status = 'Sorting it into the form…'; drPaint();
+  try { drAfterSort(R, await drSort(R.kind, drFields(R), p.text, p.table)); }
+  catch (e) { R.step = 'pick'; R.err = (e && e.message) || 'That couldn’t be sorted.'; }
+  if (S.dr === R) drPaint();
+}
+
+const drShort = (v, n = 140) => { const s = Array.isArray(v) ? v.join(' · ') : str(v); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+function drShow(f, v) {
+  if (f.type === 'date') return v ? fmtDate(v, { long: true, year: true }) : '';
+  if (f.type === 'time') return v ? fmtTime(v) : '';
+  if (f.type === 'number' && /^estBudget$|budget/i.test(f.name)) return v ? 'RM ' + v : '';
+  if (f.type === 'list') return arr(v).map((x, i) => `${i + 1}. ${x}`).join('\n');
+  return str(v);
+}
+function drPickHtml(R) {
+  const pend = drPending();
+  const camera = `<label class="btn btn-primary btn-sm dr-file">${ic('camera', 15)} Take a photo<input type="file" accept="image/*" capture="environment" data-change="dr-file" hidden></label>`;
+  const file = `<label class="btn btn-ghost btn-sm dr-file">${ic('upload', 15)} Choose a file<input type="file" accept="${DR_ACCEPT}" multiple data-change="dr-file" hidden></label>`;
+  return `${pend && R.kind !== 'auto' ? `<div class="dr-pend">${ic('file', 15)}<span>Read just now: <b>${esc(drShort(pend.name, 60))}</b></span><button type="button" class="btn btn-primary btn-sm" data-act="dr-use-pending">Use it</button><button type="button" class="link-btn small" data-act="dr-forget">Forget it</button></div>` : ''}
+    <div class="row row-wrap dr-btns">${camera}${file}<button type="button" class="btn btn-ghost btn-sm" data-act="dr-paste">${ic('clipboard', 15)} Paste text</button></div>
+    ${R.paste ? `<div class="dr-paste"><textarea class="input" rows="5" data-dr-paste maxlength="${DR_MAX_TEXT}" placeholder="Paste the text of an email, a message or a document"></textarea><div class="row" style="margin-top:6px"><button type="button" class="btn btn-primary btn-sm" data-act="dr-paste-go">Read the pasted text</button></div></div>` : ''}
+    <p class="small muted dr-small">A photo (several pages: choose them together), a scan, a PDF, Word (.docx), Excel or CSV. Photos are read on this ${/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'phone' : 'device'}; only the text ${Backend.mode === 'firebase' ? 'goes to the AI to be sorted' : 'is used'}. You check everything before it is filled in.</p>
+    ${R.err ? `<div class="form-error" role="alert">${esc(R.err)}</div>` : ''}`;
+}
+function drCheckHtml(R) {
+  const fs = drFields(R), K = DR_KINDS[R.kind];
+  const found = fs.filter(f => !drEmpty(f, R.values[f.name]));
+  const srcLine = R.src === 'ai' ? `Sorted by the AI${R.model ? ' (' + esc(R.model.replace(/^openai\//, '')) + ')' : ''}: check each one.` : R.src === 'table' ? 'Matched by the column headings.' : '';
+  const items = found.map(f => {
+    const v = R.values[f.name], cur = drCurrent(R, f), on = !!R.pick[f.name];
+    if (f.type === 'rows') {
+      const rows = arr(v), ticks = arr(R.rows[f.name]);
+      const editable = K.edit;
+      return `<div class="dr-item dr-rows"><label class="check"><input type="checkbox" data-change="dr-tick" data-name="${esc(f.name)}" ${on ? 'checked' : ''}> <span><b>${esc(f.label)}</b> <span class="muted small">${rows.length} row${rows.length === 1 ? '' : 's'}</span></span></label>
+        ${arr(cur).length && K.where !== 'modal' ? `<div class="dr-mode"><select class="input input-sm" data-change="dr-mode" data-name="${esc(f.name)}" aria-label="Replace or add"><option value="add" ${R.mode[f.name] === 'add' ? 'selected' : ''}>${f.name === 'body.rows' ? `Match the ${arr(cur).length} agenda items already there, add the rest` : `Add after the ${arr(cur).length} already there`}</option><option value="replace" ${R.mode[f.name] === 'replace' ? 'selected' : ''}>Replace the ${arr(cur).length} already there</option></select></div>` : ''}
+        <div class="dr-rowlist">${rows.map((r, i) => `<div class="dr-row ${ticks[i] ? '' : 'off'}"><input type="checkbox" data-change="dr-rowtick" data-name="${esc(f.name)}" data-i="${i}" ${ticks[i] ? 'checked' : ''} aria-label="Use row ${i + 1}">
+          ${editable ? `<div class="dr-cells">${f.cols.map(c => `<input class="input input-sm" data-dr-cell="${esc(f.name)}" data-i="${i}" data-col="${esc(c.name)}" value="${esc(str(r[c.name]))}" placeholder="${esc(c.label)}" aria-label="${esc(c.label)}, row ${i + 1}" ${c.type === 'date' ? 'type="date"' : c.type === 'email' ? 'type="email"' : ''}>`).join('')}${drRowWarn(R, f, r)}</div>`
+            : `<div class="dr-cellro">${f.cols.filter(c => str(r[c.name]).trim()).map(c => `<span><i>${esc(c.label)}</i> ${esc(drShort(c.type === 'date' ? fmtDate(r[c.name]) : c.type === 'time' ? fmtTime(r[c.name]) : r[c.name], 220))}</span>`).join('')}</div>`}</div>`).join('')}</div></div>`;
+    }
+    const showCur = !drEmpty(f, cur) && drNorm(Array.isArray(cur) ? cur.join('|') : cur) !== drNorm(Array.isArray(v) ? v.join('|') : v);
+    return `<label class="dr-item check"><input type="checkbox" data-change="dr-tick" data-name="${esc(f.name)}" ${on ? 'checked' : ''}><span><b>${esc(f.label)}</b><span class="dr-val">${esc(drShow(f, v))}</span>${showCur ? `<span class="dr-cur">Replaces: ${esc(drShort(drShow(f, cur), 120))}</span>` : ''}</span></label>`;
+  }).join('');
+  const missing = fs.filter(f => drEmpty(f, R.values[f.name]) && !['present', 'apologies', 'absent'].includes(f.name)).map(f => f.label);
+  return `<div class="dr-head">${ic('file', 15)}<span><b>${esc(drShort(R.name, 70))}</b>${R.clipped ? ' · only the first part was read' : ''}</span><button type="button" class="link-btn small" data-act="dr-again">Read another</button></div>
+    ${R.note ? `<div class="notice info dr-note">${ic('info', 16)}<div>${esc(R.note)}</div></div>` : srcLine ? `<p class="small muted" style="margin:0 0 8px">${srcLine}</p>` : ''}
+    ${found.length ? `<div class="dr-list">${items}</div>` : `<div class="notice">${ic('alert', 16)}<div>Nothing for this form was found in it. ${R.src === 'rules' ? 'The labels the Hub knows (like “Venue:” or “Date:”) aren’t there; type it in, or try again when the AI is available.' : 'Check it is the right document.'}</div></div>`}
+    ${found.length && missing.length ? `<p class="small muted" style="margin:8px 0 0">Not found: ${esc(missing.slice(0, 8).join(', '))}${missing.length > 8 ? '…' : ''}.</p>` : ''}
+    <details class="dr-raw"><summary class="small">What was read</summary><pre>${esc(str(R.text).slice(0, 4000))}${str(R.text).length > 4000 ? '\n…' : ''}</pre></details>`;
+}
+function drRowWarn(R, f, r) {
+  if (R.kind === 'crew-list') { const e = str(r.email).trim(); if (!e) return '<span class="dr-warn">No email: add it, or untick</span>'; if (!isEmail(e)) return '<span class="dr-warn">Check the email</span>'; }
+  if (R.kind === 'tasks' && !str(r.name).trim()) return '<span class="dr-warn">No task name</span>';
+  return '';
+}
+function drCount(R) {
+  const fs = drFields(R); let n = 0;
+  fs.forEach(f => { if (!R.pick[f.name]) return; n += f.type === 'rows' ? arr(R.rows[f.name]).filter(Boolean).length : 1; });
+  return n;
+}
+function drFillLabel(R) {
+  const n = drCount(R), K = DR_KINDS[R.kind], pl = (w, ws) => `${n} ${n === 1 ? w : ws}`;
+  if (!n) return 'Nothing ticked';
+  if (R.kind === 'crew-list') return `Add ${pl('person', 'people')}`;
+  if (R.kind === 'tasks') return `Add ${pl('task', 'tasks')}`;
+  if (R.kind === 'members') return `Check ${pl('member', 'members')}`;
+  if (R.kind === 'itinerary') return `Put ${pl('slot', 'slots')} in the itinerary`;
+  return `Fill in ${K.where === 'doc' ? pl('item', 'items') : pl('box', 'boxes')}`;
+}
+function drBusyHtml(R) { return `<div class="dr-busy"><span class="spinner" style="width:18px;height:18px;border-width:2px"></span><span data-dr-status>${esc(R.status || 'Reading…')}</span></div>`; }
+
+// In a form: the panel at the top of the form. Elsewhere: its own window.
+function drPanelInner(R) {
+  if (R.step === 'busy') return drBusyHtml(R);
+  if (R.step === 'check') return drCheckHtml(R) + `<div class="row row-wrap dr-foot"><button type="button" class="btn btn-primary btn-sm" data-act="dr-fill" ${drCount(R) ? '' : 'disabled'}>${ic('check', 14)} ${esc(drFillLabel(R))}</button><button type="button" class="btn btn-ghost btn-sm" data-act="dr-close">Close</button></div>`;
+  if (R.step === 'route') return drRouteHtml(R);
+  return drPickHtml(R);
+}
+function drBarHtml(R) {
+  const open = R.step !== 'pick' || R.open;
+  return `<div class="dr-bar ${open ? 'open' : ''}" data-dr-panel>
+    <button type="button" class="dr-bar-head" data-act="dr-toggle" aria-expanded="${open}">${ic('camera', 16)}<span><b>Fill this from a document</b><span class="small muted"> · a photo of the paper, a PDF, Word or Excel</span></span>${ic('chevR', 14, `class="dr-chev"`)}</button>
+    ${open ? `<div class="dr-body">${drPanelInner(R)}</div>` : ''}</div>`;
+}
+function drModalHtml(R) {
+  const K = DR_KINDS[R.kind], title = R.kind === 'auto' ? 'Read a document' : `Read: ${K.label.replace(/^./, c => c.toLowerCase())}`;
+  const foot = R.step === 'check'
+    ? `<button class="btn btn-ghost" data-act="dr-again">Back</button><button class="btn btn-primary" data-act="dr-fill" ${drCount(R) ? '' : 'disabled'}>${ic('check', 15)} ${esc(drFillLabel(R))}</button>`
+    : `<button class="btn btn-ghost" data-act="close-modal">Cancel</button>`;
+  return `${modalHead(esc(title))}<div class="modal-body" data-dr-panel>${R.step === 'check' ? drCheckHtml(R) : R.step === 'busy' ? drBusyHtml(R) : R.step === 'route' ? drRouteHtml(R) : `<p style="color:var(--ink-2);margin:0 0 12px">${esc(drIntro(R))}</p>` + drPickHtml(R)}</div><div class="modal-foot">${foot}</div>`;
+}
+function drIntro(R) {
+  return { 'crew-list': 'Read a list of the people helping (a sign-up sheet, a WhatsApp list, an Excel file). You check each person, with their email, before they are added.',
+    itinerary: 'Read the run sheet (rundown) of the event. The slots go into the itinerary for you to check, then save.',
+    tasks: 'Read a task list or job sheet. You check each task and who it is for before they are added to the Gantt chart.',
+    members: 'Read a membership list from a photo, a scan, a PDF or Word file. You then see what happens to every row before anything is saved, as for any import.',
+    auto: 'Read a paper or a file once, then choose what to fill with it: a form, a document, an event’s lists, a claim. Nothing is typed twice.',
+    notice: 'Read an old or printed notice to fill this one.', minutes: 'Read minutes written on paper or in Word to fill these.', proposal: 'Read a proposal written on paper or in Word to fill this one.', report: 'Read a report written on paper or in Word to fill this one.' }[R.kind] || 'Read a document to fill this in.';
+}
+function drOpenModal(R) { modalCleanup = null; openModal(drModalHtml(R), { wide: true, noFocus: true, onClose: () => { if (S.dr === R) S.dr = null; } }); }
+// Repaint whatever is showing the reader.
+function drPaint() {
+  const R = S.dr; if (!R) return;
+  if (R.where === 'modal') { const box = $('#modal-root .modal'); if (box && $('#modal-root [data-dr-panel]')) { box.innerHTML = drModalHtml(R); } return; }
+  const el = $('#modal-root [data-dr-panel]'); if (el) el.outerHTML = drBarHtml(R);
+}
+function drPaintStatus() { const el = $('[data-dr-status]'); if (el && S.dr) el.textContent = S.dr.status; }
+
+/* ---------------- 7. putting it in ---------------- */
+function drSetInput(el, v) {
+  if (!el) return;
+  if (el.tagName === 'SELECT') { const o = [...el.options].find(x => x.text === v || x.value === v); if (!o) return; el.value = o.value; }
+  else el.value = v;
+  el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function drFillForm(R) {
+  const form = drForm(); if (!form) return 0;
+  let n = 0;
+  drFields(R).forEach(f => {
+    if (!R.pick[f.name]) return;
+    const v = R.values[f.name], el = form.elements[f.name]; if (!el) return;
+    if (f.name === 'directorName' && form.elements.director) {   // a past activity's director: someone on the committee now, or a name
+      const m = committeeSorted().find(x => drSameName(x.name, v));
+      drSetInput(form.elements.director, m ? m.id : '__name');
+      if (!m) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+      n++; return;
+    }
+    drSetInput(el, f.type === 'list' ? arr(v).join('\n') : f.type === 'choice' && f.name === 'meetingType' ? (drMtKey(v) || v) : str(v));
+    n++;
+  });
+  return n;
+}
+function drFillDoc(R) {
+  const d = docById(R.ctx.docId); if (!d || !S.doc || S.doc.id !== d.id) { toast('That document isn’t open any more.', true); return -1; }
+  const D = S.doc.draft; let n = 0;
+  drFields(R).forEach(f => {
+    if (!R.pick[f.name]) return;
+    const v = R.values[f.name];
+    if (['present', 'apologies', 'absent'].includes(f.name)) {
+      const st = { present: 'present', apologies: 'apology', absent: 'absent' }[f.name];
+      arr(D.body.attendance).forEach((a, i) => { if (arr(v).some(nm => drSameName(nm, a.name))) { setPath(D, `body.attendance.${i}.status`, st); n++; } });
+      S.doc.secs.add('body'); return;
+    }
+    if (f.type === 'rows') {
+      const ticks = arr(R.rows[f.name]);
+      let rows = arr(v).filter((_, i) => ticks[i]);
+      if (f.name.startsWith('finance.')) rows = rows.map(r => ({ item: str(r.item), unit: r.unit === '' ? '' : num(r.unit), qty: r.qty === '' ? 1 : num(r.qty) || 1 }));
+      if (f.name === 'body.rows' && R.mode[f.name] !== 'replace') {
+        // minutes: an item already listed (from the notice) gets the details; new items are added at the end
+        const cur = arr(getPath(D, 'body.rows')).map(x => ({ ...x }));
+        rows.forEach(r => { const hit = cur.find(x => drNorm(x.agenda) && drNorm(x.agenda) === drNorm(r.agenda) && !str(x.details).trim()); if (hit) { hit.details = r.details; if (r.actionBy) hit.actionBy = r.actionBy; } else cur.push(r); });
+        setPath(D, 'body.rows', cur);
+      } else setPath(D, f.name, R.mode[f.name] === 'add' ? arr(getPath(D, f.name)).filter(r => typeof r !== 'object' || drRowFilled(f, r)).concat(rows) : rows);
+      S.doc.secs.add(f.name.split('.')[0]); n += rows.length; return;
+    }
+    setPath(D, f.name, f.type === 'list' ? arr(v).slice() : str(v));
+    S.doc.secs.add(f.name.split('.')[0]); n++;
+  });
+  if (n) { markDirty(); if (typeof refreshComputed === 'function') refreshComputed(); }
+  return n;
+}
+async function drFill(btn) {
+  const R = S.dr; if (!R || R.step !== 'check') return;
+  const K = DR_KINDS[R.kind];
+  if (K.where === 'form') {
+    const n = drFillForm(R);
+    R.step = 'pick'; R.open = false; R.values = null; drPaint();
+    toast(n ? `Filled in ${n} box${n === 1 ? '' : 'es'}. Check them, then save.` : 'Nothing was filled in.');
+    return;
+  }
+  if (K.where === 'doc') {
+    const n = drFillDoc(R); if (n < 0) return;
+    S.dr = null; modalCleanup = null; closeModal(); render();
+    toast(n ? `Filled in ${n} item${n === 1 ? '' : 's'}. Check them, then press Save changes.` : 'Nothing was filled in.');
+    return;
+  }
+  if (R.kind === 'itinerary') return drFillItinerary(R);
+  if (R.kind === 'crew-list') return drFillCrew(R, btn);
+  if (R.kind === 'tasks') return drFillTasks(R, btn);
+  if (R.kind === 'members') { const rows = arr(R.values.people).filter((_, i) => arr(R.rows.people)[i]); return drMembersUse(drMembersTsv(rows), R.name); }
+}
+const drTicked = (R, name) => arr(R.values[name]).filter((_, i) => arr(R.rows[name])[i]);
+function drFillItinerary(R) {
+  const a = actById(R.ctx.actId), E = S.actEdit;
+  if (!a || !E || E.id !== a.id || E.section !== 'itinerary') { toast('Open the itinerary tab of the event first.', true); return; }
+  const rows = drTicked(R, 'detailed').map(r => ({ date: r.date || a.date || '', start: r.start, end: r.end, item: str(r.item).slice(0, 200), pic: str(r.pic).slice(0, 120), notes: str(r.notes).slice(0, 300) }));
+  E.draft.detailed = arr(E.draft.detailed).filter(r => str(r.item).trim() || str(r.start)).concat(rows);
+  if (!arr(E.draft.brief).length) E.draft.brief = rows.filter(r => r.start).slice(0, 12).map(r => ({ time: fmtTime(r.start), item: r.item }));
+  actEditDirty(); S.dr = null; modalCleanup = null; closeModal(); render();
+  toast(`${rows.length} slot${rows.length === 1 ? '' : 's'} added. Check them, then press Save changes.`);
+}
+async function drFillCrew(R, btn) {
+  const a = actById(R.ctx.actId); if (!a) return toast('That activity no longer exists.', true);
+  if (!isActPlanner(a) || a.stage === 'closed') return toast('Only the event’s planners add people.', true);
+  const crew = arr(a.crew).slice(), have = new Set(crew.map(c => str(c.email).toLowerCase()));
+  const add = [], skip = [];
+  drTicked(R, 'crew').forEach(r => {
+    const email = str(r.email).trim().toLowerCase(), name = str(r.name).replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!name || !isEmail(email)) { skip.push(name || email || 'a row'); return; }
+    if (have.has(email)) { skip.push(name + ' (already on it)'); return; }
+    have.add(email);
+    const c = { name, email, job: str(r.job).trim().slice(0, 80) };
+    if (typeof jbScopeFor === 'function') { const sc = jbScopeFor(c.job); if (sc) c.scope = sc; }
+    add.push(c);
+  });
+  if (!add.length) return toast(skip.length ? `Nobody added: ${skip.slice(0, 3).join(', ')} need a valid email or are already on it.` : 'Nothing ticked.', true);
+  const next = crew.concat(add);
+  if (next.length > 48) return toast(`An event committee can have up to 48 people: there is room for ${48 - crew.length} more.`, true);
+  await withBusy(btn, async () => {
+    try {
+      await actUpdate(a, { crew: next, crewEmails: [...new Set(next.map(x => x.email))] });
+      S.dr = null; modalCleanup = null; closeModal();
+      toast(`${add.length} ${add.length === 1 ? 'person' : 'people'} added${skip.length ? `; ${skip.length} left out (no valid email, or already on it)` : ''}`);
+      if (typeof jbOfferTasks === 'function') jbOfferTasks(a, add);
+    } catch (e) { toast(friendlyError(e), true); }
+  });
+}
+// A name or email → someone the task can be given to (event committee, committee).
+function drOwner(a, who) {
+  const w = str(who).trim(); if (!w) return null;
+  const email = drEmailIn(w);
+  const people = arr(a.crew).map(c => ({ email: str(c.email).toLowerCase(), name: c.name })).concat(S.data.members.map(m => ({ email: str(m.email).toLowerCase(), name: m.name })));
+  return people.find(p => email ? p.email === email : drSameName(p.name, w)) || null;
+}
+async function drFillTasks(R, btn) {
+  const a = actById(R.ctx.actId); if (!a) return toast('That activity no longer exists.', true);
+  if (!isActPlanner(a) || a.stage === 'closed') return toast('Only the event’s planners add tasks.', true);
+  const base = actTasks(a).length, t = now(), col = `activities/${a.id}/tasks`;
+  const rows = drTicked(R, 'tasks').filter(r => str(r.name).trim());
+  if (!rows.length) return toast('Nothing ticked.', true);
+  const evd = a.date || '';
+  const ops = rows.map((r, i) => {
+    let start = r.start || r.end || '', end = r.end || r.start || ''; if (start && end && end < start) end = start;
+    const o = drOwner(a, r.who);
+    const g = /publicity|poster|social media|promot/i.test(r.name) ? 'Publicity' : evd && start && start > evd ? 'After the event' : evd && start === evd ? 'Event day' : 'Preparation';
+    return { op: 'set', col, id: Backend.newId(col), data: { name: str(r.name).trim().slice(0, 120), group: g, start, end, ownerEmail: o ? o.email : '', ownerName: o ? str(o.name).slice(0, 120) : '', done: false, doneAt: null, doneBy: null, doneByName: null, order: base + i, createdAt: t, updatedAt: t } };
+  });
+  const noOwner = rows.filter((r, i) => str(r.who).trim() && !ops[i].data.ownerEmail).length;
+  await withBusy(btn, async () => {
+    try { await Backend.batch(ops); S.dr = null; modalCleanup = null; closeModal(); toast(`${ops.length} task${ops.length === 1 ? '' : 's'} added${noOwner ? `. ${noOwner} had someone not on the event committee: give them an owner` : ''}`); }
+    catch (e) { toast(friendlyError(e), true); }
+  });
+}
+function drMembersTsv(rows) {
+  return ['Name\tStudent ID\tEmail\tProgramme\tSection or instrument\tJoined'].concat(rows.map(r => [r.name, r.studentId, r.email, r.programme, r.section, r.joined].map(x => str(x).replace(/[\t\n]+/g, ' ').trim()).join('\t'))).join('\n');
+}
+// Into the club member import's own check page (v-clubmembers.js), so the rules for who is new stay in one place.
+function drMembersUse(text, name) {
+  if (typeof clmCanEdit !== 'function' || !clmCanEdit()) return toast('Only the Secretary or an Advisor can change the club member list.', true);
+  S.dr = null; modalCleanup = null;
+  if (!S.clmImp) S.clmImp = { url: '', paste: '', text: '', name: '', res: null, joined: '' };
+  closeModal(); clmImportModal();
+  clmImportUse(text, name || 'A document');
+}
+
+/* ---------------- 8. read anything: where does it go? ---------------- */
+function drGuess(text, parts) {
+  const t = str(text), s = {};
+  const add = (k, n) => { s[k] = (s[k] || 0) + n; };
+  if (/call letter|notice of (the )?meeting|you are (cordially )?invited to attend|dear (all )?(executive )?committee|panggilan mesyuarat/i.test(t)) add('notice', 4);
+  if (/minutes of (the )?meeting|in attendance|absent with apolog|meeting adjourned|minit mesyuarat|action by/i.test(t)) add('minutes', 5);
+  if (/activity proposal|proposal|kertas kerja|expected outcome|estimated no/i.test(t)) add('proposal', 4);
+  if (/activity report|post[- ]?mortem|laporan|highlights|lessons learn|challenges? faced/i.test(t)) add('report', 4);
+  if (/receipt|tax invoice|\binvoice\b|resit|\bcash\b|\bchange\b|sst|subtotal|grand total/i.test(t) && /\d+\.\d{2}/.test(t)) add('receipt', 4);
+  if (/itinerary|rundown|run(ning)? (sheet|order)|aturcara|tentative/i.test(t) && drTimes(t).length >= 3) add('itinerary', 5);
+  const emails = (t.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).length, ids = (t.match(/\b[A-Z]{1,4}\d{5,9}\b/g) || []).length;
+  if (ids >= 3 || /student id|matric/i.test(t)) add('members', ids >= 3 ? 4 : 2);
+  if (emails >= 2 && /\b(job|role|duty|ajk|committee|crew|unit|bahagian)\b/i.test(t)) add('crew-list', 4);
+  if (/\b(task|to-?do|deadline|due( date)?|by when)\b/i.test(t) && (t.match(/\n/g) || []).length > 3) add('tasks', 2);
+  if (/\b(idea|propose|proposal)\b/i.test(t) && !s.minutes) add('idea', 1);
+  if (/\bagenda\b/i.test(t) && !s.minutes) add('notice', 2);
+  return Object.entries(s).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+}
+const DR_ROUTE_LABEL = { notice: 'Notice of a meeting', minutes: 'Minutes of a meeting', proposal: 'An activity proposal', report: 'An activity report', receipt: 'A receipt or invoice', itinerary: 'An event’s run sheet', members: 'A list of club members', 'crew-list': 'A list of people helping with an event', tasks: 'A task list for an event', idea: 'An activity idea' };
+function drMyDocs(type) { return S.data.documents.filter(d => (!type || d.type === type) && docCan(d, 'body')).sort((a, b) => num(b.updatedAt) - num(a.updatedAt)); }
+function drMyEvents() { return S.data.activities.filter(a => isActPlanner(a) && ['approved', 'director', 'planning', 'held'].includes(a.stage)).sort((a, b) => actDate(a).localeCompare(actDate(b))); }
+function drRouteHtml(R) {
+  const g = drGuess(R.text, R.parts), first = g[0];
+  const docs = drMyDocs(), evs = drMyEvents();
+  const docOpt = (d) => `<option value="${esc(d.id)}">${esc(DOC_TYPES[d.type].short)}: ${esc(docTitleFrom(d.type, d.body || {}))} (${esc(docStatusLabel(d))})</option>`;
+  const evOpt = (a) => `<option value="${esc(a.id)}">${esc(a.title)}${a.date ? ' · ' + esc(fmtDate(a.date)) : ''}</option>`;
+  const b = (to, label, icon, o = {}) => `<button type="button" class="btn ${o.primary ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="dr-route" data-to="${to}" ${o.disabled ? 'disabled' : ''}>${ic(icon, 14)} ${label}</button>`;
+  const can = { idea: true, meeting: canCallMeeting(null), recAct: isAdmin(), recMt: recCanMeetings(), newDoc: canPrepareDocs(), claim: typeof cxCanClaim === 'function' && cxCanClaim() && arr(drPending() && drPending().files).some(f => ['photo', 'pdf'].includes(drKindOf(f))), members: typeof clmCanEdit === 'function' && clmCanEdit() };
+  const guessDoc = ['notice', 'minutes', 'proposal', 'report'].includes(first) ? first : '';
+  const guessDocs = guessDoc ? drMyDocs(guessDoc) : [];
+  const top = first ? `<div class="dr-guess">${ic('sparkle', 16)}<div style="min-width:0;flex:1"><b>Looks like: ${esc(DR_ROUTE_LABEL[first] || first)}</b>
+      <div class="row row-wrap" style="gap:6px;margin-top:8px">${
+        guessDoc ? (guessDocs.length ? `<button type="button" class="btn btn-primary btn-sm" data-act="dr-route" data-to="doc" data-id="${esc(guessDocs[0].id)}">${ic('file', 14)} Fill “${esc(drShort(docTitleFrom(guessDocs[0].type, guessDocs[0].body || {}), 40))}”</button>` : '') + (can.newDoc ? b('newdoc-' + guessDoc, `Start a new ${DOC_TYPES[guessDoc].short.toLowerCase()}`, 'plus', { primary: !guessDocs.length }) : '')
+          // the same paper also fits a form: a notice → call the meeting; minutes → a past meeting; a proposal → an idea; a report → a past activity
+          + (guessDoc === 'notice' && can.meeting ? b('meeting', 'Call the meeting with it', 'calendar', { primary: !guessDocs.length && !can.newDoc }) : '')
+          + (guessDoc === 'minutes' && can.recMt ? b('rec-mt', 'Record it as a past meeting', 'archive') : '')
+          + (guessDoc === 'proposal' ? b('idea', 'Propose it as an idea', 'bulb', { primary: !guessDocs.length && !can.newDoc }) : '')
+          + (guessDoc === 'report' && can.recAct ? b('rec-act', 'Record it as a past activity', 'archive') : '')
+          + (!guessDocs.length && !can.newDoc && !(guessDoc === 'notice' && can.meeting) && guessDoc !== 'proposal' ? `<span class="small muted">The Secretary prepares ${DOC_TYPES[guessDoc].short.toLowerCase()}s; choose below, or pass it on.</span>` : '')
+        : first === 'receipt' ? (can.claim ? b('claim', 'Start a claim with it', 'wallet', { primary: true }) : '<span class="small muted">Claims read receipts themselves: open Claims → New claim.</span>')
+        : first === 'members' ? (can.members ? b('members', 'Import the members', 'users', { primary: true }) : '<span class="small muted">The Secretary or an Advisor imports members.</span>')
+        : first === 'idea' ? b('idea', 'Propose it as an idea', 'bulb', { primary: true })
+        : ['itinerary', 'crew-list', 'tasks'].includes(first) && evs.length ? `<select class="input input-sm" data-dr-ev aria-label="Which event">${evs.map(evOpt).join('')}</select><button type="button" class="btn btn-primary btn-sm" data-act="dr-route" data-to="ev-${first}">${ic('chevR', 14)} Go</button>`
+        : '<span class="small muted">Choose below.</span>'}</div></div></div>` : '';
+  return `<div class="dr-head">${ic('file', 15)}<span><b>${esc(drShort(R.name, 70))}</b>${R.clipped ? ' · only the first part was read' : ''}</span><button type="button" class="link-btn small" data-act="dr-again">Read another</button></div>
+    ${top}
+    <div class="dr-route"><div class="label">Fill a form</div><div class="row row-wrap" style="gap:6px">${b('idea', 'Propose an idea', 'bulb')}${can.meeting ? b('meeting', 'Call a meeting', 'calendar') : ''}${can.recAct ? b('rec-act', 'Past activity', 'archive') : ''}${can.recMt ? b('rec-mt', 'Past meeting', 'archive') : ''}</div></div>
+    ${docs.length || can.newDoc ? `<div class="dr-route"><div class="label">Fill a document</div><div class="row row-wrap" style="gap:6px">${docs.length ? `<select class="input input-sm" data-dr-doc aria-label="Which document">${docs.slice(0, 40).map(docOpt).join('')}</select><button type="button" class="btn btn-ghost btn-sm" data-act="dr-route" data-to="doc">${ic('chevR', 14)} Fill it</button>` : ''}${can.newDoc ? `<select class="input input-sm" data-dr-newtype aria-label="New document type">${Object.entries(DOC_TYPES).map(([k, t]) => `<option value="${k}" ${k === guessDoc ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select><button type="button" class="btn btn-ghost btn-sm" data-act="dr-route" data-to="newdoc">${ic('plus', 14)} Start new</button>` : ''}</div></div>` : ''}
+    ${evs.length ? `<div class="dr-route"><div class="label">For an event you plan</div><div class="row row-wrap" style="gap:6px"><select class="input input-sm" data-dr-ev2 aria-label="Which event">${evs.map(evOpt).join('')}</select>${b('ev2-crew-list', 'Event committee list', 'users')}${b('ev2-itinerary', 'Itinerary', 'clock')}${b('ev2-tasks', 'Gantt tasks', 'gantt')}</div></div>` : ''}
+    ${can.claim || can.members ? `<div class="dr-route"><div class="label">Other</div><div class="row row-wrap" style="gap:6px">${can.claim ? b('claim', 'A receipt: start a claim', 'wallet') : ''}${can.members ? b('members', 'Club member list', 'users') : ''}</div></div>` : ''}
+    <details class="dr-raw"><summary class="small">What was read</summary><pre>${esc(str(R.text).slice(0, 4000))}</pre></details>`;
+}
+// After a route opens its form or page, the reader starts on the document already read.
+async function drRoute(d) {
+  const R = S.dr, p = drPending(); if (!R || !p) return;
+  const to = d.to;
+  const sel = (q) => { const el = $('#modal-root ' + q); return el ? el.value : ''; };
+  const formThen = async (open) => { S.dr = null; modalCleanup = null; closeModal(); open(); await drAutoInForm(); };
+  if (to === 'idea') return formThen(() => openIdeaForm(null));
+  if (to === 'meeting') return formThen(() => openMeetingForm(null, {}));
+  if (to === 'rec-act') return formThen(() => recActForm(null));
+  if (to === 'rec-mt') return formThen(() => recMtForm(null));
+  if (to === 'doc') { const id = d.id || sel('[data-dr-doc]'); if (!id) return; S.dr = null; modalCleanup = null; closeModal(); if (!(await leaveDocOk())) return; openDocEditor(id); return drOpenFor(docById(id).type, { docId: id }, true); }
+  if (to.startsWith('newdoc')) { const type = to.split('-')[1] || sel('[data-dr-newtype]') || 'notice'; S.dr = null; modalCleanup = null; closeModal(); S.drAfterNew = type; openNewDocModal(type); return; }
+  if (to === 'claim') { S.dr = null; modalCleanup = null; closeModal(); cxForm(null); setTimeout(() => drAttachReceipts(p.files), 60); return; }
+  if (to === 'members') { if (p.table) return drMembersUse(p.text, p.name); S.dr = null; modalCleanup = null; closeModal(); return drOpenFor('members', {}, true); }
+  if (to.startsWith('ev-') || to.startsWith('ev2-')) {
+    const kind = to.replace(/^ev2?-/, ''), id = sel(to.startsWith('ev2-') ? '[data-dr-ev2]' : '[data-dr-ev]'); if (!id) return;
+    S.dr = null; modalCleanup = null; closeModal();
+    if (!(await leaveDocOk())) return;
+    openActivity(id, kind === 'crew-list' ? 'crew' : kind === 'itinerary' ? 'itinerary' : 'plan');
+    return drOpenFor(kind, { actId: id }, true);
+  }
+}
+function drAttachReceipts(files) {
+  const inp = $('#cx-files'), list = arr(files).filter(f => ['photo', 'pdf'].includes(drKindOf(f)));
+  if (!inp || !list.length || typeof DataTransfer === 'undefined') return;
+  try { const dt = new DataTransfer(); list.forEach(f => dt.items.add(f)); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); } catch (_) {}
+}
+// Open the reader for a kind in its own window (and, with auto, start on the document read just now).
+async function drOpenFor(kind, ctx, auto) {
+  if (!drCan()) return;
+  const R = drStart(kind, 'modal', ctx); drOpenModal(R);
+  if (auto && drPending()) await drRunText(drPending());
+}
+// In a form that was just opened: the panel starts on the document read just now.
+async function drAutoInForm() {
+  const form = drForm(); if (!form || !S.dr || !drPending()) return;
+  S.dr.open = true; await drRunText(drPending());
+}
+
+/* ---------------- 9. where the reader shows ---------------- */
+const DR_FORM_KINDS = { idea: 'idea', meeting: 'meeting', 'rec-act': 'rec-act', 'rec-mt': 'rec-mt' };
+HOOKS.modalOpen.push((root) => {
+  if (S.dr && S.dr.where === 'form') S.dr = null;   // a new window: the old form's reader is gone
+  if (!drCan()) return;
+  const form = root.querySelector('form[data-form]');
+  if (form && DR_FORM_KINDS[form.dataset.form]) {
+    const body = form.querySelector('.modal-body'); if (!body) return;
+    const init = {}; [...form.elements].forEach(el => { if (el.name && !(el.name in init)) init[el.name] = el.tagName === 'SELECT' ? (el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : '') : el.tagName === 'TEXTAREA' && el.name === 'agenda' ? str(el.value).split('\n').filter(x => x.trim()) : str(el.value); });
+    const R = drStart(DR_FORM_KINDS[form.dataset.form], 'form', { formKey: form.dataset.form, init, isNew: !form.dataset.id });
+    R.open = !!drPending();
+    body.insertAdjacentHTML('afterbegin', drBarHtml(R));
+    return;
+  }
+  // The club member import: a fourth way in.
+  const paste = root.querySelector('#clm-imp-paste');
+  if (paste && typeof clmCanEdit === 'function' && clmCanEdit()) {
+    const opt = paste.closest('.imp-opt'); if (!opt || root.querySelector('[data-dr-clm]')) return;
+    [...opt.parentNode.querySelectorAll('.imp-opt')].pop().insertAdjacentHTML('afterend', `<div class="imp-opt" data-dr-clm><div class="label">4. Or read a photo, a scan, a PDF, Word or Excel file</div><div class="row row-wrap"><button type="button" class="btn btn-ghost" data-act="dr-open" data-kind="members">${ic('camera', 15)} Read a document</button></div><span class="help">The names, student IDs and emails in it are put in a table for you to check, then shown here as for any import.</span></div>`);
+  }
+});
+// The document page: next to Save.
+function drDocBtn(d) { return drCan() && (docCan(d, 'body') || docCan(d, 'finance') || docCan(d, 'media')) ? `<button class="btn btn-ghost" data-act="dr-open" data-kind="${esc(d.type)}" data-doc="${esc(d.id)}">${ic('camera', 16)} Read a document</button>` : ''; }
+// A document just started from "Read a document": offer to fill it from what was read.
+HOOKS.banners.push(() => {
+  if (S.view !== 'doc' || !drCan() || !drPending() || !S.drAfterNew) return '';
+  const d = docById(S.docId); if (!d || d.type !== S.drAfterNew || !docCan(d, 'body') || d.createdBy !== S.me.uid || now() - num(d.createdAt) > 30 * 60 * 1000) return '';
+  return `<div class="notice info dr-banner" style="margin-bottom:14px">${ic('camera', 17)}<div style="flex:1">Fill this ${esc(DOC_TYPES[d.type].short.toLowerCase())} from <b>${esc(drShort(drPending().name, 50))}</b>, the document you read?<div class="row row-wrap" style="gap:6px;margin-top:8px"><button class="btn btn-primary btn-sm" data-act="dr-open" data-kind="${esc(d.type)}" data-doc="${esc(d.id)}" data-auto="1">Fill it in</button><button class="btn btn-ghost btn-sm" data-act="dr-banner-no">No thanks</button></div></div></div>`;
+});
+// Event committee, itinerary and Gantt chart tabs.
+HOOKS.actCards.push((a, tab) => {
+  if (!drCan() || isCrew() || a.stage === 'closed') return '';
+  const row = (kind, text, label) => `<div class="dr-tabline">${ic('camera', 15)}<span class="small">${text}</span><button class="btn btn-ghost btn-sm" data-act="dr-open" data-kind="${kind}" data-act-id="${esc(a.id)}">${label}</button></div>`;
+  if (tab === 'crew' && isActPlanner(a)) return row('crew-list', 'Have the list of helpers on paper, in WhatsApp or Excel?', 'Read a list');
+  if (tab === 'itinerary' && actCanItinerary(a)) return row('itinerary', 'Have the run sheet on paper or in a file?', 'Read the run sheet');
+  if (tab === 'plan' && isActPlanner(a)) return row('tasks', 'Have a task list or job sheet already?', 'Read a task list');
+  return '';
+});
+// The menu: "Read a document" from any page.
+const drTopBtn = () => (drCan() ? `<button class="btn btn-icon btn-sm dr-top" style="background:transparent;color:inherit" data-act="dr-any" aria-label="Read a document" title="Read a document">${ic('camera', 19)}</button>` : '');
+const drSideBtn = () => (drCan() ? `<button class="nav-item" data-act="dr-any">${ic('camera', 18)}<span>Read a document</span></button>` : '');
+
+/* ---------------- 10. actions ---------------- */
+Object.assign(ACTS, {
+  'dr-any': () => {
+    if (!drCan()) return;
+    if (S.navOpen) { S.navOpen = false; render(); }
+    const R = drStart('auto', 'modal', {}), p = drPending();
+    if (p) { R.text = p.text; R.name = p.name; R.parts = p.parts; R.clipped = !!p.clipped; R.step = 'route'; }
+    drOpenModal(R);
+  },
+  'dr-open': (d) => {
+    if (!drCan()) return toast('Only the committee and the Advisors use the reader.', true);
+    const kind = d.kind; if (!DR_KINDS[kind]) return;
+    if (DR_KINDS[kind].where === 'doc') { const doc = docById(d.doc); if (!doc) return; if (d.auto) S.drAfterNew = null; return drOpenFor(kind, { docId: doc.id }, !!d.auto); }
+    if (kind === 'members') { S.clmImp = null; modalCleanup = null; return drOpenFor('members', {}, false); }
+    return drOpenFor(kind, { actId: d.actId }, false);
+  },
+  'dr-toggle': () => { const R = S.dr; if (!R || R.where !== 'form') return; if (R.step === 'pick') { R.open = !R.open; drPaint(); } },
+  'dr-paste': () => { const R = S.dr; if (!R) return; R.paste = !R.paste; drPaint(); const t = $('#modal-root [data-dr-paste]'); if (t) t.focus(); },
+  'dr-paste-go': async () => {
+    const R = S.dr; if (!R) return; const t = $('#modal-root [data-dr-paste]'); const text = str(t && t.value).trim();
+    if (text.replace(/\s/g, '').length < 10) { R.err = 'Paste the text first.'; drPaint(); return; }
+    S.drPending = { text: text.slice(0, DR_MAX_TEXT), name: 'Pasted text', parts: [{ name: 'Pasted text', how: 'text' }], table: /\t/.test(text) && text.split('\n').filter(l => l.includes('\t')).length >= 2, clipped: text.length > DR_MAX_TEXT, files: [], at: Date.now() };
+    R.paste = false; await drRunText(S.drPending);
+  },
+  'dr-use-pending': async () => { if (S.dr && drPending()) await drRunText(drPending()); },
+  'dr-forget': () => { S.drPending = null; drPaint(); },
+  'dr-again': () => { const R = S.dr; if (!R) return; R.step = 'pick'; R.values = null; R.err = ''; R.open = true; drPaint(); },
+  'dr-close': () => { const R = S.dr; if (!R) return; R.step = 'pick'; R.values = null; R.open = false; drPaint(); },
+  'dr-fill': (d, el) => drFill(el),
+  'dr-route': (d) => drRoute(d),
+  'dr-banner-no': () => { S.drAfterNew = null; render(); },
+});
+Object.assign(CHANGES, {
+  'dr-file': (el) => { const files = [...(el.files || [])]; el.value = ''; if (files.length) drRunFiles(files); },
+  'dr-tick': (el) => { const R = S.dr; if (!R || !R.pick) return; R.pick[el.dataset.name] = el.checked; drPaintFoot(); },
+  'dr-rowtick': (el) => { const R = S.dr; if (!R || !R.rows) return; const a = R.rows[el.dataset.name]; if (!a) return; a[Number(el.dataset.i)] = el.checked; if (el.checked) { R.pick[el.dataset.name] = true; const box = el.closest('.dr-rows') && el.closest('.dr-rows').querySelector('[data-change="dr-tick"]'); if (box) box.checked = true; } const row = el.closest('.dr-row'); if (row) row.classList.toggle('off', !el.checked); drPaintFoot(); },
+  'dr-mode': (el) => { const R = S.dr; if (R && R.mode) R.mode[el.dataset.name] = el.value === 'replace' ? 'replace' : 'add'; },
+});
+// Edited cells (crew list, tasks) are kept as they are typed.
+document.addEventListener('input', (e) => {
+  const el = e.target.closest && e.target.closest('[data-dr-cell]'); if (!el || !S.dr || !S.dr.values) return;
+  const rows = S.dr.values[el.dataset.drCell]; const r = rows && rows[Number(el.dataset.i)]; if (!r) return;
+  r[el.dataset.col] = el.value;
+  const warn = el.parentNode.querySelector('.dr-warn'); const f = drFields(S.dr).find(x => x.name === el.dataset.drCell);
+  if (f) { const html = drRowWarn(S.dr, f, r); if (warn) warn.outerHTML = html || '<span hidden class="dr-warn"></span>'; else if (html) el.parentNode.insertAdjacentHTML('beforeend', html); }
+});
+function drPaintFoot() {
+  const R = S.dr; if (!R) return;
+  document.querySelectorAll('#modal-root [data-act="dr-fill"]').forEach(b => { b.disabled = !drCount(R); b.innerHTML = `${ic('check', b.closest('.modal-foot') ? 15 : 14)} ${esc(drFillLabel(R))}`; });
+}
+
+/* =====================================================================
+   EVENT COMMITTEE JOBS (since 9.1): suggested jobs, what each involves, and their usual tasks
+   =====================================================================
+   When a planner adds someone to an event committee they tap the job (up to three) instead of typing it; the job's
+   scope fills "What they do", which they can change for this event. The person sees it on their event page. A job that
+   isn't in the list is "Other…": its name and what they do are typed, and it can be added to the club's list for next
+   time. After saving, the Hub offers to put that job's usual tasks on the Gantt chart, dated from the event day and given
+   to that person. The list lives in settings/jobs (the suggested 17 until someone changes it); the Advisors, the
+   President and the Vice President edit it in Club settings.                                                          */
+
+const JB_WHEN = {
+  w4: ['4 weeks before', -28, -22], w3: ['3 weeks before', -21, -15], w2: ['2 weeks before', -14, -8], w1: ['The week before', -7, -2],
+  d1: ['The day before', -1, -1], d0: ['On the day', 0, 'end'], a1: ['Just after', 1, 3], aw: ['The week after', 1, 7],
+};
+const JB_MAX_JOBS = 40, JB_MAX_TASKS = 8, JB_PICK = 3;
+const jbT = (name, when, group = 'Preparation') => ({ name, when, group });
+const JB_DEFAULTS = [
+  { id: 'emcee', name: 'Emcee (MC)', scope: 'Hosts the event on stage: welcomes everyone, introduces each item and performer, keeps the programme on time and makes the announcements.', tasks: [jbT('Write the emcee script', 'w1'), jbT('Rehearse with the stage manager', 'd1', 'Event day'), jbT('Host the event', 'd0', 'Event day')] },
+  { id: 'registration', name: 'Registration & door', scope: 'Checks people in at the door, takes attendance (and the sign-in QR), hands out name tags or wristbands, and answers questions at the entrance.', tasks: [jbT('Prepare the attendance list and sign-in QR', 'w1'), jbT('Set up the registration table', 'd0', 'Event day'), jbT('Hand the attendance to the Secretary', 'a1', 'After the event')] },
+  { id: 'ushers', name: 'Ushers', scope: 'Guide guests to their seats, manage the queue and seating, keep walkways and exits clear, and help with crowd control.', tasks: [jbT('Plan the seating and walkways', 'w1'), jbT('Usher guests on the day', 'd0', 'Event day')] },
+  { id: 'sound', name: 'Sound & PA', scope: 'Sets up and runs the microphones, speakers and mixer, does the sound check with the performers, and plays the background music and cues.', tasks: [jbT('List and book the sound equipment', 'w2'), jbT('Sound check with the performers', 'd1', 'Event day'), jbT('Run the sound on the day', 'd0', 'Event day'), jbT('Return the sound equipment', 'a1', 'After the event')] },
+  { id: 'lighting', name: 'Lighting & stage', scope: 'Sets up the stage, lights and backdrop, runs the lighting cues during the show, and keeps cables and the stage safe.', tasks: [jbT('Plan the stage layout and lighting', 'w2'), jbT('Set up the stage and lights', 'd1', 'Event day'), jbT('Pack down the stage', 'd0', 'Event day')] },
+  { id: 'stage-manager', name: 'Stage manager (backstage)', scope: 'Runs backstage: calls performers on time, follows the running order, cues sound and lights, and keeps backstage clear and calm.', tasks: [jbT('Draw up the running order and cue sheet', 'w1'), jbT('Run the rehearsal', 'd1', 'Event day'), jbT('Call the show on the day', 'd0', 'Event day')] },
+  { id: 'performer-liaison', name: 'Performer liaison', scope: 'The contact person for performers: confirms the line-up, collects song lists and technical needs, and tells performers when to arrive and rehearse.', tasks: [jbT('Confirm the line-up and song list', 'w2'), jbT('Collect the performers’ technical needs', 'w1'), jbT('Tell performers their arrival and rehearsal times', 'w1')] },
+  { id: 'logistics', name: 'Logistics & equipment', scope: 'Borrows, moves and returns everything the event needs (tables, chairs, instruments, cables) and keeps a checklist so nothing is lost.', tasks: [jbT('Make the equipment list and book the items', 'w3'), jbT('Collect the equipment', 'd1', 'Event day'), jbT('Return everything and check the list', 'a1', 'After the event')] },
+  { id: 'decoration', name: 'Decoration & venue set-up', scope: 'Plans the look of the venue, makes or buys the decorations, sets up before the event and clears the venue afterwards.', tasks: [jbT('Plan the decorations and buy materials', 'w2'), jbT('Decorate the venue', 'd1', 'Event day'), jbT('Clear the venue', 'd0', 'Event day')] },
+  { id: 'refreshments', name: 'Refreshments', scope: 'Orders or prepares food and drinks within the budget, checks dietary needs (halal, vegetarian), serves them, and keeps the receipts for claims.', tasks: [jbT('Get quotes and order the food', 'w1'), jbT('Serve the refreshments', 'd0', 'Event day'), jbT('Hand in the receipts for claims', 'a1', 'After the event')] },
+  { id: 'publicity', name: 'Publicity & social media', scope: 'Makes the poster and posts, runs the social media countdown, shares the registration link, and posts the highlights afterwards.', tasks: [jbT('Poster and post text', 'w3', 'Publicity'), jbT('Social media countdown', 'w1', 'Publicity'), jbT('Post the highlights', 'a1', 'After the event')] },
+  { id: 'photography', name: 'Photography', scope: 'Takes photos of the event (stage, audience, committee and the group photo) and uploads the best ones to the club’s Drive folder.', tasks: [jbT('Plan the shot list', 'w1'), jbT('Take photos on the day', 'd0', 'Event day'), jbT('Upload the photos to Drive', 'a1', 'After the event')] },
+  { id: 'videography', name: 'Videography', scope: 'Records the performances and key moments, makes a short highlight video, and uploads the files to the club’s Drive folder.', tasks: [jbT('Plan the camera positions', 'w1'), jbT('Record on the day', 'd0', 'Event day'), jbT('Edit the highlight video', 'aw', 'After the event')] },
+  { id: 'ticketing', name: 'Ticketing & cash', scope: 'Sells tickets or collects fees, keeps the cash box and a record of every payment, and hands the money and the record to the Treasurer.', tasks: [jbT('Prepare the tickets and the cash float', 'w1'), jbT('Collect payments on the day', 'd0', 'Event day'), jbT('Count the cash and hand it to the Treasurer', 'a1', 'After the event')] },
+  { id: 'safety', name: 'Safety & first aid', scope: 'Knows the exits and the first aid kit, watches for hazards (cables, crowding), helps anyone hurt or unwell, and calls for help when needed.', tasks: [jbT('Check the exits, first aid kit and emergency contacts', 'w1'), jbT('Safety walk-round before the doors open', 'd0', 'Event day')] },
+  { id: 'runner', name: 'Runner (helps where needed)', scope: 'Helps wherever needed: fetches things, carries messages between the teams, and covers for anyone on a break.', tasks: [jbT('Stand by to help on the day', 'd0', 'Event day')] },
+  { id: 'guest-liaison', name: 'Guest & VIP liaison', scope: 'Invites and looks after the guests of honour and lecturers: sends the invitations, receives guests on arrival, seats them and sees them off.', tasks: [jbT('Send the invitations to guests', 'w3'), jbT('Confirm who is coming', 'w1'), jbT('Receive the guests on the day', 'd0', 'Event day')] },
+];
+
+/* ---------------- the list ---------------- */
+HOOKS.data.jobList = null;
+HOOKS.watch.push(({ wd, me }) => { if (['admin', 'member', 'former'].includes(me.type)) wd('jobList', 'settings', 'jobs', { quiet: true }); });
+const jbCustom = () => !!(S.data.jobList && Array.isArray(S.data.jobList.jobs));
+const jbList = () => (jbCustom() ? S.data.jobList.jobs : JB_DEFAULTS).filter(j => j && str(j.name).trim());
+const jbCanEdit = () => !!S.me && !S.viewAs && (isAdmin() || PLANNER_ROLES.includes(myRole()));
+const jbKey = (s) => str(s).toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+// "MC", "emcee", "Emcee (MC)" → the Emcee job; a job's short name (before the brackets) and its bracket both count.
+function jbFind(name) {
+  const k = jbKey(name); if (!k) return null;
+  return jbList().find(j => { const n = str(j.name), base = jbKey(n.replace(/\(.*?\)/g, '')), br = jbKey((/\((.*?)\)/.exec(n) || [])[1]); return jbKey(n) === k || base === k || (br && br === k && br.length > 1); }) || null;
+}
+// A crew entry's job text ("Emcee (MC), Ushers") → its parts.
+const jbParts = (job) => str(job).split(/\s*[,;\/]\s*|\s+and also\s+/).map(s => s.trim()).filter(Boolean).slice(0, 6);
+// What the job (or jobs) involve, from the list: for a crew entry saved without its own.
+function jbScopeFor(job) {
+  const hits = jbParts(job).map(jbFind).filter(Boolean);
+  if (!hits.length) return '';
+  return (hits.length === 1 ? str(hits[0].scope) : hits.map(j => `${j.name}: ${str(j.scope)}`).join('\n')).slice(0, 600);
+}
+const jbScopeOf = (c) => str(c && c.scope).trim() || jbScopeFor(c && c.job);
+
+/* ---------------- choosing a job when adding someone (a-activities.js openCrewForm) ---------------- */
+function jbCrewFields(a, c) {
+  const jobs = jbList(), parts = jbParts(c.job), picked = new Set(), other = [];
+  parts.forEach(p => { const j = jbFind(p); if (j) picked.add(j.id || j.name); else other.push(p); });
+  const otherOn = other.length > 0, scope = str(c.scope) || (c.job ? jbScopeFor(c.job) : '');
+  return `<div class="field full"><span class="label" id="jb-lab">Job in this event</span><input type="hidden" name="job" value="${esc(str(c.job))}">
+      <div class="jb-chips" role="group" aria-labelledby="jb-lab">${jobs.map(j => { const id = j.id || j.name, on = picked.has(id); return `<button type="button" class="jb-chip ${on ? 'on' : ''}" data-act="jb-chip" data-id="${esc(id)}" aria-pressed="${on}" title="${esc(str(j.scope))}">${on ? ic('check', 12) : ''}${esc(j.name)}</button>`; }).join('')}
+        <button type="button" class="jb-chip other ${otherOn ? 'on' : ''}" data-act="jb-chip" data-id="__other" aria-pressed="${otherOn}">${otherOn ? ic('check', 12) : ic('plus', 12)}Other…</button></div>
+      <span class="help" data-jb-help>Tap up to ${JB_PICK}. Not in the list? Tap <b>Other…</b></span></div>
+    <div class="field full" data-jb-other ${otherOn ? '' : 'hidden'}><label for="jb-oname">The other job</label><input class="input" id="jb-oname" data-jb-oname maxlength="60" value="${esc(other.join(', '))}" placeholder="e.g. Choir coordinator, Costume">
+      ${isActPlanner(a) ? `<label class="check" style="margin-top:8px"><input type="checkbox" name="jbAdd" value="1" ${otherOn ? '' : ''}> <span>Add it to the club’s job list for next time${jbCanEdit() ? '' : ' (with what they do, below)'}</span></label>` : ''}</div>
+    <div class="field full"><label for="jb-scope">What they do (job scope)</label><textarea class="input" id="jb-scope" name="scope" maxlength="600" rows="4" data-jb-scope data-auto="${esc(scope)}" placeholder="Pick a job above, or write what they’ll do">${esc(scope)}</textarea><span class="help">They see this on their event page. Change it to suit this event.</span></div>`;
+}
+function jbSync(form) {
+  if (!form) return;
+  const ids = [...form.querySelectorAll('.jb-chip.on:not(.other)')].map(b => b.dataset.id);
+  const jobs = ids.map(id => jbList().find(j => (j.id || j.name) === id)).filter(Boolean);
+  const otherOn = !!form.querySelector('.jb-chip.other.on'), oname = otherOn ? str((form.querySelector('[data-jb-oname]') || {}).value).trim() : '';
+  const job = jobs.map(j => j.name).concat(oname ? [oname] : []).join(', ');
+  form.elements.job.value = job;
+  const help = form.querySelector('[data-jb-help]');
+  if (help) { help.classList.toggle('bad', job.length > 80); help.innerHTML = job.length > 80 ? 'Too long together: choose fewer jobs, or a shorter name.' : jobs.length ? esc(jobs.map(j => j.name).join(' · ')) : `Tap up to ${JB_PICK}. Not in the list? Tap <b>Other…</b>`; }
+  // "What they do" follows the jobs until it is typed in
+  const ta = form.querySelector('[data-jb-scope]');
+  if (ta && (ta.value === ta.dataset.auto || !ta.value.trim())) {
+    const auto = (jobs.length === 1 && !oname ? str(jobs[0].scope) : jobs.map(j => `${j.name}: ${str(j.scope)}`).join('\n')).slice(0, 600);
+    ta.value = auto; ta.dataset.auto = auto;
+  }
+}
+ACTS['jb-chip'] = (d, el) => {
+  const form = el.closest('form'); if (!form) return;
+  const on = !el.classList.contains('on');
+  if (on && d.id !== '__other' && form.querySelectorAll('.jb-chip.on:not(.other)').length >= JB_PICK) return toast(`Up to ${JB_PICK} jobs for one person.`, true);
+  el.classList.toggle('on', on); el.setAttribute('aria-pressed', String(on));
+  const mark = el.querySelector('svg'); if (mark) mark.remove();
+  el.insertAdjacentHTML('afterbegin', on ? ic('check', 12) : d.id === '__other' ? ic('plus', 12) : '');
+  if (d.id === '__other') { const box = form.querySelector('[data-jb-other]'); if (box) { box.hidden = !on; if (on) { const i = box.querySelector('[data-jb-oname]'); if (i) i.focus(); } } }
+  jbSync(form);
+};
+document.addEventListener('input', (e) => { const el = e.target; if (el && el.matches && el.matches('[data-jb-oname]')) jbSync(el.closest('form')); });
+
+/* ---------------- after saving someone: the club's list, and their usual tasks ---------------- */
+// Called by FORMS.crew once the person is saved. fd: the crew form's data; old: the entry before (null when new).
+async function jbAfterCrewSave(a, c, old, fd) {
+  const oname = jbParts(c.job).filter(p => !jbFind(p));
+  if (fd && fd.get('jbAdd') && oname.length && isActPlanner(a)) {
+    // what the other job involves: "What they do" without the lines the listed jobs filled in
+    const own = str(c.scope).split('\n').filter(l => !jbList().some(j => l.startsWith(j.name + ':'))).join(' ').replace(new RegExp('^' + oname[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':\\s*', 'i'), '').trim();
+    await jbAddToList(oname[0], oname.length === 1 ? own : '');
+  }
+  if (old && jbKey(old.job) === jbKey(c.job) && str(old.email).toLowerCase() === c.email) return;
+  jbOfferTasks(actById(a.id) || a, [c]);
+}
+async function jbAddToList(name, scope) {
+  name = str(name).trim().slice(0, 60); if (!name || jbFind(name)) return;
+  const jobs = jbList().map(j => ({ id: str(j.id || jbKey(j.name).replace(/ /g, '-')), name: str(j.name), scope: str(j.scope), tasks: arr(j.tasks).map(t => ({ name: str(t.name), when: JB_WHEN[t.when] ? t.when : 'w1', group: TASK_GROUPS.includes(t.group) ? t.group : 'Preparation' })) }));
+  if (jobs.length >= JB_MAX_JOBS) return toast(`The job list is full (${JB_MAX_JOBS}). An Advisor can tidy it in Club settings.`, true);
+  let id = jbKey(name).replace(/ /g, '-').slice(0, 40) || 'job'; while (jobs.some(j => j.id === id)) id += '-2';
+  jobs.push({ id, name, scope: str(scope).slice(0, 300), tasks: [] });
+  try { await Backend.setDoc('settings', 'jobs', { jobs, updatedAt: now(), updatedBy: S.me.uid, updatedByName: str(S.me.name).slice(0, 120) }); toast(`“${name}” added to the club’s job list`); }
+  catch (e) { toast('Saved the person, but the job couldn’t be added to the list: ' + friendlyError(e), true); }
+}
+// A usual task of a job → dates from the event day (empty when the event has no date yet).
+function jbDates(a, when) {
+  const w = JB_WHEN[when] || JB_WHEN.w1; if (!a.date) return { start: '', end: '' };
+  const endE = a.endDate || a.date, T = todayStr();
+  let start = addDays(w[1] > 0 ? endE : a.date, w[1]), end = w[2] === 'end' ? endE : addDays(w[2] > 0 ? endE : a.date, w[2]);
+  if (start < T && end >= T && w[1] <= 0) start = T;
+  if (end < start) end = start;
+  return { start, end };
+}
+const jbTasksOpen = (a) => !!a && isActPlanner(a) && (isAdmin() || ['planning', 'held'].includes(a.stage));
+function jbTaskOffer(a, people) {
+  const have = actTasks(a);
+  const out = [];
+  people.forEach(c => {
+    const email = str(c.email).toLowerCase();
+    jbParts(c.job).map(jbFind).filter(Boolean).forEach(j => arr(j.tasks).forEach(t => {
+      if (!str(t.name).trim()) return;
+      if (have.some(x => jbKey(x.name) === jbKey(t.name) && str(x.ownerEmail).toLowerCase() === email)) return;
+      if (out.some(x => x.email === email && jbKey(x.name) === jbKey(t.name))) return;
+      out.push({ email, person: c.name, job: j.name, name: str(t.name).slice(0, 120), group: TASK_GROUPS.includes(t.group) ? t.group : 'Preparation', when: JB_WHEN[t.when] ? t.when : 'w1', ...jbDates(a, t.when) });
+    }));
+  });
+  return out;
+}
+function jbOfferTasks(a, people) {
+  if (!jbTasksOpen(a)) return;
+  const list = jbTaskOffer(a, people); if (!list.length) return;
+  S.jbOffer = { actId: a.id, list };
+  const who = [...new Set(list.map(x => x.person))];
+  openModal(`${modalHead('Add the usual tasks to the Gantt chart?')}
+    <div class="modal-body"><p style="color:var(--ink-2);margin:0 0 12px">${who.length === 1 ? `${esc(who[0])}’s job usually has these tasks.` : 'These jobs usually have these tasks.'} Tick the ones to add; they go on the Gantt chart for ${who.length === 1 ? esc(callName(who[0])) : 'each person'}, dated from the event${a.date ? '' : ' (the event has no date yet, so they have no dates: set them later)'}.</p>
+      <div class="jb-offer">${list.map((x, i) => `<label class="check jb-ot"><input type="checkbox" data-jb-ot="${i}" checked> <span><b>${esc(x.name)}</b><span class="small muted">${esc([who.length > 1 ? x.person : '', x.job, JB_WHEN[x.when][0], x.start ? (x.start === x.end ? fmtDate(x.start) : fmtDate(x.start) + ' – ' + fmtDate(x.end)) : ''].filter(Boolean).join(' · '))}</span></span></label>`).join('')}</div></div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-act="close-modal">Not now</button><button class="btn btn-primary" data-act="jb-add-tasks">${ic('plus', 15)} Add the ticked tasks</button></div>`, { onClose: () => { S.jbOffer = null; } });
+}
+ACTS['jb-add-tasks'] = async (d, el) => {
+  const O = S.jbOffer; if (!O) return;
+  const a = actById(O.actId); if (!a || !jbTasksOpen(a)) return toast('Tasks can’t be added to this event now.', true);
+  const picks = [...document.querySelectorAll('#modal-root [data-jb-ot]')].filter(b => b.checked).map(b => O.list[Number(b.dataset.jbOt)]).filter(Boolean);
+  if (!picks.length) { closeModal(); return; }
+  const col = `activities/${a.id}/tasks`, base = actTasks(a).length, t = now();
+  await withBusy(el, async () => {
+    try {
+      await Backend.batch(picks.map((x, i) => ({ op: 'set', col, id: Backend.newId(col), data: { name: x.name, group: x.group, start: x.start, end: x.end, ownerEmail: x.email, ownerName: str(x.person).slice(0, 120), done: false, doneAt: null, doneBy: null, doneByName: null, order: base + i, createdAt: t, updatedAt: t } })));
+      S.jbOffer = null; modalCleanup = null; closeModal(); toast(`${picks.length} task${picks.length === 1 ? '' : 's'} added to the Gantt chart`);
+    } catch (e) { toast(friendlyError(e), true); }
+  });
+};
+
+/* ---------------- Club settings: the job list ---------------- */
+function jbListHtml(ed) {
+  return `<div class="list jb-list">${jbList().map((j, i) => `<div class="li"><div class="li-main"><div class="li-title">${esc(j.name)}</div><div class="li-sub jb-sub">${esc(str(j.scope) || 'No description yet')}</div>${arr(j.tasks).length ? `<div class="small muted" style="margin-top:3px">Usual tasks: ${esc(arr(j.tasks).map(t => t.name).join(' · '))}</div>` : ''}</div>
+      ${ed ? `<div class="li-side"><button class="btn btn-ghost btn-sm btn-icon" data-act="jb-edit" data-i="${i}" aria-label="Edit ${esc(j.name)}">${ic('edit', 14)}</button><button class="btn btn-ghost btn-sm btn-icon" data-act="jb-del" data-i="${i}" aria-label="Remove ${esc(j.name)}">${ic('trash', 14)}</button></div>` : ''}</div>`).join('')}</div>`;
+}
+const jbWhoNote = () => jbCustom() ? `Changed by ${esc(S.data.jobList.updatedByName || 'someone')}, ${esc(fmtStamp(S.data.jobList.updatedAt))}.` : 'The suggested list.';
+// Club settings (Advisors) …
+function jbSettingsCard() {
+  if (isCrew() || isClubMember()) return '';
+  const ed = jbCanEdit();
+  return `<div class="card" id="jb-card"><div class="card-head"><div><h3>${ic('users', 16)} Event committee jobs</h3><div class="sub">Offered when someone is added to an event committee: what each job involves and its usual tasks. ${jbWhoNote()} The Advisors, the President and the Vice President change it (the President and VP from an event’s Event committee tab).</div></div>
+    ${ed ? `<button class="btn btn-primary btn-sm" data-act="jb-edit" data-i="">${ic('plus', 14)} Add a job</button>` : ''}</div>
+    ${jbListHtml(ed)}
+    ${ed && jbCustom() ? `<div class="card-body" style="padding-top:0"><button class="link-btn small" data-act="jb-reset">Go back to the suggested list</button></div>` : ''}</div>`;
+}
+// … and from an event's Event committee tab (anyone planning; the President and VP can change it there).
+function jbManage() {
+  const ed = jbCanEdit(); S.jbFrom = 'manage';
+  openModal(`${modalHead('Event committee jobs')}<div class="modal-body"><p class="small muted" style="margin:0 0 10px">Offered when someone is added to an event committee. ${jbWhoNote()}${ed ? '' : ' The Advisors, the President and the Vice President change it.'}</p>${jbListHtml(ed)}</div>
+    <div class="modal-foot">${ed && jbCustom() ? '<button class="btn btn-ghost" data-act="jb-reset" style="margin-right:auto">Suggested list</button>' : ''}<button class="btn btn-ghost" data-act="close-modal">Close</button>${ed ? `<button class="btn btn-primary" data-act="jb-edit" data-i="">${ic('plus', 15)} Add a job</button>` : ''}</div>`, { wide: true, noFocus: true, onClose: () => { S.jbFrom = null; } });
+}
+HOOKS.actCards.push((a, tab) => (tab === 'crew' && !isCrew() && isActPlanner(a) ? `<p class="small muted jb-tabnote">${ic('users', 13)} Jobs to choose from when adding someone: ${jbList().length} · <button class="link-btn small" data-act="jb-manage">${jbCanEdit() ? 'See or change the list' : 'See the list'}</button></p>` : ''));
+HOOKS.settingsCards.push(jbSettingsCard);
+const jbTaskRow = (t = {}) => `<div class="jb-trow"><input class="input input-sm" name="tName" maxlength="120" value="${esc(str(t.name))}" placeholder="Task" aria-label="Task">
+  <select class="input input-sm" name="tWhen" aria-label="When">${Object.entries(JB_WHEN).map(([k, w]) => `<option value="${k}" ${k === (t.when || 'w1') ? 'selected' : ''}>${esc(w[0])}</option>`).join('')}</select>
+  <select class="input input-sm" name="tGroup" aria-label="Group">${TASK_GROUPS.map(g => `<option ${g === (t.group || 'Preparation') ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>
+  <button type="button" class="btn btn-ghost btn-sm btn-icon" data-act="jb-trow-del" aria-label="Remove task">${ic('x', 14)}</button></div>`;
+function jbEditForm(i) {
+  const j = i === '' || i == null ? { name: '', scope: '', tasks: [] } : jbList()[Number(i)];
+  if (!j) return;
+  openModal(`${modalHead(i === '' ? 'Add a job' : 'Edit the job')}
+    <form data-form="jb-job" data-i="${esc(String(i))}" novalidate><div class="modal-body"><div class="form-grid">
+      <div class="field full"><label for="jb-name">Job name<span class="req">*</span></label><input class="input" id="jb-name" name="name" maxlength="60" required value="${esc(str(j.name))}" placeholder="e.g. Choir coordinator"></div>
+      <div class="field full"><label for="jb-sc">What they do</label><textarea class="input" id="jb-sc" name="scope" maxlength="300" rows="3" placeholder="One or two sentences, as the person will read it">${esc(str(j.scope))}</textarea></div>
+      <div class="field full"><span class="label">Usual tasks <span class="muted" style="font-weight:500">(offered for the Gantt chart, up to ${JB_MAX_TASKS})</span></span><div class="jb-trows" data-jb-trows>${arr(j.tasks).map(jbTaskRow).join('')}</div>
+        <div style="margin-top:6px"><button type="button" class="btn btn-subtle btn-sm" data-act="jb-trow-add">${ic('plus', 14)} Add a task</button></div></div>
+      <div class="form-error full" data-err hidden></div></div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></form>`, { wide: true, onClose: () => { S.jbFrom = null; } });
+}
+const jbPlain = () => jbList().map(j => ({ id: str(j.id || jbKey(j.name).replace(/ /g, '-')).slice(0, 40), name: str(j.name).slice(0, 60), scope: str(j.scope).slice(0, 300), tasks: arr(j.tasks).slice(0, JB_MAX_TASKS).map(t => ({ name: str(t.name).slice(0, 120), when: JB_WHEN[t.when] ? t.when : 'w1', group: TASK_GROUPS.includes(t.group) ? t.group : 'Preparation' })) }));
+async function jbSaveList(jobs) {
+  await Backend.setDoc('settings', 'jobs', { jobs, updatedAt: now(), updatedBy: S.me.uid, updatedByName: str(S.me.name).slice(0, 120) });
+}
+Object.assign(ACTS, {
+  'jb-edit': (d) => { if (!jbCanEdit()) return toast('The Advisors, the President and the Vice President change the job list.', true); const back = S.jbFrom; modalCleanup = null; jbEditForm(d.i); S.jbFrom = back; },
+  'jb-manage': () => jbManage(),
+  'jb-trow-add': (d, el) => { const box = el.closest('form').querySelector('[data-jb-trows]'); if (!box) return; if (box.children.length >= JB_MAX_TASKS) return toast(`Up to ${JB_MAX_TASKS} usual tasks.`, true); box.insertAdjacentHTML('beforeend', jbTaskRow()); const i = box.lastElementChild.querySelector('input'); if (i) i.focus(); },
+  'jb-trow-del': (d, el) => { const r = el.closest('.jb-trow'); if (r) r.remove(); },
+  async 'jb-del'(d) {
+    if (!jbCanEdit()) return;
+    const jobs = jbPlain(), j = jobs[Number(d.i)]; if (!j) return;
+    if (!(await confirmDialog({ title: 'Remove this job from the list?', body: `<b>${esc(j.name)}</b> won’t be offered any more. People who already have it keep it.`, confirm: 'Remove', danger: true }))) return;
+    jobs.splice(Number(d.i), 1);
+    try { await jbSaveList(jobs); toast('Removed'); if (S.jbFrom === 'manage' || !$('#jb-card')) jbManage(); } catch (e) { toast(friendlyError(e), true); }
+  },
+  async 'jb-reset'() {
+    if (!jbCanEdit()) return;
+    if (!(await confirmDialog({ title: 'Go back to the suggested list?', body: 'The club’s changes to the job list are replaced by the 17 suggested jobs. People who already have a job keep it.', confirm: 'Use the suggested list' }))) return;
+    try { await jbSaveList(JB_DEFAULTS.map(j => ({ ...j, tasks: j.tasks.map(t => ({ ...t })) }))); toast('The suggested list is back'); if (!$('#jb-card')) jbManage(); } catch (e) { toast(friendlyError(e), true); }
+  },
+});
+FORMS['jb-job'] = async (form, fd, btn) => {
+  if (!jbCanEdit()) return formErr(form, 'The Advisors, the President and the Vice President change the job list.');
+  const name = val(fd, 'name').replace(/\s+/g, ' ').slice(0, 60), scope = val(fd, 'scope').slice(0, 300);
+  if (!name) return formErr(form, 'Name the job.');
+  const names = fd.getAll('tName'), whens = fd.getAll('tWhen'), groups = fd.getAll('tGroup');
+  const tasks = names.map((n, k) => ({ name: str(n).trim().slice(0, 120), when: JB_WHEN[whens[k]] ? whens[k] : 'w1', group: TASK_GROUPS.includes(groups[k]) ? groups[k] : 'Preparation' })).filter(t => t.name).slice(0, JB_MAX_TASKS);
+  const jobs = jbPlain(), i = form.dataset.i === '' ? null : Number(form.dataset.i);
+  if (jobs.some((j, k) => k !== i && jbKey(j.name) === jbKey(name))) return formErr(form, 'There is already a job with that name.');
+  if (i == null) {
+    if (jobs.length >= JB_MAX_JOBS) return formErr(form, `The list holds up to ${JB_MAX_JOBS} jobs.`);
+    let id = jbKey(name).replace(/ /g, '-').slice(0, 40) || 'job'; while (jobs.some(j => j.id === id)) id += '-2';
+    jobs.push({ id, name, scope, tasks });
+  } else { if (!jobs[i]) return formErr(form, 'That job is no longer in the list.'); jobs[i] = { ...jobs[i], name, scope, tasks }; }
+  const back = S.jbFrom === 'manage';
+  await withBusy(btn, async () => { try { await jbSaveList(jobs); modalCleanup = null; closeModal(); toast(i == null ? 'Job added' : 'Saved'); if (back) jbManage(); } catch (e) { formErr(form, friendlyError(e)); } });
+};
 
 /* =====================================================================
    PHOTOS & VIDEOS — straight to the club's Google Drive
