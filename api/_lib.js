@@ -27,7 +27,7 @@ function sdk(){
 function use(fake){ SDK = fake; }   // tests only
 function db(){ return sdk().db; }
 function messaging(){ return sdk().messaging; }
-// The caller, from their Firebase ID token: { uid, email, name, admin, role } (role = their committee position, or '').
+// The caller, from their Firebase ID token: { uid, email, verified, name, admin, role, memberName, adminName } (role = their committee position, or '').
 async function verify(req){
   const h = String((req.headers && (req.headers.authorization || req.headers.Authorization)) || "");
   const m = /^Bearer\s+(.+)$/i.exec(h); if(!m) return null;
@@ -35,7 +35,7 @@ async function verify(req){
   try{ d = await sdk().auth.verifyIdToken(m[1]); }catch(e){ return null; }
   const uid = String(d.uid || ""); if(!uid) return null;
   const [a, mem] = await Promise.all([db().collection("admins").doc(uid).get(), db().collection("members").doc(uid).get()]);
-  return { uid, email: String(d.email || "").toLowerCase(), name: String(d.name || "").trim(), admin: !!a.exists, role: mem.exists ? String((mem.data() || {}).role || "") : "" };
+  return { uid, email: String(d.email || "").toLowerCase(), verified: d.email_verified === true, name: String(d.name || "").trim(), admin: !!a.exists, role: mem.exists ? String((mem.data() || {}).role || "") : "", memberName: mem.exists ? String((mem.data() || {}).name || "") : "", adminName: a.exists ? String((a.data() || {}).name || "") : "" };
 }
 function clean(s, max){ return String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max); }
 function safeUrl(u, fallback){
