@@ -9,7 +9,7 @@ const EVENT_COORD_ROLES = ['Event Coordinator Exco'];   // Art. 6.7.6: drafts th
 // Since 3.0: MAJOR.MINOR · the date of the build. MAJOR goes up for a new part of the Hub (3.0 = Club members and QR codes,
 // 4.0 = members' pages, 5.0 = phone app and notifications, 6.0 = event registration, 7.0 = claims) and
 // MINOR restarts at 0; MINOR goes up for every other update (improvements, fixes). History: docs/CHANGELOG.md.
-const HUB_VERSION = '8.0 · 9 Dec 2026';
+const HUB_VERSION = '9.1 · 21 Dec 2026';
 const PLANNER_ROLES = ['President', 'Vice President'];       // plus each activity's approved Event Director
 const DOC_PREP_ROLES = ['Secretary'];
 const DOC_FINANCE_ROLES = ['Treasurer'];
@@ -237,6 +237,7 @@ const HOOKS = {
   banners: [],        // () → html at the top of every page (not for event crew)
   todos: [],          // () → [{ title, sub, act, data, label, hot }] added to "Waiting for you"
   afterRender: [],    // () → called after every app render (e.g. a once-a-week pop-up)
+  modalOpen: [],      // (modalRoot) → called after every pop-up window opens (e.g. the document reader's bar in forms)
   seed: [],           // (ctx) → demo data: ctx.put(col, id, data), ctx.t (now ms), ctx.D (day ms), ctx.T (today 'YYYY-MM-DD'), ctx.get(col, id), ctx.all(col)
 };
 const hookCall = (fn, ...a) => { try { return fn(...a); } catch (e) { console.error('hook', e); return undefined; } };

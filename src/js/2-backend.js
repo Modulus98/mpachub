@@ -61,8 +61,12 @@ const FirebaseBackend = {
     }
     return b.commit();
   },
-  watchCol(col, cb, where, onErr) {
-    return this._q(col, where).onSnapshot(s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => onErr && onErr(e));
+  // opts (since 9.0): { order: [field, 'asc'|'desc'], limit: n } for long lists such as a chat's messages.
+  watchCol(col, cb, where, onErr, opts) {
+    let q = this._q(col, where);
+    if (opts && opts.order) q = q.orderBy(opts.order[0], opts.order[1] || 'asc');
+    if (opts && opts.limit) q = q.limit(opts.limit);
+    return q.onSnapshot(s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => onErr && onErr(e));
   },
   watchDoc(col, id, cb, onErr) {
     return this.db.collection(col).doc(id).onSnapshot(s => cb(s.exists ? { id: s.id, ...s.data() } : null), e => onErr && onErr(e));
@@ -79,7 +83,13 @@ const DemoBackend = (() => {
   const matches = (d, where) => !where || where.every(([f, op, v]) => op === '==' ? d[f] === v : op === 'array-contains' ? Array.isArray(d[f]) && d[f].includes(v) : true);
   function fire(l) {
     if (l.id) { const d = C(l.col).get(l.id); l.cb(d ? { id: l.id, ...clone(d) } : null); }
-    else l.cb([...C(l.col)].map(([id, d]) => ({ id, ...clone(d) })).filter(d => matches(d, l.where)));
+    else {
+      let list = [...C(l.col)].map(([id, d]) => ({ id, ...clone(d) })).filter(d => matches(d, l.where));
+      const o = l.opts || {};
+      if (o.order) { const [f, dir] = o.order, k = dir === 'desc' ? -1 : 1; list.sort((x, y) => (x[f] > y[f] ? k : x[f] < y[f] ? -k : 0)); }
+      if (o.limit) list = list.slice(0, o.limit);
+      l.cb(list);
+    }
   }
   const notify = (cols) => listeners.forEach(l => { if (cols.includes(l.col)) fire(l); });
   const put = (col, id, data) => C(col).set(id, clone(data));
@@ -160,7 +170,7 @@ const DemoBackend = (() => {
       }
       notify([...new Set(ops.map(o => o.col))]);
     },
-    watchCol(col, cb, where) { const l = { col, cb, where }; listeners.add(l); setTimeout(() => listeners.has(l) && fire(l), 0); return () => listeners.delete(l); },
+    watchCol(col, cb, where, onErr, opts) { const l = { col, cb, where, opts }; listeners.add(l); setTimeout(() => listeners.has(l) && fire(l), 0); return () => listeners.delete(l); },
     watchDoc(col, id, cb) { const l = { col, id, cb }; listeners.add(l); setTimeout(() => listeners.has(l) && fire(l), 0); return () => listeners.delete(l); },
   };
 })();

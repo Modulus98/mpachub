@@ -319,6 +319,7 @@ function openModal(inner, opts = {}) {
   if (first && !opts.noFocus) setTimeout(() => first.focus(), 30);
   modalCleanup = opts.onClose || null;
   if (typeof refreshWeekHints === 'function') refreshWeekHints(root);
+  HOOKS.modalOpen.forEach(f => hookCall(f, root));
 }
 function closeModal() {
   $('#modal-root').innerHTML = '';
@@ -505,7 +506,7 @@ function renderShell() {
       ${Backend.mode === 'demo' ? `<div class="demo-flag"><b>Demo mode</b>Made-up sample data. Nothing is saved.</div>` : ''}
       <nav class="nav">${nav}</nav>
       <div class="side-foot">
-        ${typeof paSideBtn === 'function' ? paSideBtn() : ''}<button class="nav-item ${S.view === 'account' ? 'active' : ''}" data-act="nav" data-view="account">${ic('user', 18)}<span>Account</span></button>
+        ${typeof drSideBtn === 'function' ? drSideBtn() : ''}${typeof paSideBtn === 'function' ? paSideBtn() : ''}<button class="nav-item ${S.view === 'account' ? 'active' : ''}" data-act="nav" data-view="account">${ic('user', 18)}<span>Account</span></button>
         ${S.viewAs ? '' : Backend.mode === 'demo' ? `<button class="nav-item" data-act="signout">${ic('swap', 18)}<span>Switch person</span></button>` : `<button class="nav-item" data-act="signout">${ic('logout', 18)}<span>Sign out</span></button>`}
         <div class="side-ver">Hub version ${esc(HUB_VERSION)}</div>
       </div>
@@ -513,7 +514,7 @@ function renderShell() {
     <div class="scrim" data-act="close-nav"></div>
     <div class="main">
       <header class="topbar"><button class="btn btn-icon btn-sm" style="background:transparent;color:inherit" data-act="open-nav" aria-label="Open menu">${ic('menu', 20)}</button>${brand}
-        ${typeof paTopBtn === 'function' ? paTopBtn() : ''}${isCrew() || isClubMember() ? '' : `<button class="btn btn-icon btn-sm topbar-bell" style="background:transparent;color:inherit" data-act="nav" data-view="inbox" aria-label="Notifications">${ic('bell', 19)}${unreadCount() ? `<span class="dot-badge">${unreadCount()}</span>` : ''}</button>`}</header>
+        ${typeof drTopBtn === 'function' ? drTopBtn() : ''}${typeof paTopBtn === 'function' ? paTopBtn() : ''}${isCrew() || isClubMember() ? '' : `<button class="btn btn-icon btn-sm topbar-bell" style="background:transparent;color:inherit" data-act="nav" data-view="inbox" aria-label="Notifications">${ic('bell', 19)}${unreadCount() ? `<span class="dot-badge">${unreadCount()}</span>` : ''}</button>`}</header>
       <main class="page" id="page">${renderErrorsBanner()}${isCrew() || isClubMember() ? '' : hookHtml(HOOKS.banners)}${renderView()}</main>
     </div>
   </div>`;

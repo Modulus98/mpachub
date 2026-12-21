@@ -352,7 +352,7 @@ function actCrewTab(a) {
   const crew = arr(a.crew);
   const memberEmails = new Set(S.data.members.map(m => str(m.email).toLowerCase()));
   return `<div class="card"><div class="card-head"><div><h3>Event committee</h3><div class="sub">They sign in to the Hub with this email to see the shared plan and tick off their tasks</div></div>${ed ? `<button class="btn btn-primary btn-sm" data-act="crew-add" data-id="${esc(a.id)}">${ic('userPlus', 14)} Add person</button>` : ''}</div>
-    <div class="list">${crew.length ? crew.map((c, i) => `<div class="li">${avatar(c.name || c.email, 32)}<div class="li-main"><div class="li-title">${esc(c.name || c.email)}${memberEmails.has(str(c.email).toLowerCase()) ? ' <span class="chip chip-accent plain">Exco</span>' : ''}</div><div class="li-sub">${esc(c.job || 'Event committee')} · ${esc(c.email)}</div></div>
+    <div class="list">${crew.length ? crew.map((c, i) => `<div class="li">${avatar(c.name || c.email, 32)}<div class="li-main"><div class="li-title">${esc(c.name || c.email)}${memberEmails.has(str(c.email).toLowerCase()) ? ' <span class="chip chip-accent plain">Exco</span>' : ''}</div><div class="li-sub">${esc(c.job || 'Event committee')} · ${esc(c.email)}</div>${typeof jbScopeOf === 'function' && jbScopeOf(c) ? `<div class="small muted jb-li-scope">${esc(jbScopeOf(c))}</div>` : ''}</div>
       ${ed ? `<div class="li-side"><button class="btn btn-ghost btn-sm btn-icon" data-act="crew-edit" data-id="${esc(a.id)}" data-i="${i}" aria-label="Edit ${esc(c.name || c.email)}">${ic('edit', 14)}</button><button class="btn btn-ghost btn-sm btn-icon" data-act="crew-del" data-id="${esc(a.id)}" data-i="${i}" aria-label="Remove ${esc(c.name || c.email)}">${ic('trash', 14)}</button></div>` : ''}</div>`).join('') : emptyState('users', 'Nobody added yet', ed ? 'Add the people helping with this event: committee members and anyone else, by email.' : '')}</div></div>
     <p class="small muted" style="margin-top:10px">People who aren’t on the Executive Committee only see this event’s Gantt chart and itinerary, and only after the plan is shared. They don’t see anything else in the Hub.</p>`;
 }
@@ -449,8 +449,8 @@ function renderCrewHome() {
       const mine = actTasks(a).filter(t => str(t.ownerEmail).toLowerCase() === email);
       const shared = (a.plan || {}).status === 'shared';
       const me = arr(a.crew).find(c => str(c.email).toLowerCase() === email) || {};
-      return `<div class="card"><div class="card-head"><div><h3>${esc(a.title)}</h3><div class="sub">${esc(actWhen(a))}${a.venue ? ' · ' + esc(a.venue) : ''}${a.director ? ' · Director: ' + esc(a.director.name) : ''}</div></div><button class="btn btn-primary btn-sm" data-act="open-activity" data-id="${esc(a.id)}">Open</button></div>
-        <div class="card-body">${me.job ? `<p class="small" style="margin-bottom:8px">Your job: <b>${esc(me.job)}</b></p>` : ''}${!shared ? '<p class="small muted">The plan isn’t shared yet.</p>' : mine.length ? `<div class="label">Your tasks</div>${mine.map(t => `<div class="row" style="gap:10px;padding:6px 0">${a.stage === 'closed' ? `<span class="check-dot ${t.done ? 'on' : ''}">${t.done ? ic('check', 13) : ''}</span>` : `<button class="check-dot ${t.done ? 'on' : ''}" data-act="task-done" data-act-id="${esc(a.id)}" data-id="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}: ${esc(t.name)}">${t.done ? ic('check', 13) : ''}</button>`}<div style="min-width:0"><b>${esc(t.name)}</b><div class="small muted">${t.end ? 'Due ' + esc(fmtDate(t.end)) : ''}</div></div></div>`).join('')}` : '<p class="small muted">No tasks assigned to you.</p>'}</div></div>`;
+      return `<div class="card"><div class="card-head"><div><h3>${esc(a.title)}</h3><div class="sub">${esc(actWhen(a))}${a.venue ? ' · ' + esc(a.venue) : ''}${a.director ? ' · Director: ' + esc(a.director.name) : ''}</div></div><div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${typeof chtBtn === 'function' ? chtBtn(a) : ''}<button class="btn btn-primary btn-sm" data-act="open-activity" data-id="${esc(a.id)}">Open</button></div></div>
+        <div class="card-body">${me.job ? `<p class="small" style="margin-bottom:${typeof jbScopeOf === 'function' && jbScopeOf(me) ? 2 : 8}px">Your job: <b>${esc(me.job)}</b></p>` : ''}${typeof jbScopeOf === 'function' && jbScopeOf(me) ? `<p class="small jb-mine">${esc(jbScopeOf(me))}</p>` : ''}${!shared ? '<p class="small muted">The plan isn’t shared yet.</p>' : mine.length ? `<div class="label">Your tasks</div>${mine.map(t => `<div class="row" style="gap:10px;padding:6px 0">${a.stage === 'closed' ? `<span class="check-dot ${t.done ? 'on' : ''}">${t.done ? ic('check', 13) : ''}</span>` : `<button class="check-dot ${t.done ? 'on' : ''}" data-act="task-done" data-act-id="${esc(a.id)}" data-id="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}: ${esc(t.name)}">${t.done ? ic('check', 13) : ''}</button>`}<div style="min-width:0"><b>${esc(t.name)}</b><div class="small muted">${t.end ? 'Due ' + esc(fmtDate(t.end)) : ''}</div></div></div>`).join('')}` : '<p class="small muted">No tasks assigned to you.</p>'}</div></div>`;
     }).join('')}</div>` : `<div class="card">${emptyState('flag', 'No events yet', 'When a director adds you to an event committee, it shows up here.')}</div>`);
 }
 
@@ -556,7 +556,7 @@ function openCrewForm(a, i) {
     <form data-form="crew" data-id="${esc(a.id)}" data-i="${i != null ? i : ''}" novalidate><div class="modal-body"><div class="form-grid">
       <div class="field full"><label for="cr-name">Name<span class="req">*</span></label><input class="input" id="cr-name" name="name" maxlength="80" required value="${esc(c.name)}"></div>
       <div class="field full"><label for="cr-email">Email<span class="req">*</span></label><input class="input" id="cr-email" name="email" type="email" maxlength="120" required value="${esc(c.email)}" placeholder="The email they sign in with"></div>
-      <div class="field full"><label for="cr-job">Job in this event</label><input class="input" id="cr-job" name="job" maxlength="80" value="${esc(c.job)}" placeholder="e.g. Logistics, Emcee, Ushers"></div>
+      ${typeof jbCrewFields === 'function' ? jbCrewFields(a, c) : `<div class="field full"><label for="cr-job">Job in this event</label><input class="input" id="cr-job" name="job" maxlength="80" value="${esc(c.job)}" placeholder="e.g. Logistics, Emcee, Ushers"></div>`}
       <div class="form-error full" data-err hidden></div></div></div>
     <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></form>`);
 }
@@ -644,7 +644,7 @@ function crewViewOf(a, stamp) {
   v.plan = p.status === 'shared'
     ? { status: 'shared', sharedAt: p.sharedAt || null, sharedByName: str(p.sharedByName), brief: arr(p.brief), detailed: arr(p.detailed) }
     : { status: str(p.status) || 'draft' };
-  v.crew = arr(a.crew).map(c => ({ name: str(c.name), email: str(c.email), job: str(c.job) }));
+  v.crew = arr(a.crew).map(c => ({ name: str(c.name), email: str(c.email), job: str(c.job), ...(str(c.scope) ? { scope: str(c.scope) } : {}) }));
   v.crewEmails = arr(a.crewEmails);
   return { ...v, ...(stamp || actStampData()) };
 }
@@ -910,12 +910,16 @@ Object.assign(FORMS, {
     const c = { name: val(fd, 'name').replace(/\s+/g, ' ').slice(0, 80), email: val(fd, 'email').toLowerCase().slice(0, 120), job: val(fd, 'job').slice(0, 80) };
     if (!c.name) return formErr(form, 'Enter their name.');
     if (!isEmail(c.email)) return formErr(form, 'Enter a valid email address.');
+    if (val(fd, 'job').length > 80) return formErr(form, 'The jobs are too long together: choose fewer, or a shorter name.');
+    // what they do in this event (c8-jobs.js, since 9.1): kept with them, shown on their event page
+    if (fd.has('scope')) { const sc = val(fd, 'scope').slice(0, 600); if (sc) c.scope = sc; }
     const i = form.dataset.i === '' ? null : Number(form.dataset.i);
+    const old = i == null ? null : arr(a.crew)[i] || null;
     const crew = arr(a.crew).slice();
     if (crew.some((x, j) => j !== i && str(x.email).toLowerCase() === c.email)) return formErr(form, 'That email is already on the event committee.');
     if (i == null) crew.push(c); else crew[i] = c;
     if (crew.length > 48) return formErr(form, 'An event committee can have up to 48 people.');
-    await withBusy(btn, async () => { try { await actUpdate(a, { crew, crewEmails: [...new Set(crew.map(x => x.email))] }); closeModal(); toast(i == null ? `${callName(c.name)} added` : 'Saved'); } catch (e) { formErr(form, friendlyError(e)); } });
+    await withBusy(btn, async () => { try { await actUpdate(a, { crew, crewEmails: [...new Set(crew.map(x => x.email))] }); closeModal(); toast(i == null ? `${callName(c.name)} added` : 'Saved'); if (typeof jbAfterCrewSave === 'function') jbAfterCrewSave(a, c, old, fd); } catch (e) { formErr(form, friendlyError(e)); } });
   },
   async feedback(form, fd, btn) {
     const a = actById(form.dataset.id); if (!a) return formErr(form, 'This activity no longer exists.');

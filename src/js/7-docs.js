@@ -547,6 +547,7 @@ function renderDocPage() {
   const tKey = templateKeyFor({ ...d, body: secSrc(d, 'body') }), tUrl = clubLinks()[tKey];
   if (isHttps(tUrl)) acts.push(extLink(tUrl, 'Official template', { cls: 'btn btn-ghost', icon: 'link', size: 16 }));
   acts.push(`<button class="btn btn-ghost" data-act="doc-preview">${ic('printer', 16)} Preview & PDF</button>`);
+  if (anyEdit && typeof drDocBtn === 'function') acts.push(drDocBtn(d));   // read a paper or a file into it (c7-docread.js)
   if (anyEdit) acts.push(`<button class="btn ${S.doc.dirty ? 'btn-primary' : 'btn-ghost'}" data-act="doc-save" data-save-btn>${ic('check', 16)} ${S.doc.dirty ? 'Save changes' : 'Saved'}</button>`);
   if (docCan(d, 'issue')) acts.push(`<button class="btn btn-primary" data-act="doc-issue">${ic('send', 16)} Issue notice</button>`);
   if (docCan(d, 'revise')) acts.push(`<button class="btn btn-ghost" data-act="doc-revise">${ic('undo', 16)} Revise</button>`);
