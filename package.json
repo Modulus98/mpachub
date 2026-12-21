@@ -1,7 +1,7 @@
 {
   "name": "mpac-hub",
   "private": true,
-  "description": "MPAC Hub: the site is public/ (built by build.py); api/push.js is the phone notifications sender (Vercel function).",
+  "description": "MPAC Hub: the site is public/ (built by build.py); api/push.js is the phone notifications sender and api/chat-summary.js the chat summaries (Vercel functions).",
   "dependencies": {
     "firebase-admin": "^12.7.0"
   }

@@ -64,5 +64,13 @@
       "path": "/api/daily",
       "schedule": "0 1 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "api/chat-summary.js": {
+      "maxDuration": 30
+    },
+    "api/doc-read.js": {
+      "maxDuration": 30
+    }
+  }
 }
